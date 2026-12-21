@@ -145,3 +145,8 @@ uvx pip-audit -r requirements.txt --no-deps --disable-pip
 ```
 
 Voir [l’historique des changements](CHANGELOG.md).
+
+Après la compilation, le test navigateur vérifie la connexion, la navigation et la fiche
+action aux largeurs 320, 390 et 1280 pixels avec une API simulée. Depuis `frontend`,
+dans un environnement Python de test, lancer `python -m pip install playwright==1.62.0`,
+`python -m playwright install chromium`, puis `python e2e/mobile.py`.

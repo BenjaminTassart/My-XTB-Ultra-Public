@@ -47,6 +47,11 @@ jobs:
       - run: npm ci --no-audit
       - run: npm test
       - run: npm run build
+      - name: Vérifier la navigation au clavier et les petits écrans
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ui"
+          "$RUNNER_TEMP/ui/bin/pip" install playwright==1.62.0
+          CHROMIUM_PATH="$(command -v google-chrome)" "$RUNNER_TEMP/ui/bin/python" e2e/mobile.py
       - run: npm audit --audit-level=moderate
 
   docker:
