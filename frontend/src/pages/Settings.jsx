@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import DataSettings from '../components/DataSettings.jsx'
 import { getTheme, setTheme } from '../theme.js'
-import { api, clearCode } from '../api.js'
+import { api } from '../api.js'
 
 export default function Settings({ onLogout, onDataChanged }) {
   const [theme, chooseTheme] = useState(getTheme)
@@ -21,9 +21,9 @@ export default function Settings({ onLogout, onDataChanged }) {
 
   useEffect(() => { refresh() }, [])
 
-  function logout() {
-    clearCode()
-    onLogout()
+  async function logout() {
+    try { await api.logout(); onLogout() }
+    catch (e) { setError(e.message) }
   }
 
   return (
@@ -66,7 +66,7 @@ export default function Settings({ onLogout, onDataChanged }) {
       <h2>Accès</h2>
       <div className="card pad">
         <div className="setting">
-          <span>Code d'accès enregistré sur cet appareil</span>
+          <span>Session sur cet appareil</span>
           <button className="btn" onClick={logout}>Se déconnecter</button>
         </div>
       </div>

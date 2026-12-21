@@ -1,25 +1,46 @@
 """API My XTB Ultra (FastAPI). Sert aussi l'interface compilee en production."""
 import os
 import re
-import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config, db, news, quota, service
+from .access import require_code, router as auth_router
 from .errors import ProviderError
 
 
 @asynccontextmanager
 async def lifespan(_):
+    if config.production() and len(config.ACCESS_CODE) < 16:
+        raise RuntimeError("ACCESS_CODE doit contenir au moins 16 caractères en production.")
     db.init()
     yield
 
 
 app = FastAPI(title="My XTB Ultra", lifespan=lifespan)
+
+app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    if request.url.path not in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+            "form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"
+        )
+    return response
+
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9.\-^=]{1,15}$")
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
@@ -32,11 +53,6 @@ def error_body(code, message, provider=None):
 @app.exception_handler(ProviderError)
 async def provider_error_handler(_, e: ProviderError):
     return JSONResponse(status_code=e.status, content=error_body(e.kind, e.message, e.provider))
-
-
-def require_code(x_access_code: str | None = Header(default=None)):
-    if config.ACCESS_CODE and not secrets.compare_digest(x_access_code or "", config.ACCESS_CODE):
-        raise HTTPException(status_code=401, detail=error_body("auth", "Code d'accès invalide.")["detail"])
 
 
 def clean_symbol(raw: str) -> str:

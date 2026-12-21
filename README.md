@@ -58,7 +58,7 @@ npm install
 npm run dev                     # ouvre http://localhost:5173
 ```
 
-Sans `DATABASE_URL`, une base SQLite locale (`local.db`) est utilisée. Sans `ACCESS_CODE`, pas de code demandé.
+Sans `DATABASE_URL`, une base SQLite locale (`local.db`) est utilisée. En local uniquement, le code est facultatif.
 Tests du serveur : `pip install -r requirements-dev.txt && python -m pytest tests`.
 
 ## 3. Préparer Supabase
@@ -74,8 +74,18 @@ Tests du serveur : `pip install -r requirements-dev.txt && python -m pytest test
 2. Sur Render : **New > Blueprint**, choisis le dépôt (Render lit `render.yaml`). Sinon : **New > Web Service**,
    environnement **Docker**, offre **Free**, *Health Check Path* `/api/health`.
 3. Dans **Environment**, renseigne : `DATABASE_URL`, `FMP_API_KEY`, `ALPHAVANTAGE_API_KEY`, `ACCESS_CODE`
-   (choisis un code que tu retiendras ; il protège tes données).
+   (utilise un code unique et aléatoire de 16 caractères minimum, sinon le démarrage échoue).
 4. Lance le déploiement (quelques minutes). Ton adresse sera `https://my-xtb-ultra.onrender.com` (ou proche).
+
+Le contrôle au démarrage est actif si `STATIC_DIR` est renseigné ou si `RENDER=true`.
+Le navigateur utilise une session de 7 jours maximum, révoquée à la déconnexion.
+Le cookie est HttpOnly, SameSite Strict et Secure en production (HTTPS obligatoire).
+Les clients API peuvent toujours envoyer `X-Access-Code`. Après cinq erreurs consécutives,
+le serveur bloque les essais pendant 15 minutes. Une réponse 429 indique le délai en secondes
+dans `Retry-After`. Le compteur utilise l’adresse vue par Uvicorn. Vérifie les adresses
+depuis deux réseaux après déploiement, car un proxy peut regrouper plusieurs clients.
+Les sessions et compteurs sont en mémoire pour un seul processus. Un redémarrage les efface.
+Prévoir un stockage partagé avant de multiplier les processus ou instances.
 
 Après quelques minutes d'inactivité, le serveur gratuit s'endort : la première ouverture peut prendre jusqu'à
 une minute. L'écran « Le serveur ne répond pas » propose alors de réessayer.

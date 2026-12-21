@@ -39,3 +39,7 @@ VAPID_SUBJECT = _env('VAPID_SUBJECT')
 GEMINI_API_KEY = _env('GEMINI_API_KEY')
 GEMINI_MODEL = _env('GEMINI_MODEL', 'gemini-2.5-flash')
 LIMITS['gemini'] = max(0, int(_env('GEMINI_DAILY_LIMIT', '10')))
+
+
+def production():
+    return bool(STATIC_DIR or _env("RENDER").lower() == "true")
