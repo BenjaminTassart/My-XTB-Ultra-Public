@@ -5,11 +5,39 @@ services:
     plan: free
     healthCheckPath: /api/health
     envVars:
-      - key: DATABASE_URL      # chaine de connexion Supabase (Session pooler)
+      - key: DATABASE_URL
         sync: false
       - key: FMP_API_KEY
         sync: false
       - key: ALPHAVANTAGE_API_KEY
         sync: false
-      - key: ACCESS_CODE       # le code que tu saisiras a l'ouverture de l'app
+      - key: TWELVEDATA_API_KEY
+        sync: false
+      - key: TWELVEDATA_DAILY_LIMIT
+        value: "800"
+      - key: SEC_USER_AGENT
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: "gemini-2.5-flash"
+      - key: GEMINI_DAILY_LIMIT
+        value: "10"
+      - key: FMP_DAILY_LIMIT
+        value: "250"
+      - key: ALPHAVANTAGE_DAILY_LIMIT
+        value: "25"
+      - key: FMP_COVERS_WORLD
+        value: "false"
+      - key: SCREENER_EXTRA_SYMBOLS
         sync: false

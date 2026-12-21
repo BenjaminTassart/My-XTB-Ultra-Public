@@ -1,0 +1,49 @@
+name: Sauvegarde privée
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && vars.XTB_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Sauvegarder et vérifier une restauration dans une base isolée
+        env:
+          DATABASE_URL: ${{ secrets.XTB_BACKUP_DATABASE_URL }}
+        run: |
+          set -eu
+          umask 077
+          test -n "$DATABASE_URL"
+          python backup_database.py "$RUNNER_TEMP/backup.json" 2>/dev/null
+          DATABASE_URL="sqlite:///$RUNNER_TEMP/restore.db" python restore_database.py "$RUNNER_TEMP/backup.json" --confirm RESTAURER 2>/dev/null
+      - name: Copier la sauvegarde vérifiée dans un compartiment S3 privé
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.XTB_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.XTB_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.XTB_BACKUP_REGION }}
+          BUCKET: ${{ vars.XTB_BACKUP_BUCKET }}
+          OWNER: ${{ vars.XTB_BACKUP_OWNER }}
+        run: |
+          set -eu
+          [[ "$BUCKET" =~ ^[a-z0-9.-]+$ && "$OWNER" =~ ^[0-9]{12}$ ]]
+          test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY"
+          aws s3api put-object --bucket "$BUCKET" --expected-bucket-owner "$OWNER" \
+            --key "xtb/$(date -u +%Y%m%dT%H%M%SZ)-$GITHUB_RUN_ID.json" \
+            --server-side-encryption AES256 --body "$RUNNER_TEMP/backup.json" >/dev/null
+      - name: Retirer les copies temporaires
+        if: always()
+        run: rm -f "$RUNNER_TEMP/backup.json" "$RUNNER_TEMP/restore.db"

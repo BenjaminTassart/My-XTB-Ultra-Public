@@ -1,164 +1,147 @@
-# My XTB Ultra : étapes 1 à 7
+# My XTB Ultra
 
-Application web installable (PWA) pour suivre des actions : **accueil** (favoris + actus), **fiche action**
-(prix + indicateurs + graphique), **favoris**, navigation (barre en bas sur téléphone, à gauche sur PC), cache,
-compteur de quota, code d'accès. Le portefeuille et les alertes sont disponibles ; les filtres de recherche sont disponibles en phase 5.
+Application web installable de suivi de portefeuille. Elle propose une liste de favoris,
+des graphiques, des résultats financiers, des alertes de prix et une recherche par filtres.
+Le serveur FastAPI sert aussi l’interface React en production. Un seul code donne accès à
+l’ensemble du portefeuille. Chaque personne qui le connaît peut exporter ou supprimer les données.
 
-## Étape 3 : portefeuille et alertes
+## Démarrer en local
 
-Positions modifiables, valorisation EUR/USD, alertes haut/bas et notifications Web Push.
-Suivre [le guide de configuration et de validation](ETAPE_3.md) pour activer les notifications et la vérification automatique. Sans configuration, le portefeuille et les vérifications manuelles restent utilisables.
+Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.
+Les commandes suivantes utilisent PowerShell. Sous Linux, remplacer
+`.venv/Scripts/python` par `.venv/bin/python`.
 
-## Nouveautés de l'étape 2 (à mettre en ligne par-dessus l'étape 1)
+**Serveur**
 
-- **Graphique** sur chaque fiche : courbe ou chandeliers, périodes 1M, 3M, 6M, 1A, 5A, survol (ou doigt) pour lire
-  la date et les prix, moyennes mobiles 50 / 200 jours et RSI 14 en options à cocher. Les indicateurs sont calculés
-  dans le navigateur : ils ne consomment aucun appel d'API. Une seule requête d'historique par titre toutes les 12 h.
-- **Devise** : affichage en **euro par défaut**, bouton € / $ sur l'accueil et sur la fiche (choix retenu sur
-  l'appareil). Taux de la Banque centrale européenne via Frankfurter (gratuit, sans clé, aucun quota à surveiller).
-  Les prix, variations, plus hauts/bas et capitalisation sont convertis au taux du jour.
-- **Corrections** : les actus ne montrent plus que des articles récents (7 jours, ou 2 jours sans favori) ; la devise
-  des titres hors États-Unis est déduite du suffixe (`.PA` = euro…) pour ne plus afficher un « $ » par erreur.
-- Aucune nouvelle variable d'environnement ni nouvelle dépendance : il suffit de remplacer les fichiers et de pousser
-  sur GitHub, Render redéploie tout seul.
-- Limites : pas d'intraday en gratuit (cours journaliers seulement) ; pas d'historique pour les bourses hors
-  États-Unis ; sur 5 ans, une bougie par semaine.
-
-```
-my-xtb-ultra/
-├─ backend/    serveur Python (FastAPI) : API, cache, quota, base de données
-├─ frontend/   interface React (Vite) : écrans, design noir/ébène
-├─ Dockerfile  construit l'interface puis lance le serveur (un seul service Render)
-└─ render.yaml description du service Render
-```
-
-## 1. Ce qu'il faut savoir avant de commencer (résultats de l'étape 0)
-
-- **Titres américains** (AAPL, MSFT…) : prix, profil, logo et indicateurs complets via Financial Modeling Prep.
-- **Autres bourses** : l'offre gratuite FMP ne les couvre pas. Pour les suffixes `.PA`, `.L`, `.DE`, `.TO`, l'app
-  affiche **le prix seul** via Alpha Vantage (25 appels par jour). Les autres bourses affichent un message clair.
-- **Coût en appels FMP** : un nouveau titre consomme 4 appels (prix, profil, 2 jeux d'indicateurs), puis tout vient
-  du cache (prix 15 min, indicateurs 24 h, profil 7 jours). Compte ~60 nouveaux titres par jour au maximum.
-- Les **actualités** viennent des flux RSS de Google Actualités (gratuit, sans clé, non officiel).
-
-## 2. Lancer en local (pour tester)
-
-Il faut Python 3.12 et Node 24.
-
-```bash
-cp .env.example .env            # puis remplis FMP_API_KEY (et ALPHAVANTAGE_API_KEY)
-# Terminal 1 : serveur
+```powershell
 cd backend
-pip install -r requirements.txt
-export $(grep -v '^#' ../.env | xargs)      # sous Windows PowerShell : définis les variables à la main
-python -m uvicorn app.main:app --reload --port 8000
-# Terminal 2 : interface
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+**Interface**
+
+```powershell
 cd frontend
 npm ci
-npm run dev                     # ouvre http://localhost:5173
+npm run dev
 ```
 
-Sans `DATABASE_URL`, une base SQLite locale (`local.db`) est utilisée. En local uniquement, le code est facultatif.
-Tests du serveur : `pip install -r requirements-dev.txt && python -m pytest tests`.
+Ouvrir [l’interface locale](http://localhost:5173). Sans configuration, SQLite utilise
+`backend/local.db`. Le serveur lit les variables de son environnement. Le fichier
+`.env.example` est un modèle, il ne se charge pas automatiquement. Définir les variables
+dans le terminal avant de lancer Uvicorn, par exemple `$env:FMP_API_KEY = '…'` en PowerShell.
+Sans clé, les fonctions correspondantes restent indisponibles. Ne jamais publier les secrets.
 
-## 3. Préparer Supabase
+## Déploiement sur Render
 
-1. Dans ton projet Supabase, clique sur **Connect** et copie la chaîne **Session pooler** (pas « Direct
-   connection » : elle est en IPv6 et Render ne la joint pas toujours).
-2. Remplace `[YOUR-PASSWORD]` par le mot de passe de ta base. Cette chaîne sera la valeur de `DATABASE_URL`.
-3. Les tables (`favorites`, `cache`, `usage`) se créent toutes seules au premier démarrage.
+1. Créer une base PostgreSQL persistante. Pour Supabase, récupérer l’URL du Session pooler
+   avec son mot de passe correctement encodé. Le compte doit pouvoir créer les tables initiales.
+2. Importer `render.yaml` comme Blueprint ou utiliser le Dockerfile, avec un seul processus
+   et une seule instance. Renseigner les variables dans Environment avant le déploiement.
+   Vérifier les valeurs personnalisées si le service existe déjà.
+3. Définir un `ACCESS_CODE` unique et aléatoire de 16 caractères minimum. Le démarrage
+   échoue si ce seuil n’est pas atteint avec `STATIC_DIR` renseigné ou `RENDER=true`.
+4. Vérifier en HTTPS que `GET /api/health` renvoie 200. Un échec SQL renvoie 503.
+   Vérifier l’accès privé, les favoris après redémarrage et la déconnexion.
+5. Pour installer la PWA sur téléphone, ouvrir le site en HTTPS et utiliser l’option
+   d’ajout à l’écran d’accueil. Activer les notifications dans Paramètres.
 
-## 4. Déployer sur Render
+| Variables | Utilisation |
+| --- | --- |
+| `DATABASE_URL`, `ACCESS_CODE` | Persistance et protection du portefeuille en production |
+| `FMP_API_KEY`, `FMP_DAILY_LIMIT` | Données principales, plafond local par défaut de 250 appels |
+| `ALPHAVANTAGE_API_KEY`, `ALPHAVANTAGE_DAILY_LIMIT` | Cours de certaines places étrangères et secours, 25 appels |
+| `TWELVEDATA_API_KEY`, `TWELVEDATA_DAILY_LIMIT` | Secours américain, 800 crédits et 8 appels par minute au maximum localement |
+| `FMP_COVERS_WORLD` | Garder false sauf si le contrat couvre les marchés concernés |
+| `SEC_USER_AGENT` | Nom de l’application et adresse de contact pour les comptes SEC |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_LIMIT` | Résumés à la demande, 10 appels par défaut. Choisir un modèle accessible au compte |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Paire de clés Web Push et contact de type mailto |
+| `CRON_SECRET` | Secret aléatoire distinct du code d’accès, identique sur Render et le planificateur |
+| `SCREENER_EXTRA_SYMBOLS` | Symboles américains supplémentaires séparés par des virgules, par exemple AMD,INTC |
 
-1. Crée un dépôt GitHub et envoie-y ce dossier (`.env` est exclu par le `.gitignore`).
-2. Sur Render : **New > Blueprint**, choisis le dépôt (Render lit `render.yaml`). Sinon : **New > Web Service**,
-   environnement **Docker**, offre **Free**, *Health Check Path* `/api/health`.
-3. Dans **Environment**, renseigne : `DATABASE_URL`, `FMP_API_KEY`, `ALPHAVANTAGE_API_KEY`, `ACCESS_CODE`
-   (utilise un code unique et aléatoire de 16 caractères minimum, sinon le démarrage échoue).
-4. Lance le déploiement (quelques minutes). Ton adresse sera `https://my-xtb-ultra.onrender.com` (ou proche).
+Le navigateur reçoit un cookie HttpOnly, SameSite Strict et Secure en production, valable
+au plus sept jours. La déconnexion le révoque. Les clients API peuvent envoyer
+`X-Access-Code`. Après cinq erreurs consécutives, les tentatives sont suspendues 15 minutes.
+Une réponse 429 indique le délai dans `Retry-After`. Les compteurs de connexion et les sessions
+sont en mémoire et disparaissent au redémarrage. Vérifier depuis deux réseaux que le proxy
+ne regroupe pas les clients sous une seule adresse vue par Uvicorn.
 
-Le contrôle au démarrage est actif si `STATIC_DIR` est renseigné ou si `RENDER=true`.
-Le navigateur utilise une session de 7 jours maximum, révoquée à la déconnexion.
-Le cookie est HttpOnly, SameSite Strict et Secure en production (HTTPS obligatoire).
-Les clients API peuvent toujours envoyer `X-Access-Code`. Après cinq erreurs consécutives,
-le serveur bloque les essais pendant 15 minutes. Une réponse 429 indique le délai en secondes
-dans `Retry-After`. Le compteur utilise l’adresse vue par Uvicorn. Vérifie les adresses
-depuis deux réseaux après déploiement, car un proxy peut regrouper plusieurs clients.
-Les sessions et compteurs sont en mémoire pour un seul processus. Un redémarrage les efface.
-Prévoir un stockage partagé avant de multiplier les processus ou instances.
+## Alertes et recherche planifiées
 
-Après quelques minutes d'inactivité, le serveur gratuit s'endort : la première ouverture peut prendre jusqu'à
-une minute. L'écran « Le serveur ne répond pas » propose alors de réessayer.
+Le serveur peut dormir entre deux requêtes. Le workflow `tasks.yml` reste désactivé
+tant que la variable GitHub Actions `XTB_TASKS_ENABLED` ne vaut pas `true`.
+Configurer d’abord la variable `XTB_BASE_URL` avec l’origine HTTPS sans chemin
+et le secret GitHub Actions `CRON_SECRET`. Utiliser l’onglet Actions pour lancer un essai
+sur main. Dans Paramètres, vérifier l’heure et le résultat du traitement.
 
-## 5. Installer sur le téléphone
+| Requête POST avec l’en-tête X-Cron-Secret | Fréquence prévue, du lundi au vendredi en UTC |
+| --- | --- |
+| `/api/tasks/check-alerts` | Aux minutes 07 et 37 de 13 h à 21 h incluses |
+| `/api/tasks/refresh-screener` | À 07 h 19 et 12 h 19 |
 
-- **Android (Chrome)** : menu ⋮ > *Installer l'application*.
-- **iPhone (Safari)** : bouton Partager > *Sur l'écran d'accueil*.
+Ces horaires sont indicatifs. Ils ne suivent ni les jours fériés ni les changements d’heure.
+Ajuster la fréquence aux quotas. Une réponse HTTP 200 peut comporter des avertissements.
+Les alertes vérifient le dernier cours admissible. Un franchissement entre deux contrôles
+peut passer inaperçu. Les cours périmés et les devises incohérentes suspendent le contrôle.
+Un cours daté à la journée peut être accepté pour la journée UTC en cours.
 
-## 6. Vérifier que tout marche (critère de fin de l'étape 1)
+## Couverture et quotas
 
-1. Ouvre l'adresse, saisis ton code d'accès.
-2. Onglet **Recherche** : ouvre `AAPL`, vérifie le prix et les indicateurs, appuie sur l'étoile.
-3. Onglet **Accueil** : Apple apparaît dans les favoris ; ouvre la même adresse sur ton PC : mêmes favoris.
-4. Onglet **Paramètres** : le compteur d'appels FMP a augmenté.
-5. Essaie `MC.PA` : le prix s'affiche avec un message indiquant que le reste n'est pas gratuit.
+Le screener démarre avec 55 titres américains, 11 secteurs et quatre filtres prédéfinis.
+Chaque actualisation traite au plus cinq titres. Le budget de recherche est de 40 appels
+par jour avec une réserve de 50 appels FMP pour les autres usages. La liste est paginée
+par 50. Les filtres lisent la base locale. Ajouter des symboles allonge le cycle de mise à jour.
 
-## 7. Points à vérifier à la première utilisation réelle
+Pour .PA, .L, .DE et .TO, le mode gratuit peut se limiter au cours. Confirmer les suffixes
+avec le compte fournisseur. Les positions .L restent désactivées en raison des unités
+livres/pence. Les estimations SEC restent limitées aux émetteurs référencés.
+Les graphiques convertis utilisent un taux constant. Les quotas affichés mesurent les
+appels locaux et ne garantissent pas la disponibilité chez le fournisseur.
 
-Le code a été testé avec de fausses réponses d'API, pas avec tes vraies clés :
+## Sauvegarde et restauration
 
-- **Noms des champs FMP** : si un indicateur affiche « — » (le PEG par exemple), dis-le-moi avec le titre testé ;
-  on ajustera la liste des noms dans `backend/app/providers.py` (`INDICATORS`).
-- **Suffixes Alpha Vantage** : `.PA → .PAR` est confirmé par ton test ; `.L`, `.DE`, `.TO` sont à confirmer.
-- **Quota** : limites réglables avec `FMP_DAILY_LIMIT` et `ALPHAVANTAGE_DAILY_LIMIT` si ton offre change.
+L’export de Paramètres contient les données personnelles. La sauvegarde complète inclut
+aussi les abonnements push, caches et compteurs. Conserver ce fichier dans un emplacement
+privé hors du dépôt. Depuis `backend`, avec l’environnement Python activé et
+`DATABASE_URL` défini pour la source, exécuter `python backup_database.py CHEMIN_PRIVE.json`.
 
-## Validation avant le portefeuille
+Pour tester la restauration, arrêter le serveur cible et définir explicitement
+`DATABASE_URL` vers une **autre base vide**. Vérifier la destination avant de lancer
+`python restore_database.py CHEMIN_PRIVE.json --confirm RESTAURER`. Le script refuse
+une base contenant déjà des lignes. Comparer les favoris, positions et alertes à la source.
 
-Suivre [la fiche de validation](VALIDATION_ETAPE_2.md) sur le site en ligne.
-Reprise du 27 octobre 2026 : les 11 tests serveur simulés et la compilation de l’interface réussissent. La validation avec les vraies clés reste à faire.
+### Sauvegarde quotidienne facultative
 
-### Correctif quota
+Le workflow `backup.yml` est désactivé par défaut. Il nécessite un compartiment S3 privé
+avec blocage de l’accès public. Le stockage peut être facturé. Définir une règle de rétention.
+Le compte AWS utilisé doit seulement pouvoir écrire sous le préfixe `xtb/`.
 
-Le compteur distingue désormais le nombre local d’appels d’un refus signalé par le fournisseur. Les Paramètres affichent la prochaine remise à zéro locale et un bouton d’actualisation. Les anciens compteurs ne sont pas effacés : leur valeur reste ambiguë jusqu’au changement de journée UTC. Cette correction ne rétablit pas le quota chez Alpha Vantage. Validation : 20 tests simulés réussis et compilation de l’interface réussie.
+- Secrets GitHub Actions à définir : `XTB_BACKUP_DATABASE_URL` (compte en lecture seule),
+  `XTB_BACKUP_ACCESS_KEY_ID` et `XTB_BACKUP_SECRET_ACCESS_KEY`.
+- Variables à définir : `XTB_BACKUP_BUCKET`, `XTB_BACKUP_OWNER` (identifiant AWS à 12 chiffres)
+  et `XTB_BACKUP_REGION`.
+- Régler `XTB_BACKUP_ENABLED` sur `true` puis lancer une première exécution manuelle sur main.
+  Vérifier la présence de l’objet et tester une restauration depuis la copie distante.
 
+Chaque jour à 03 h 41 UTC, le workflow produit le JSON, teste sa restauration dans SQLite
+puis envoie la copie avec chiffrement côté serveur. Aucun fichier de sauvegarde n’est publié
+dans les artefacts GitHub. Les copies temporaires sont supprimées à la fin de la tâche.
 
-## Étape 4 : résultats et résumé IA
+## Tests et maintenance
 
-Dans la fiche action : résultats trimestriels/annuels, évolutions, consensus et résumé Gemini au clic conservé sans expiration. Suivre [le guide étape 4](ETAPE_4.md) pour ajouter GEMINI_API_KEY dans Render et vérifier la version en ligne.
+Depuis `backend`, utiliser `python -m pytest -q`. Depuis `frontend`, lancer
+`npm ci`, `npm test`, `npm run build` et `npm audit`. La CI exécute aussi un audit Python
+et vérifie que le conteneur démarre sans privilèges et sert l’interface.
+Les tests des fournisseurs utilisent des réponses simulées.
 
-
-Correctif diagnostic Alpha Vantage : distinction des pauses courtes et des limites quotidiennes, affichage des nouveaux refus avec clés masquées. 32 tests simulés et compilation réussis. Le refus réel du compte reste à identifier ; aucun rétablissement de quota n’est garanti.
-
-
-## Phase 5 : recherche et filtres
-
-Recherche par secteur, zone du siège et filtres prédéfinis sur une sélection de 55 titres cotés aux États-Unis. Chargement progressif, liste locale triée par capitalisation et pagination de 50 titres. Voir [le guide phase 5](ETAPE_5.md) pour charger le premier lot et activer la planification optionnelle.
-
-
-## Phase 6 : paramètres et sauvegarde
-
-Thèmes sombre/clair/système, notifications par appareil, export personnel JSON et suppression explicitement confirmée. Scripts de sauvegarde complète et de restauration vers une base vide. Voir [le guide phase 6](ETAPE_6.md). Les vérifications visuelles et la sauvegarde de production restent à effectuer.
-
-## Étape 7 — Fiabilité des données et des alertes
-
-- Le cache des cours dure 15 minutes. La date de cotation vient du fournisseur et l’heure de collecte est conservée séparément. Une heure intrajournalière de plus de 30 minutes, future ou inconnue suspend le contrôle. Une date seule est identifiée comme séance journalière et doit correspondre au jour UTC. Ces règles prudentes ne constituent pas un calendrier de bourse. Après la clôture, le dernier cours peut être signalé comme ancien.
-- Les contrôles portent sur le dernier prix reçu, sans détection des franchissements entre deux contrôles. Les appareils inscrits après un déclenchement ne le reçoivent pas. L’ancien format des abonnements reste lisible et ses dates d’inscription antérieures ne sont pas reconstituées. Conserver un seul processus pour la coordination des contrôles et des envois.
-- Le taux de change affiche sa date. Un taux antérieur au jour ouvré précédent (lundi à vendredi) ou issu du cache de secours est signalé et refusé pour un achat automatique. Un taux manuel reste possible. Le graphique utilise un taux constant, sans rendement de change historique.
-- Aucune migration SQL. Les anciennes cotations sans symbole seront redemandées au premier accès. Cela peut consommer du quota. Les réservations journalières sont atomiques et les lectures simultanées d’une même clé partagent le cache dans le processus.
-- Tests depuis la racine avec les dépendances de développement installées. Exécuter `(cd backend && python -m pytest -q)`, `(cd frontend && npm ci && npm test && npm run build)`. Les tests financiers utilisent des réponses simulées.
-
-## Vérifications automatiques
-
-La CI teste le serveur et l’interface, lance les audits des dépendances et démarre
-l’image Docker sur chaque demande de fusion et chaque envoi sur `main`.
-Le conteneur utilise le compte xtb. La route `/api/health` exécute `SELECT 1`
-et renvoie HTTP 503 si la base est indisponible.
-
-Pour mettre à jour les dépendances Python, modifier les fichiers `.in`, puis
-exécuter ces commandes depuis `backend` avec Python 3.12 sous Linux.
+Après modification des fichiers de dépendances .in, depuis backend sous Linux avec Python 3.12 :
 
 ```sh
 uv pip compile requirements.in -o requirements.txt --upgrade --no-header --no-annotate
 uv pip compile requirements-dev.in -c requirements.txt -o requirements-dev.txt --upgrade --no-header --no-annotate
 uvx pip-audit -r requirements.txt --no-deps --disable-pip
 ```
+
+Voir [l’historique des changements](CHANGELOG.md).
