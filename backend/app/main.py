@@ -1,15 +1,15 @@
 """API My XTB Ultra (FastAPI). Sert aussi l'interface compilee en production."""
 import os
 import re
-import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config, db, news, quota, service
+from .access import require_code
 from .errors import ProviderError
 
 
@@ -32,11 +32,6 @@ def error_body(code, message, provider=None):
 @app.exception_handler(ProviderError)
 async def provider_error_handler(_, e: ProviderError):
     return JSONResponse(status_code=e.status, content=error_body(e.kind, e.message, e.provider))
-
-
-def require_code(x_access_code: str | None = Header(default=None)):
-    if config.ACCESS_CODE and not secrets.compare_digest(x_access_code or "", config.ACCESS_CODE):
-        raise HTTPException(status_code=401, detail=error_body("auth", "Code d'accès invalide.")["detail"])
 
 
 def clean_symbol(raw: str) -> str:
