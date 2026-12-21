@@ -13,6 +13,7 @@ function Publication({ row: r }) {
       <span>{label}</span><span title={r[key] == null ? 'Non fourni' : money(r[key] * rate, currency)}>
         {r[key] == null ? 'Non fourni' : key === 'eps' ? money(r[key] * rate, currency) : compactMoney(r[key] * rate, currency)}
         <br /><small className={trend(r[key + 'Growth'])}>{signedPct(r[key + 'Growth'])}</small>
+        {r.yearAgoDate && <><br /><small className={trend(r[key + 'YoY'])}>Sur un an · {signedPct(r[key + 'YoY'])}</small></>}
       </span>
     </div>)}
   </div>
@@ -60,7 +61,7 @@ export default function Results({ symbol }) {
       {!data && !error && <p className="muted">Chargement des résultats…</p>}
       {data && <>
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
-        <p className="muted">Source : {data.source}. Montants abrégés en k, M et Md ; montant complet au survol. Conversion euro/dollar au taux actuel si disponible, sinon devise publiée. Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
+        <p className="muted">Source : {data.source}. Montants abrégés en k, M et Md ; montant complet au survol. Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée. Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
         {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
         {!data.rows.length && <div className="card pad">
           <p>Aucun compte {period === 'annual' ? 'annuel' : 'trimestriel'} disponible pour ce titre auprès des sources actuelles.</p>

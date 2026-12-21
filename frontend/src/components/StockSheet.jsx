@@ -123,10 +123,10 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
                 <button className="btn" onClick={() => setHistoryRequested(symbol)}>Charger le graphique</button>
               </>
             ) : <PriceChart key={symbol} symbol={symbol} factor={rate} />}
-            <Results key={symbol} symbol={symbol} />
+            {data.instrument?.kind === 'ETF' ? <p className="muted">ETF · {data.instrument.name} {data.instrument.isin} · Les ratios d’entreprise ne s’appliquent pas à cette fiche.</p> : <Results key={symbol} symbol={symbol} />}
 
 
-            {data.indicators.length > 0 && (
+            {data.indicators.some(i => i.value != null) || data.marketCap != null || data.indicators_note ? (
               <>
                 <h2>Indicateurs</h2>
                 <p className="muted">Source : {data.indicators_source || 'FMP'}. « Non disponible » indique une donnée absente, pas une valeur nulle.</p>
@@ -148,7 +148,7 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
                   </div>
                 </div>
               </>
-            )}
+            ) : null}
 
             <h2>Séance et 52 semaines</h2>
             <div className="grid">

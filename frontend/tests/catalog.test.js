@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { search, resolve, relativePrices } from '../src/catalog.js'
+
+const items = [
+  { symbol: 'OR.PA', name: 'L’Oréal', kind: 'Action', place: 'Paris' },
+  { symbol: 'WPEA.PA', name: 'MSCI World', kind: 'ETF', place: 'Paris', isin: 'IE0002XZSHO1' },
+  { symbol: 'CW8.PA', name: 'Amundi MSCI World', kind: 'ETF', place: 'Paris' },
+  { symbol: 'ORCL', name: 'Oracle', kind: 'Action', place: 'États-Unis' },
+]
+test('accents, apostrophes, suffixes et identifiants', () => {
+  for (const [q, symbol] of [['loreal', 'OR.PA'], ['WPEA', 'WPEA.PA'], ['ie00 02xz sho1', 'WPEA.PA']]) {
+    assert.equal(resolve(search(items, q), q), symbol)
+  }
+})
+test('ambiguïté, ISIN absent et symbole libre', () => {
+  assert.equal(resolve(search(items, 'world'), 'world'), null)
+  assert.equal(resolve([], 'FR0000000000'), null)
+  assert.equal(resolve([], 'new.to'), 'NEW.TO')
+})
+test('filtres cumulés et priorité au symbole', () => {
+  assert.deepEqual(search(items, '', 'ETF', 'Paris').map(r => r.symbol), ['CW8.PA', 'WPEA.PA'])
+  assert.equal(search(items, 'or')[0].symbol, 'OR.PA')
+  assert.equal(search(items, 'or', 'Action', 'États-Unis')[0].symbol, 'ORCL')
+})
+
+test('base 100 calculée sur les mêmes dates, sans extrapolation', () => {
+  const point = (day, close) => ['2026-01-0' + day, 0, 0, 0, close]
+  const a = { symbol: 'A', points: [point(1, 1), point(2, 10), point(3, 5), point(4, 12)] }
+  const b = { symbol: 'B', points: [point(2, 50), point(3, 0), point(4, 45), point(5, 75)] }
+  const res = relativePrices([a, b], 21)
+  assert.deepEqual(res.dates, ['2026-01-02', '2026-01-04'])
+  assert.deepEqual(res.series.map(s => s.change), [20, -10])
+  assert.equal(relativePrices([a, { ...b, points: [point(4, 10)] }], 21), null)
+})

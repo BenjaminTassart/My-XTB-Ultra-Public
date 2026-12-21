@@ -186,3 +186,19 @@ date;symbol;quantity;price;currency;fees
 ```
 
 Dans le portefeuille, enregistrer manuellement une valorisation complète et récente par jour UTC et par devise. Elle mesure la valeur des titres hors espèces. Les variations incluent les achats et ventes. Aucun historique antérieur n’est reconstitué.
+
+## Étape 10 — Recherche et comparaison
+
+Le catalogue local est indépendant du screener. Il comprend 98 titres par défaut, dont neuf ETF, et douze ISIN renseignés. Les symboles supplémentaires du screener y apparaissent aussi. Les noms et les identifiants sont maintenus manuellement dans `backend/app/catalog.py`. La saisie directe d’un symbole reste disponible. Aucun appel de marché pour filtrer le catalogue. La présence d’un instrument ne garantit ni sa couverture par un fournisseur ni son éligibilité à un plan d’épargne.
+
+- Dans Recherche, saisir un nom, un symbole ou un ISIN renseigné. Filtrer par type et par place, puis ajouter de deux à quatre titres à la comparaison. Le bouton Comparer charge les fiches via les routes et quotas habituels. Une fiche indisponible ne bloque pas les autres.
+- Comparer les historiques est facultatif. Le graphique utilise les seules dates de clôture communes aux séries disponibles, en base 100 sur une fenêtre maximale de 21, 63, 252 ou 1 260 variations. Il mesure le mouvement du cours dans la devise du titre, sans conversion ni réinvestissement des dividendes. Des fournisseurs différents peuvent appliquer des ajustements différents.
+- Les ratios supplémentaires proviennent des deux réponses FMP déjà utilisées. Les caches précédents expirent naturellement sous 24 h. Les données absentes ne sont pas estimées. Les ETF du catalogue ne déclenchent pas de recherche de ratios ni de résultats d’entreprise.
+- La comparaison sur un an des résultats trimestriels demande une seule période compatible, même devise, même libellé et écart de 340 à 390 jours. Une base nulle ne produit pas de pourcentage. Les résumés existants restent accessibles et la nouvelle consigne Gemini s’applique lors d’une génération explicite.
+
+Références Euronext pour les ETF de Paris, vérifiées en décembre 2026 :
+[WPEA](https://live.euronext.com/fr/product/etfs/IE0002XZSHO1-XPAR),
+[CW8](https://live.euronext.com/fr/product/etfs/LU1681043599-XPAR),
+[DCAM](https://live.euronext.com/fr/product/etfs/FR001400U5Q4-XPAR),
+[ESE](https://live.euronext.com/fr/product/etfs/FR0011550185-XPAR),
+[CAC](https://live.euronext.com/fr/product/etfs/FR0007052782-XPAR).
