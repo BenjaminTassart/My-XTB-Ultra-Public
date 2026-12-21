@@ -1,25 +1,67 @@
 """API My XTB Ultra (FastAPI). Sert aussi l'interface compilee en production."""
+import logging
 import os
 import re
-import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
-from . import config, db, news, quota, service, runtime
+from . import config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
+from .access import require_code, router as auth_router
 from .errors import ProviderError
+
+
+logger = logging.getLogger("uvicorn.error.xtb")
+TASKS = {"/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
 
 
 @asynccontextmanager
 async def lifespan(_):
+    if config.production() and len(config.ACCESS_CODE) < 16:
+        raise RuntimeError("ACCESS_CODE doit contenir au moins 16 caractères en production.")
     db.init()
     yield
 
 
 app = FastAPI(title="My XTB Ultra", lifespan=lifespan)
+
+app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    task = TASKS.get(request.url.path)
+    try:
+        response = await call_next(request)
+    except Exception:
+        if task:
+            logger.error("scheduled_task=%s failed", task)
+        raise
+    if task:
+        logger.info("scheduled_task=%s status=%d", task, response.status_code)
+    if response.status_code == 401 and (
+        request.url.path == "/api/auth/login" or request.headers.get("x-access-code")
+    ):
+        logger.warning("access_denied")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if response.status_code == 200 and re.fullmatch(r"/assets/[\w.-]+-[\w-]{8,}\.(js|css)", request.url.path):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    if request.url.path not in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+            "form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"
+        )
+    return response
+
 
 SYMBOL_RE = re.compile(r"^[A-Z0-9.\-^=]{1,15}$")
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
@@ -31,12 +73,8 @@ def error_body(code, message, provider=None):
 
 @app.exception_handler(ProviderError)
 async def provider_error_handler(_, e: ProviderError):
+    logger.warning("provider_failure status=%d", e.status)
     return JSONResponse(status_code=e.status, content=error_body(e.kind, e.message, e.provider))
-
-
-def require_code(x_access_code: str | None = Header(default=None)):
-    if config.ACCESS_CODE and not secrets.compare_digest(x_access_code or "", config.ACCESS_CODE):
-        raise HTTPException(status_code=401, detail=error_body("auth", "Code d'accès invalide.")["detail"])
 
 
 def clean_symbol(raw: str) -> str:
@@ -52,6 +90,14 @@ class FavoriteIn(BaseModel):
 
 @app.get("/api/health")
 def health():
+    try:
+        db.ping()
+    except SQLAlchemyError:
+        logger.error("database_unavailable")
+        return JSONResponse(status_code=503, content={"ok": False})
+    revision = os.getenv("RENDER_GIT_COMMIT", "")
+    if re.fullmatch(r"[a-f0-9]{40}", revision):
+        return {"ok": True, "revision": revision}
     return {"ok": True}
 
 
@@ -62,12 +108,7 @@ def auth_check():
 
 @app.get("/api/quota", dependencies=[Depends(require_code)])
 def get_quota():
-    return {"providers": quota.status(), "runtime": runtime.snapshot()}
-
-
-@app.post("/api/quota/alphavantage/diagnose", dependencies=[Depends(require_code)])
-def diagnose_alpha():
-    return quota.diagnose_legacy_alpha()
+    return {"providers": quota.status(), "tasks": operations.latest(), "runtime": runtime.snapshot()}
 
 
 @app.get("/api/favorites", dependencies=[Depends(require_code)])
@@ -112,21 +153,18 @@ def get_news():
     return {"items": news.latest(db.list_favorites())}
 
 
-from . import portfolio
 app.include_router(portfolio.router(require_code, clean_symbol))
 app.post('/api/tasks/check-alerts')(portfolio.cron_check)
 
 
-from . import results
 app.include_router(results.router(require_code, clean_symbol))
 
-from . import screener
 app.include_router(screener.router(require_code))
 app.post('/api/tasks/refresh-screener')(screener.cron_refresh)
 
-from . import data_management
 app.include_router(data_management.router(require_code))
 
 # Interface compilee (production) : servie par le meme serveur
 if config.STATIC_DIR and os.path.isdir(config.STATIC_DIR):
-    app.mount("/", StaticFiles(directory=config.STATIC_DIR, html=True), name="static")
+    static = StaticFiles(directory=config.STATIC_DIR, html=True)
+    app.mount("/", GZipMiddleware(static, minimum_size=1024), name="static")

@@ -1,7 +1,7 @@
 """Assemble les donnees d'un titre (prix, profil, indicateurs) avec cache et tolerance aux pannes."""
 import json
 import time
-from . import db, providers, market_data, sec_metrics, validation
+from . import db, market, providers, sec_metrics, validation
 from .cache import cached
 from .errors import ProviderError
 
@@ -14,7 +14,7 @@ TTL_FX = 6 * 3600
 
 def get_quote(symbol):
     def fetch():
-        data = market_data.quote(symbol)
+        data, _ = market.load(symbol, "quote")
         expected = providers.guess_currency(symbol)
         if expected and data.get('currency') not in (None, expected):
             raise ProviderError('reseau', data['source'], 'Devise de cotation incohérente.')
@@ -32,16 +32,18 @@ def quote_info(q):
 
 
 def get_profile(symbol):
-    if providers.is_foreign(symbol):
+    fetch = market.primary(symbol).profile
+    if fetch is None:
         return {}, False
-    return cached(f"profile:{symbol}", TTL_PROFILE, lambda: providers.fmp_profile(symbol))
+    return cached(f"profile:{symbol}", TTL_PROFILE, lambda: fetch(symbol))
 
 
 def get_metrics(symbol):
-    if providers.is_foreign(symbol):
+    fetch = market.primary(symbol).metrics
+    if fetch is None:
         return [], False
     try:
-        return cached(f"metrics:{symbol}", TTL_METRICS, lambda: providers.fmp_metrics(symbol))
+        return cached(f"metrics:{symbol}", TTL_METRICS, lambda: fetch(symbol))
     except ProviderError as e:
         previous = db.cache_get(f'metrics:{symbol}')
         if previous and e.kind in ('payant', 'inconnu'):
@@ -50,7 +52,14 @@ def get_metrics(symbol):
 
 
 def get_history(symbol):
-    data, stale = cached(f"history:{symbol}", TTL_HISTORY, lambda: market_data.history(symbol))
+    source = market.primary(symbol)
+    key = f"history:{symbol}" if source.name == "fmp" else f"history:{source.name}:{symbol}"
+
+    def fetch():
+        points, provider = market.load(symbol, "history")
+        return {"points": points, "source": provider}
+
+    data, stale = cached(key, TTL_HISTORY, fetch)
     # Les caches déjà enregistrés avant le secours contiennent directement la liste FMP.
     if isinstance(data, list):
         data = {'points': data, 'source': 'fmp'}
@@ -153,8 +162,8 @@ def stock(symbol, use_sec=False):
         warnings.append({'code': 'secours', 'message': 'Cours fourni par Twelve Data en secours de FMP. '
                          'Un secours est aussi prévu pour le graphique. Le profil, les indicateurs et les résultats peuvent rester indisponibles.'})
     elif limited and not warnings:
-        warnings.append({"code": "limite", "message": "Pour cette bourse, seul le prix est disponible "
-                         "gratuitement (pas de profil ni d'indicateurs)."})
+        warnings.append({"code": "limite", "message": "Historique quotidien sur demande. "
+                         "Profil et indicateurs indisponibles pour cette bourse."})
     return {
         "symbol": symbol, "favorite": db.is_favorite(symbol), "stale": stale, "limited": limited,
         "quote_stale": quote_stale, **quote_info(q),

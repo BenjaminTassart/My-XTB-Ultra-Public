@@ -1,4 +1,4 @@
-"""Secours annuel prudent par identifiant CIK, à partir des comptes publics SEC.
+"""Secours annuel prudent à partir des comptes publics SEC.
 
 Pas de prévisions, de TTM reconstruit, ni de chiffres codés en dur.
 """
@@ -10,6 +10,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 import requests
+from . import network
 
 from . import runtime
 
@@ -18,7 +19,13 @@ from .cache import cached
 from .errors import ProviderError
 
 # Identifiants des émetteurs dans leurs rapports SEC (GOOG reste la classe C).
-CIKS = {'GOOG': 1652044, 'GOOGL': 1652044, 'SNDK': 2023554}
+# Un émetteur peut avoir plusieurs classes. Ne valoriser que les cas validés.
+ISSUERS = {
+    "GOOG": (1652044, False),
+    "GOOGL": (1652044, False),
+    "SNDK": (2023554, True),
+}
+CIKS = {symbol: info[0] for symbol, info in ISSUERS.items()}
 TTL = 24 * 3600
 _lock = threading.Lock()
 _last_call = 0.0
@@ -104,7 +111,7 @@ def _fetch(identifier):
         with _lock:
             time.sleep(max(0, 0.25 - (time.monotonic() - _last_call)))
             _last_call = time.monotonic()
-            response = runtime.request('sec', requests.get, f'https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json',
+            response = runtime.request('sec', network.get, f'https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json',
                                     headers={'User-Agent': config.SEC_USER_AGENT, 'Accept': 'application/json'}, timeout=25)
         if response.status_code in (403, 429):
             db.cache_set('sec:cooldown', str(time.time() + 300))
@@ -132,9 +139,9 @@ def calculate(symbol, price, cik=None):
               'roe': income / ((equity + opening) / 2) if income is not None and equity is not None
                      and opening is not None and equity > 0 and opening > 0 else None,
               'pb': None, 'dividendYield': None, 'peg': None, 'debtToEbitda': None}
-    # Pas de capitalisation ni de P/B pour Alphabet : plusieurs classes à cours distincts.
+    # La multiplication par le cours est réservée aux titres à classe unique.
     cap = None
-    if symbol == 'SNDK' and shares is not None and shares > 0 and not dated:
+    if ISSUERS.get(symbol, (None, False))[1] and shares is not None and shares > 0 and not dated:
         cap = price * shares
         if equity is not None and equity > 0:
             values['pb'] = cap / equity

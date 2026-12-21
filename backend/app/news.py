@@ -4,6 +4,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import quote_plus
 
 import requests
+from . import network
 
 from . import runtime
 
@@ -16,7 +17,7 @@ URL = "https://news.google.com/rss/search?q={q}&hl=fr&gl=FR&ceid=FR:fr"
 
 def _fetch(query):
     try:
-        r = runtime.request('news', requests.get, URL.format(q=quote_plus(query)), timeout=10,
+        r = runtime.request('news', network.get, URL.format(q=quote_plus(query)), timeout=10,
                          headers={"User-Agent": "Mozilla/5.0 (my-xtb-ultra)"})
         r.raise_for_status()
         root = ET.fromstring(r.content)

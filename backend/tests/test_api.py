@@ -159,8 +159,8 @@ def test_historique_ordre_croissant_et_cache(client):
     assert len(calls) == n  # cache
 
 
-def test_historique_bourse_etrangere_non_gratuit(client):
-    r = client.get("/api/history/MC.PA", headers=H)
+def test_historique_bourse_non_couverte(client):
+    r = client.get("/api/history/7203.T", headers=H)
     assert r.status_code == 403 and r.json()["detail"]["code"] == "payant"
 
 
@@ -478,34 +478,14 @@ def test_provider_refusal_reason_redacts_key_and_short_limit(client, monkeypatch
     assert 'private-test-secret' not in q['last_refusal'] and 'https://' not in q['last_refusal']
 
 
-def test_legacy_diagnostic_one_counted_request(client):
+def test_retired_diagnostic_preserves_refusal_and_quota(client):
     from app import quota
-    quota.hit('alphavantage')
-    quota.exhaust('alphavantage')
-    assert client.post('/api/quota/alphavantage/diagnose').status_code == 401
-    assert client.post('/api/quota/alphavantage/diagnose', headers=H).status_code == 200
-    assert db.usage_get('alphavantage') == 2 and not quota.blocked('alphavantage')
-    client.post('/api/quota/alphavantage/diagnose', headers=H)
-    assert db.usage_get('alphavantage') == 2
-
-
-def test_legacy_diagnostic_refusal_records_detail_once(client, monkeypatch):
-    from app import quota
-    quota.exhaust('alphavantage')
-    monkeypatch.setattr(providers.requests, 'get', lambda *a, **k: Resp(200, {'Information': 'Daily rate limit: 25 requests per day.'}))
-    assert client.post('/api/quota/alphavantage/diagnose', headers=H).status_code == 429
-    q = client.get('/api/quota', headers=H).json()['providers'][1]
-    assert q['last_refusal'] and q['used'] == 1
-    client.post('/api/quota/alphavantage/diagnose', headers=H)
-    assert db.usage_get('alphavantage') == 1
-
-
-def test_legacy_diagnostic_never_overrides_local_cap(client):
-    from app import quota
-    quota.exhaust('alphavantage')
-    db.usage_set('alphavantage', 25)
-    assert client.post('/api/quota/alphavantage/diagnose', headers=H).status_code == 429
-    assert not calls and db.usage_get('alphavantage') == 25
+    quota.exhaust("alphavantage")
+    for used in (1, 25):
+        db.usage_set("alphavantage", used)
+        assert client.post("/api/quota/alphavantage/diagnose", headers=H).status_code == 404
+        assert quota.blocked("alphavantage") and db.usage_get("alphavantage") == used
+    assert not calls
 
 
 def test_screener_local_filter_sort_and_pagination(client):

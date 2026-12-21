@@ -2,6 +2,7 @@
 import re
 
 import requests
+from . import network
 
 from . import runtime
 
@@ -80,7 +81,7 @@ def _get(provider, url, params):
     quota.check(provider)
     quota.hit(provider)
     try:
-        r = runtime.request(provider, requests.get, url, params={**params, "apikey": key}, timeout=TIMEOUT)
+        r = runtime.request(provider, network.get, url, metered=True, params={**params, "apikey": key}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", provider, "Le fournisseur de données ne répond pas.") from e
 
@@ -202,10 +203,34 @@ def fmp_metrics(symbol):
             for k, label, kind, names in INDICATORS]
 
 
-# ------------------------------------------------------------------ Alpha Vantage (prix seulement)
-def av_quote(symbol):
+# ------------------------------------------------------------------ Alpha Vantage
+def av_ticker(symbol):
     sfx = suffix(symbol)
-    av_symbol = symbol[: -len(sfx)] + AV_SUFFIX[sfx] if sfx in AV_SUFFIX else symbol
+    return symbol[:-len(sfx)] + AV_SUFFIX[sfx] if sfx in AV_SUFFIX else symbol
+
+
+def av_history(symbol):
+    ticker = av_ticker(symbol)
+    data = _get("alphavantage", AV_BASE, {
+        "function": "TIME_SERIES_DAILY", "symbol": ticker, "outputsize": "compact",
+    })
+    meta = data.get("Meta Data") if isinstance(data, dict) else None
+    if not isinstance(meta, dict) or meta.get("2. Symbol") != ticker:
+        raise ProviderError("reseau", "alphavantage", "Historique absent ou symbole incorrect.")
+    series = data.get("Time Series (Daily)")
+    if not isinstance(series, dict):
+        raise ProviderError("reseau", "alphavantage", "Séances quotidiennes indisponibles.")
+    fields = ("1. open", "2. high", "3. low", "4. close", "5. volume")
+    points = [[date, *(row.get(field) for field in fields)]
+              for date, row in series.items() if isinstance(row, dict)]
+    result = validation.history(points, "alphavantage")[-100:]
+    if len(result) < 2:
+        raise ProviderError("reseau", "alphavantage", "Historique insuffisant pour tracer le graphique.")
+    return result
+
+
+def av_quote(symbol):
+    av_symbol = av_ticker(symbol)
     data = _get("alphavantage", AV_BASE, {"function": "GLOBAL_QUOTE", "symbol": av_symbol})
     g = data.get("Global Quote") if isinstance(data, dict) else None
     if not isinstance(g, dict) or not g.get("05. price"):
@@ -250,7 +275,7 @@ def fmp_history(symbol):
 # ------------------------------------------------------------------ taux de change (Frankfurter / BCE)
 def fx_rate(frm, to):
     try:
-        r = runtime.request('fx', requests.get, FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
+        r = runtime.request('fx', network.get, FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", "fx", "Taux de change indisponible pour le moment.") from e
     if r.status_code in (404, 422):

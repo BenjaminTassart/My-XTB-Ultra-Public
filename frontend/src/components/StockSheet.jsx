@@ -1,5 +1,5 @@
 import QuoteInfo from './QuoteInfo.jsx'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { compact, indicatorValue, money, num, signedPct, trend } from '../format.js'
 import Icon from './Icon.jsx'
@@ -19,6 +19,7 @@ export { Logo }
 export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [historyRequested, setHistoryRequested] = useState(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -28,11 +29,19 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
     return () => { alive = false }
   }, [symbol])
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const dialog = useRef(null)
+  useLayoutEffect(() => {
+    const node = dialog.current
+    const previous = document.activeElement
+    const overflow = document.body.style.overflow
+    node.showModal()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      node.close()
+      document.body.style.overflow = overflow
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [])
 
   async function toggleFavorite() {
     if (!data || busy) return
@@ -55,8 +64,9 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
   const t = trend(data?.change)
 
   return (
-    <div className="backdrop" onClick={onClose}>
-      <aside className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Fiche ${symbol}`}>
+    <dialog ref={dialog} className="backdrop" aria-label={`Fiche ${symbol}`}
+            onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet">
         <div className="sheet-top">
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
           {data && (
@@ -67,9 +77,9 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
           )}
         </div>
 
-        {!data && !error && <div className="spinner">Chargement…</div>}
+        {!data && !error && <div className="spinner" role="status">Chargement…</div>}
         {error && !data && (
-          <div className={'banner' + (error.code === 'quota' || error.code === 'payant' ? '' : ' error')}>
+          <div role="alert" className={'banner' + (error.code === 'quota' || error.code === 'payant' ? '' : ' error')}>
             {error.message}
           </div>
         )}
@@ -107,7 +117,12 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
 
             <h2>Graphique</h2>
             {shown && shown !== data.currency && <p className="muted">Taux constant sur tout le graphique. La variation exclut l’effet du change historique.</p>}
-            <PriceChart symbol={symbol} factor={rate} />
+            {data.quote_source === 'alphavantage' && historyRequested !== symbol ? (
+              <>
+                <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si le graphique n’est pas en cache.</p>
+                <button className="btn" onClick={() => setHistoryRequested(symbol)}>Charger le graphique</button>
+              </>
+            ) : <PriceChart key={symbol} symbol={symbol} factor={rate} />}
             <Results key={symbol} symbol={symbol} />
 
 
@@ -159,7 +174,7 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
             </details>}
           </>
         )}
-      </aside>
-    </div>
+      </div>
+    </dialog>
   )
 }

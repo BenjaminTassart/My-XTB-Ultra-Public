@@ -46,7 +46,7 @@ def wire(monkeypatch, symbol, payload=None, status=200):
     return seen
 
 
-@pytest.mark.parametrize('symbol', ['GOOG', 'SNDK'])
+@pytest.mark.parametrize('symbol', ['GOOG', 'GOOGL', 'SNDK'])
 def test_sec_indicators_quote_unchanged_and_cache(client, monkeypatch, symbol):
     seen = wire(monkeypatch, symbol)
     first = client.get('/api/stock/' + symbol, headers=H)

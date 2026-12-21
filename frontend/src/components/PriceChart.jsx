@@ -7,6 +7,7 @@ const RANGES = [
   { id: '1M', days: 22 }, { id: '3M', days: 63 }, { id: '6M', days: 126 },
   { id: '1A', days: 252 }, { id: '5A', days: Infinity },
 ]
+const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 600, PH = 240, RH = 84, L = 6, R = 54, T = 10, B = 22
 const COLORS = { sma50: '#e0b45a', sma200: '#7aa7e8' }
 
@@ -36,7 +37,11 @@ export default function PriceChart({ symbol, factor }) {
   useEffect(() => {
     let alive = true
     setHist(null); setError(null); setHover(null)
-    api.history(symbol).then((d) => alive && setHist(d)).catch((e) => alive && setError(e))
+    api.history(symbol).then((d) => {
+      if (!alive) return
+      setRange(d.source === 'alphavantage' ? 'Tout' : '3M')
+      setHist(d)
+    }).catch((e) => alive && setError(e))
     return () => { alive = false }
   }, [symbol])
 
@@ -45,7 +50,7 @@ export default function PriceChart({ symbol, factor }) {
     const pts = hist.points
     const closes = pts.map((p) => p[4])
     const s50 = sma(closes, 50), s200 = sma(closes, 200), r = rsi(closes, 14)
-    const days = RANGES.find((x) => x.id === range).days
+    const days = range === 'Tout' ? pts.length : RANGES.find((x) => x.id === range).days
     const start = Math.max(0, pts.length - (Number.isFinite(days) ? days : pts.length))
     const group = days > 252 ? 5 : 1 // sur 5 ans : une bougie par semaine
     const f = (v) => (v == null ? null : v * factor)
@@ -64,6 +69,9 @@ export default function PriceChart({ symbol, factor }) {
   if (!hist) return <div className="spinner">Chargement du graphique…</div>
   if (!rows || rows.length < 2) return <div className="banner">Historique insuffisant pour ce titre.</div>
 
+  const ranges = hist.source === 'alphavantage'
+    ? [...RANGES.filter(r => r.days < hist.points.length), { id: 'Tout' }]
+    : RANGES
   const n = rows.length
   const step = (W - L - R) / n
   const x = (i) => L + (i + 0.5) * step
@@ -96,11 +104,12 @@ export default function PriceChart({ symbol, factor }) {
 
   return (
     <div>
-      <small className="muted">Dernière séance du graphique · {hist.points.at(-1)[0]} · {hist.source === 'fmp' ? 'FMP' : 'Twelve Data'}</small>
+      <small className="muted">Dernière séance du graphique · {hist.points.at(-1)[0]} · {sources[hist.source] || 'Source inconnue'}</small>
+      {hist.source === 'alphavantage' && <p className="muted">{hist.points.length} séances · cours non ajustés des divisions et dividendes.</p>}
       {hist.source === 'twelvedata' && <p className="muted">Historique fourni par Twelve Data · séances quotidiennes disponibles, jusqu’à 5 ans.</p>}
       <div className="chart-bar">
         <div className="seg" role="group" aria-label="Période">
-          {RANGES.map((r) => (
+          {ranges.map((r) => (
             <button key={r.id} className={range === r.id ? 'active' : ''} aria-pressed={range === r.id}
                     onClick={() => { setRange(r.id); setHover(null) }}>{r.id}</button>
           ))}
@@ -173,10 +182,10 @@ export default function PriceChart({ symbol, factor }) {
 
       <div className="chips" style={{ marginTop: 10 }}>
         <button className="chip" aria-pressed={candles} onClick={() => setCandles(!candles)}>Chandeliers</button>
-        <button className="chip" aria-pressed={showSma} onClick={() => setShowSma(!showSma)}>
-          Moyennes mobiles <span style={{ color: COLORS.sma50 }}>50</span> / <span style={{ color: COLORS.sma200 }}>200</span>
+        <button className="chip" disabled={hist.points.length < 50} aria-pressed={showSma} onClick={() => setShowSma(!showSma)}>
+          Moyennes mobiles <span style={{ color: COLORS.sma50 }}>50</span> {hist.points.length >= 200 && <span style={{ color: COLORS.sma200 }}>/ 200</span>}
         </button>
-        <button className="chip" aria-pressed={showRsi} onClick={() => setShowRsi(!showRsi)}>RSI 14</button>
+        <button className="chip" disabled={hist.points.length < 15} aria-pressed={showRsi} onClick={() => setShowRsi(!showRsi)}>RSI 14</button>
       </div>
       {hist.stale && <p className="muted" style={{ fontSize: 12 }}>Historique en cache (fournisseur momentanément indisponible).</p>}
       <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>

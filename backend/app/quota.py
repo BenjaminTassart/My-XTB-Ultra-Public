@@ -77,30 +77,3 @@ def status():
                     'retry_at': info.get('until'),
                     'exhausted': provider_blocked or used >= limit})
     return out
-
-# Diagnostic ponctuel des anciens refus qui ne contenaient aucun détail.
-import threading
-_diagnostic_lock = threading.Lock()
-
-
-def diagnose_legacy_alpha():
-    from . import providers
-    with _diagnostic_lock:
-        provider = 'alphavantage'
-        row = db.cache_get('quota-block:' + provider)
-        info = json.loads(row[0]) if row else {}
-        if not blocked(provider) or info.get('reason'):
-            return {'message': 'Aucun ancien refus sans détail à diagnostiquer.'}
-        if db.usage_get(provider) >= config.LIMITS[provider]:
-            raise ProviderError('quota', provider, 'Limite locale atteinte : aucun appel de diagnostic effectué.')
-        # Ne touche jamais au compteur. Marque la tentative avant l’appel, pour éviter les répétitions.
-        db.cache_set('quota-block:' + provider, json.dumps({
-            'day': '', 'reason': 'Diagnostic demandé ; résultat en attente.', 'at': time.time()}))
-        try:
-            providers.av_quote('IBM')
-        except ProviderError as e:
-            if not blocked(provider):
-                exhaust(provider, 'Diagnostic : ' + e.message)
-            raise
-        db.cache_set('quota-block:' + provider, json.dumps({'day': ''}))
-        return {'message': 'Alpha Vantage a accepté l’appel de diagnostic. Tu peux retester les résultats.'}

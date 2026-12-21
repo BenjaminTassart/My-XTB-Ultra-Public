@@ -6,6 +6,7 @@ import time
 from datetime import date, datetime, timezone
 
 import requests
+from . import network
 
 from . import runtime
 
@@ -31,7 +32,7 @@ def _get(path, symbol, **params):
         quota.hit(provider)
         db.cache_set('twelvedata:recent-calls', json.dumps(recent + [now]))
     try:
-        response = runtime.request(provider, requests.get, 'https://api.twelvedata.com/' + path, params={
+        response = runtime.request(provider, network.get, 'https://api.twelvedata.com/' + path, metered=True, params={
             **params,
             'symbol': symbol, 'country': 'United States', 'apikey': config.TWELVEDATA_API_KEY,
         }, timeout=15)

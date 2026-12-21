@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import select, update, insert
-from . import config, db, quota, service
+from . import config, db, operations, quota, service
 from .errors import ProviderError
 from .universe import SECTORS, SYMBOLS
 
@@ -31,6 +31,8 @@ def matches(data, preset):
         return between('per', 0, 20) and between('pb', 0, 3)
     if preset == 'growth':
         return between('peg', 0, 2) and between('roe', 0.15, 10)
+    if preset == 'margin':
+        return between('netMargin', 0.1, 1)
     if preset == 'dividend':
         v = values.get('dividendYield')
         return finite(v) and v >= 0.02
@@ -66,6 +68,7 @@ def listing(sector, region, preset, offset):
         'sectors': [{'id': k, 'label': v[0]} for k, v in SECTORS.items()]}
 
 
+@operations.track("screener")
 def refresh():
     if not _lock.acquire(blocking=False):
         return {'busy': True, 'updated': 0, 'warnings': []}
@@ -116,7 +119,7 @@ def router(require_code):
 
     @r.get('/screener')
     def get_screener(sector: str = '', region: Literal['all', 'US', 'other'] = 'all',
-                     preset: Literal['all', 'value', 'growth', 'dividend'] = 'all', offset: int = Query(default=0, ge=0, le=10000)):
+                     preset: Literal['all', 'value', 'growth', 'dividend', 'margin'] = 'all', offset: int = Query(default=0, ge=0, le=10000)):
         if sector and sector not in SECTORS:
             raise HTTPException(400, 'Secteur inconnu.')
         return listing(sector, region, preset, offset)
@@ -128,6 +131,6 @@ def router(require_code):
 
 
 def cron_refresh(x_cron_secret: str | None = Header(default=None)):
-    if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET, x_cron_secret or ''):
+    if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET.encode(), (x_cron_secret or '').encode('latin-1')):
         raise HTTPException(403, 'Secret de planification invalide.')
     return refresh()

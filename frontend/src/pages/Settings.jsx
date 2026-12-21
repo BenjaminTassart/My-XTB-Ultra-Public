@@ -2,29 +2,22 @@ import React, { useEffect, useState } from 'react'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import DataSettings from '../components/DataSettings.jsx'
 import { getTheme, setTheme } from '../theme.js'
-import { api, clearCode } from '../api.js'
+import { api } from '../api.js'
 
 export default function Settings({ onLogout, onDataChanged }) {
   const [theme, chooseTheme] = useState(getTheme)
   const [notificationVersion, setNotificationVersion] = useState(0)
   const [runtime, setRuntime] = useState(null)
+  const [tasks, setTasks] = useState({})
   const [quota, setQuota] = useState(null)
   const [error, setError] = useState('')
-  const [diagnosing, setDiagnosing] = useState(false)
-  const [diagnosis, setDiagnosis] = useState('')
-  async function diagnose() {
-    setDiagnosing(true); setDiagnosis('')
-    try { const r = await api.request('/quota/alphavantage/diagnose', { method: 'POST' }); setDiagnosis(r.message) }
-    catch (e) { setDiagnosis(e.message) }
-    finally { await refresh(); setDiagnosing(false) }
-  }
-  const refresh = () => { setError(''); return api.quota().then(d => { setQuota(d.providers); setRuntime(d.runtime) }).catch(e => setError(e.message)) }
+  const refresh = () => { setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}); setRuntime(d.runtime) }).catch(e => setError(e.message)) }
 
   useEffect(() => { refresh() }, [])
 
-  function logout() {
-    clearCode()
-    onLogout()
+  async function logout() {
+    try { await api.logout(); onLogout() }
+    catch (e) { setError(e.message) }
   }
 
   return (
@@ -37,9 +30,18 @@ export default function Settings({ onLogout, onDataChanged }) {
       <h2>Mes données</h2>
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />
 
+      <h2>Santé des traitements</h2>
+      <div className="card pad">
+        {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche' }).map(([id, label]) => {
+          const task = tasks[id]
+          const state = { ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
+          return <p key={id}><strong>{label}</strong><br />{task
+            ? state[task.status] + ' · ' + new Date(task.at * 1000).toLocaleString('fr-FR')
+            : 'Aucune exécution enregistrée'}</p>
+        })}
+      </div>
       <h2 style={{ marginTop: 6 }}>Quota des API gratuites (aujourd'hui)</h2>
-      <button className="btn" onClick={refresh}>Actualiser les compteurs</button>
-      {diagnosis && <p className="banner" role="status">{diagnosis}</p>}
+      <button className="btn" onClick={refresh}>Actualiser les états et les compteurs</button>
       {error && <p className="down" role="alert">{error}</p>}
       <p className="muted">Compteurs locaux, pas le solde du compte fournisseur. Les anciennes valeurs peuvent inclure un refus compté comme un quota plein.</p>
       {!quota && !error && <div className="spinner">Chargement…</div>}
@@ -54,10 +56,6 @@ export default function Settings({ onLogout, onDataChanged }) {
           </div>
           <p className="muted">Remise à zéro locale : {new Date(q.reset_at).toLocaleString('fr-FR')} (heure de cet appareil).</p>
           {q.exhausted && <p className="down">{q.provider_blocked ? 'Limite signalée par le fournisseur : les appels sont temporairement suspendus.' : 'Limite locale atteinte.'} Les données en cache restent affichées.</p>}
-          {q.provider === 'alphavantage' && q.provider_blocked && !q.last_refusal && <div>
-            <p className="muted">Ancien refus sans détail enregistré. Un diagnostic unique consomme au maximum un appel, sans remettre le compteur à zéro.</p>
-            <button className="btn" disabled={diagnosing || q.used >= q.limit} onClick={diagnose}>{diagnosing ? 'Diagnostic en cours…' : 'Préciser ce refus'}</button>
-          </div>}
           {q.provider_blocked && q.retry_at && <p className="muted">Nouvel essai possible après {new Date(q.retry_at * 1000).toLocaleString('fr-FR')}, dans la limite du compteur quotidien local.</p>}
           {q.last_refusal && <p className="muted" style={{ overflowWrap: 'anywhere' }}>Dernier refus enregistré ({new Date(q.last_refusal_at * 1000).toLocaleString('fr-FR')}) : {q.last_refusal}</p>}
           {q.provider_blocked && <p className="muted">La remise à zéro locale ne garantit pas que le fournisseur autorisera de nouveaux appels.</p>}
@@ -74,7 +72,7 @@ export default function Settings({ onLogout, onDataChanged }) {
       <h2>Accès</h2>
       <div className="card pad">
         <div className="setting">
-          <span>Code d'accès enregistré sur cet appareil</span>
+          <span>Session sur cet appareil</span>
           <button className="btn" onClick={logout}>Se déconnecter</button>
         </div>
       </div>

@@ -1,8 +1,5 @@
-const KEY = 'xtb_access_code'
-
-export const getCode = () => localStorage.getItem(KEY) || ''
-export const setCode = (c) => localStorage.setItem(KEY, c)
-export const clearCode = () => localStorage.removeItem(KEY)
+// Supprimer le code conservé par les anciennes versions.
+localStorage.removeItem('xtb_access_code')
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -17,7 +14,7 @@ async function request(path, { method = 'GET', body } = {}) {
   try {
     res = await fetch('/api' + path, {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-Access-Code': getCode() },
+      headers: { 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
@@ -39,6 +36,8 @@ async function request(path, { method = 'GET', body } = {}) {
 
 export const api = {
   request,
+  login: (code) => request('/auth/login', { method: 'POST', body: { code } }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
   check: () => request('/auth/check'),
   favorites: () => request('/favorites'),
   addFavorite: (symbol) => request('/favorites', { method: 'POST', body: { symbol } }),

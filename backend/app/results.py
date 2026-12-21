@@ -13,12 +13,13 @@ import requests
 from . import runtime
 from fastapi import APIRouter, Depends
 from . import config, db, providers, quota
-from .cache import cached
+from .cache import cached, key_lock
 from .errors import ProviderError
 
 TTL = 24 * 3600
 PROMPT_VERSION = 2
 summary_lock = threading.Lock()
+summary_generation = 0
 
 
 def number(value):
@@ -206,8 +207,9 @@ def saved_summary(data):
 
 
 def generate(symbol, period, refresh=False):
-    # Le déploiement fourni utilise un seul processus. Le verrou évite les doubles clics concurrents.
     with summary_lock:
+        generation = summary_generation
+    with key_lock(("summary", symbol, period)):
         data = report(symbol, period)
         old = saved_summary(data)
         if old and not refresh:
@@ -264,7 +266,10 @@ def generate(symbol, period, refresh=False):
         saved = {'text': text, 'model': config.GEMINI_MODEL, 'generated_at': time.time(),
                  'publication': data['rows'][0]['date'], 'previous': data['rows'][1]['date'],
                  'fingerprint': fingerprint(data), 'prompt_version': PROMPT_VERSION}
-        db.cache_set(key, json.dumps(saved))
+        with summary_lock:
+            if generation != summary_generation:
+                raise ProviderError('reseau', 'gemini', 'Résumé annulé après effacement des données.')
+            db.cache_set(key, json.dumps(saved))
         return {**saved, 'cached': False, 'data_changed': False, 'legacy_prompt': False}
 
 

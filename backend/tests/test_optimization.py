@@ -6,7 +6,7 @@ import pytest
 
 from test_api import H, client, fake_http
 from test_sec_metrics import facts
-from app import config, db, market_data, portfolio, providers, quota, runtime, sec_metrics, service, twelvedata
+from app import config, db, market, portfolio, providers, quota, runtime, sec_metrics, service, twelvedata
 from app.errors import ProviderError
 
 
@@ -23,19 +23,19 @@ def test_secondary_on_failure(monkeypatch, kind):
     monkeypatch.setattr(providers, 'fmp_history', fail)
     monkeypatch.setattr(twelvedata, 'quote', lambda s: {'source': 'twelvedata'})
     monkeypatch.setattr(twelvedata, 'history', lambda s: [])
-    assert market_data.quote('AAPL')['source'] == 'twelvedata'
-    assert market_data.quote('AAPL')['source'] == 'twelvedata'
-    assert market_data.history('AAPL')['source'] == 'twelvedata'
+    assert market.load('AAPL', 'quote')[0]['source'] == 'twelvedata'
+    assert market.load('AAPL', 'quote')[0]['source'] == 'twelvedata'
+    assert market.load('AAPL', 'history')[1] == 'twelvedata'
     assert len(attempts) == (2 if kind == 'payant' else 3)
 
 
 def test_no_us_substitution_for_foreign_stock(monkeypatch):
     monkeypatch.setattr(config, 'TWELVEDATA_API_KEY', 'fake')
     monkeypatch.setattr(twelvedata, 'quote', lambda s: pytest.fail('secours US interdit'))
-    assert market_data.quote('MC.PA')['source'] == 'alphavantage'
+    assert market.load('MC.PA', 'quote')[0]['source'] == 'alphavantage'
     monkeypatch.setattr(config, 'FMP_COVERS_WORLD', True)
     with pytest.raises(ProviderError):
-        market_data.quote('MC.PA')
+        market.load('MC.PA', 'quote')[0]
 
 
 def test_shared_pool_preserves_order_and_parallelism():
