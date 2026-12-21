@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Logo } from '../components/StockSheet.jsx'
+import Catalog from '../components/Catalog.jsx'
 import { compact } from '../format.js'
 
 const PRESETS = [ ['all', 'Tous'], ['value', 'Valorisation modérée'], ['growth', 'Profil croissance'], ['dividend', 'Dividendes'], ['margin', 'Marge nette'] ]
@@ -57,7 +58,6 @@ function StockList({ sector, region, preset, onOpen }) {
 }
 
 export default function Search({ onOpen }) {
-  const [value, setValue] = useState('')
   const [sector, setSector] = useState('')
   const [region, setRegion] = useState('all')
   const [preset, setPreset] = useState('all')
@@ -70,7 +70,6 @@ export default function Search({ onOpen }) {
     api.request('/screener').then(d => { if (alive) setMeta(d) }).catch(e => { if (alive) setNotice(e.message) })
     return () => { alive = false }
   }, [version])
-  function submit(e) { e.preventDefault(); if (value.trim()) onOpen(value.trim().toUpperCase()) }
   async function refresh() {
     setBusy(true); setNotice('')
     try {
@@ -81,10 +80,10 @@ export default function Search({ onOpen }) {
   }
   return <>
     <h1>Recherche</h1>
-    <form className="form" onSubmit={submit}><input className="input" value={value} placeholder="Symbole : AAPL, MSFT…" aria-label="Symbole boursier" autoCapitalize="characters" autoCorrect="off" spellCheck="false" onChange={e => setValue(e.target.value)} /><button className="btn primary" disabled={!value.trim()}>Voir</button></form>
+    <Catalog onOpen={onOpen} />
     <p className="muted">Hors États-Unis, la recherche par symbole propose le cours et un graphique quotidien sur demande pour Paris (.PA), Londres (.L), XETRA (.DE) et Toronto (.TO). Les positions à Londres sont désactivées tant que les unités de cotation restent incertaines.</p>
     <h2>Explorer par secteur</h2>
-    <p className="muted">Sélection de titres cotées aux États-Unis, couvrant onze secteurs. Ce n’est pas l’ensemble du marché. Les filtres utilisent uniquement les données déjà enregistrées.</p>
+    <p className="muted">Sélection de titres cotés aux États-Unis, couvrant onze secteurs. Ce n’est pas l’ensemble du marché. Les filtres utilisent uniquement les données déjà enregistrées.</p>
     <div className="chips" role="group" aria-label="Secteur">
       <button className="chip" aria-pressed={sector === ''} onClick={() => setSector('')}>Tous les secteurs</button>
       {meta?.sectors.map(s => <button className="chip" key={s.id} aria-pressed={sector === s.id} onClick={() => setSector(s.id)}>{s.label}</button>)}

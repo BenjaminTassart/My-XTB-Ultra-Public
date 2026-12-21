@@ -185,6 +185,12 @@ INDICATORS = [
     ("dividendYield", "Dividende", "percent", ["dividendYieldTTM", "dividendYieldPercentageTTM"]),
     ("netMargin", "Marge nette", "percent", ["netProfitMarginTTM", "netIncomeMarginTTM"]),
     ("debtToEbitda", "Dette nette / EBITDA", "ratio", ["netDebtToEBITDATTM", "debtToEbitdaTTM"]),
+    ("roic", "ROIC", "percent", ["returnOnInvestedCapitalTTM"]),
+    ("operatingMargin", "Marge opérationnelle", "percent", ["operatingProfitMarginTTM"]),
+    ("payout", "Taux de distribution", "percent", ["dividendPayoutRatioTTM"]),
+    ("fcfYield", "Rendement du flux de trésorerie disponible", "percent", ["freeCashFlowYieldTTM"]),
+    ("evEbitda", "EV / EBITDA", "ratio", ["evToEBITDATTM", "enterpriseValueMultipleTTM"]),
+    ("liquidity", "Liquidité générale", "ratio", ["currentRatioTTM"]),
     ("roe", "ROE", "percent", ["returnOnEquityTTM", "roeTTM"]),
 ]
 

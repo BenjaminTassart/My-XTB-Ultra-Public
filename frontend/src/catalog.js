@@ -1,0 +1,45 @@
+export function normalize(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+export function search(items, query, kind, place) {
+  const q = normalize(query)
+  const ranked = []
+  for (const item of items) {
+    if ((kind && item.kind !== kind) || (place && item.place !== place)) continue
+    const symbol = normalize(item.symbol)
+    const name = normalize(item.name)
+    const isin = normalize(item.isin)
+    const rank = !q ? 5 : symbol === q || isin === q ? 0 : name === q ? 1 :
+      normalize(item.symbol.split('.')[0]) === q ? 2 :
+      name.startsWith(q) || symbol.startsWith(q) ? 3 :
+      name.includes(q) || isin.includes(q) ? 4 : -1
+    if (rank >= 0) ranked.push({ item, rank })
+  }
+  return ranked.sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name, 'fr')).map(r => r.item)
+}
+
+export function resolve(items, query) {
+  const raw = query.trim().toUpperCase()
+  if (!raw) return null
+  const exact = items.find(i => i.symbol === raw || (i.isin && i.isin === raw.replace(/\s/g, '')))
+  if (exact) return exact.symbol
+  if (items.length === 1 && normalize(raw).length >= 2) return items[0].symbol
+  if (items.length || /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(raw)) return null
+  return /^[A-Z0-9.\-^=]{1,15}$/.test(raw) ? raw : null
+}
+
+// Dates ISO communes uniquement, sans prolonger une série quand un marché est fermé.
+export function relativePrices(histories, sessions) {
+  if (histories.length < 2) return null
+  const maps = histories.map(h => new Map(h.points.filter(p => Number.isFinite(p[4]) && p[4] > 0)
+    .map(p => [p[0], p[4]])))
+  const dates = [...maps[0].keys()].filter(d => maps.every(m => m.has(d))).sort().slice(-sessions - 1)
+  if (dates.length < 2) return null
+  const series = maps.map((m, i) => {
+    const values = dates.map(d => 100 * m.get(d) / m.get(dates[0]))
+    return { symbol: histories[i].symbol, values, change: values.at(-1) - 100 }
+  })
+  return { dates, series }
+}

@@ -61,7 +61,7 @@ def test_metrics_partial_and_expired_access_refusal(client, monkeypatch):
 
 def test_summary_payload_and_refresh_preserves_old_on_failure(client, financial_data, monkeypatch):
     first = client.post('/api/results/AAPL/summary', headers=H).json()
-    assert first['prompt_version'] == 2
+    assert first['prompt_version'] == 3
     prompt = financial_data[0]['json']['contents'][0]['parts'][0]['text']
     payload = json.loads(prompt.split('\n', 1)[1])
     assert all('revenueGrowth' not in r for r in payload['statements'])

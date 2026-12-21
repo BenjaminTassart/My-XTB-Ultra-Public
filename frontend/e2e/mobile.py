@@ -13,12 +13,24 @@ def api(route):
     path = urlparse(route.request.url).path
     if path == "/api/auth/check":
         return route.fulfill(status=401, json={})
+    if path == "/api/catalog":
+        return route.fulfill(json={"items": [
+            {"name": "Rubis", "symbol": "RUI.PA", "kind": "Action", "place": "Paris"},
+            {"name": "LVMH", "symbol": "MC.PA", "kind": "Action", "place": "Paris"},
+            {"name": "iShares MSCI World", "symbol": "WPEA.PA", "kind": "ETF",
+             "place": "Paris", "isin": "IE0002XZSHO1"}]})
+    if path == "/api/stock/RUI.PA":
+        return route.fulfill(json={"symbol": "RUI.PA", "currency": "EUR", "price": 24, "indicators": []})
+    if path == "/api/history/RUI.PA":
+        return route.fulfill(json={"symbol": "RUI.PA", "source": "alphavantage", "points": [
+            ["2025-01-02", 20, 20, 20, 20, 30], ["2025-01-03", 24, 24, 24, 24, 30],
+        ]})
     if path == "/api/stock/MC.PA":
         return route.fulfill(json={"symbol": "MC.PA", "name": "Exemple", "currency": "EUR",
                                    "price": 11, "quote_source": "alphavantage",
                                    "indicators": [], "warnings": []})
     if path == "/api/history/MC.PA":
-        return route.fulfill(json={"source": "alphavantage", "points": [
+        return route.fulfill(json={"symbol": "MC.PA", "source": "alphavantage", "points": [
             ["2025-01-02", 10, 12, 9, 10, 20], ["2025-01-03", 10, 12, 9, 11, 20],
         ]})
     if path.startswith("/api/stock/"):
@@ -65,6 +77,23 @@ def check(browser, width):
     assert page.get_by_role("button", name="5A", exact=True).count() == 0
     assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
     page.get_by_label("Fermer").click()
+    page.get_by_label("Symbole boursier").fill("LVMH")
+    page.get_by_role("button", name="Comparer MC.PA").click()
+    page.get_by_label("Symbole boursier").fill("IE0002XZSHO1")
+    page.get_by_role("button", name="Comparer WPEA.PA").click()
+    page.get_by_role("button", name="Comparer", exact=True).click()
+    page.get_by_role("table").get_by_text("MC.PA").wait_for()
+    page.get_by_text("WPEA.PA · Titre introuvable").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.get_by_role("button", name="Retirer WPEA.PA").click()
+    page.get_by_label("Symbole boursier").fill("Rubis")
+    page.get_by_role("button", name="Comparer RUI.PA").click()
+    page.get_by_role("button", name="Comparer", exact=True).click()
+    page.get_by_role("button", name="Comparer les historiques").click()
+    page.get_by_text("RUI.PA · +20,00 %", exact=True).wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.get_by_role("button", name="Retirer MC.PA").click()
+    assert not page.get_by_role("table").count()
     assert not errors, errors
     page.close()
 

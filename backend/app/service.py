@@ -1,7 +1,7 @@
 """Assemble les donnees d'un titre (prix, profil, indicateurs) avec cache et tolerance aux pannes."""
 import json
 import time
-from . import db, market, providers, sec_metrics, validation
+from . import catalog, db, market, providers, sec_metrics, validation
 from .cache import cached
 from .errors import ProviderError
 
@@ -39,6 +39,8 @@ def get_profile(symbol):
 
 
 def get_metrics(symbol):
+    if catalog.is_etf(symbol):
+        return [], False
     fetch = market.primary(symbol).metrics
     if fetch is None:
         return [], False
@@ -88,7 +90,7 @@ def summary(symbol):
         out["error"] = _warn(e)
         return out
     out.update(**quote_info(q), price=q["price"], change=q["change"], changePercent=q["changePercent"],
-               name=q.get("name"), stale=stale, limited=q["source"] != "fmp",
+               name=q.get("name") or catalog.ITEMS.get(symbol, {}).get("name"), stale=stale, limited=q["source"] != "fmp",
                currency=q.get("currency") or providers.guess_currency(symbol))
     try:
         p, _ = get_profile(symbol)
@@ -118,7 +120,7 @@ def stock(symbol, use_sec=False):
     except ProviderError as e:
         warnings.append({**_warn(e), 'section': 'indicators'})
     limited = q["source"] != "fmp"
-    if not indicators:
+    if not indicators and not catalog.is_etf(symbol):
         indicators = [{'key': k, 'label': label, 'kind': kind, 'value': None}
                       for k, label, kind, _ in providers.INDICATORS]
     metrics_source, metrics_note, metrics_url = 'FMP', None, None
@@ -127,14 +129,17 @@ def stock(symbol, use_sec=False):
     cik = sec_metrics.CIKS.get(symbol)
     if not cik and profile.get('country') == 'US':
         cik = sec_metrics.normalized_cik(profile.get('cik'))
-    if (use_sec and cik and currency == 'USD' and q['price'] > 0
-            and (market_cap is None or any(i['value'] is None for i in indicators))):
+    sec_keys = {'per', 'netMargin', 'roe', 'pb', 'dividendYield'}
+    if (use_sec and not catalog.is_etf(symbol) and cik and currency == 'USD' and q['price'] > 0
+            and (market_cap is None or any(i['key'] in sec_keys and i['value'] is None for i in indicators))):
         try:
             backup = sec_metrics.calculate(symbol, q['price'], cik)
             original = any(i['value'] is not None for i in indicators)
             labels = {'per': 'PER (bénéfice annuel)', 'netMargin': 'Marge nette annuelle', 'roe': 'ROE annuel',
                       'pb': 'P/B estimé', 'dividendYield': 'Dividende annuel / cours'}
             for item in indicators:
+                if item['key'] not in sec_keys:
+                    continue
                 if item['value'] is None:
                     item['value'] = backup['values'].get(item['key'])
                     item['source'] = 'SEC (calcul annuel)'
@@ -165,9 +170,10 @@ def stock(symbol, use_sec=False):
         warnings.append({"code": "limite", "message": "Historique quotidien sur demande. "
                          "Profil et indicateurs indisponibles pour cette bourse."})
     return {
+        "instrument": catalog.ITEMS.get(symbol),
         "symbol": symbol, "favorite": db.is_favorite(symbol), "stale": stale, "limited": limited,
         "quote_stale": quote_stale, **quote_info(q),
-        "name": profile.get("name") or q.get("name") or symbol,
+        "name": profile.get("name") or q.get("name") or catalog.ITEMS.get(symbol, {}).get("name") or symbol,
         "logo": profile.get("logo"), "sector": profile.get("sector"),
         "industry": profile.get("industry"), "country": profile.get("country"),
         "currency": q.get("currency") or profile.get("currency") or providers.guess_currency(symbol), "exchange": profile.get("exchange") or q.get("exchange"),
