@@ -171,3 +171,18 @@ Depuis les paramètres, ouvrir **Performances depuis le démarrage du serveur** 
 - Le screener réserve 50 appels FMP aux autres usages et compte ses propres réservations. Les profils américains contenant un symbole concordant et un CIK valide permettent un complément annuel SEC sur la fiche en USD si SEC_USER_AGENT est configuré. Les profils précédemment mis en cache peuvent prendre sept jours à se renouveler.
 - Le planificateur externe reste nécessaire. Avec ADAPTIVE_ALERTS=true, les contrôles planifiés réutilisent le cache récent et peuvent différer les téléchargements selon la distance au seuil. Jusqu’à 1 % le délai minimal est de 15 minutes, puis 30 minutes jusqu’à 5 %, une heure jusqu’à 15 % et quatre heures au-delà. Le seuil le plus proche ou déjà atteint a priorité. Les vérifications manuelles ignorent cet espacement et respectent le cache normal. Un mouvement bref peut passer inaperçu. Ce mode est désactivé par défaut.
 - Pour reproduire la mesure hors ligne, exécuter `cd backend` puis `python benchmark_favorites.py`. Huit favoris, délai simulé de 75 ms par appel et trois essais par mode. Les chronos ne prédisent pas ceux du déploiement.
+
+## Étape 9 — Journal du portefeuille
+
+Chaque achat constitue un lot distinct. Les positions antérieures sont conservées sans date supposée et avec zéro frais renseignés. Les deux tables supplémentaires `ledger` et `valuations` sont créées au démarrage via SQLAlchemy, sans réécriture des positions. Avant déploiement, conserver une sauvegarde complète. Le script de restauration accepte les sauvegardes de version 1 et 2.
+
+- Saisir les frais dans la devise de cotation. Les frais d’achat se répartissent au prorata des titres vendus et détenus. Le gain réalisé correspond au produit des ventes après frais diminué du coût des titres vendus. Le gain latent est rapporté au coût restant, sauf si celui-ci est nul. Les dividendes sont affichés séparément après les frais saisis. Ces calculs par lot excluent la fiscalité et la performance de change.
+- Pour corriger une vente ou un dividende, le retirer du journal puis le ressaisir. La modification de l’achat initial est verrouillée tant qu’il existe des opérations. Supprimer un lot efface aussi son journal. Les valorisations passées sont conservées sauf suppression globale des positions ou des données personnelles.
+- L’import CSV accepte jusqu’à 50 achats par fichier en devise de cotation, au format ci-dessous. Les achats identiques importés sont dédupliqués. Deux achats identiques réellement distincts doivent être saisis manuellement. Un import invalide n’ajoute aucun lot, mais la vérification des titres peut consommer du quota.
+
+```csv
+date;symbol;quantity;price;currency;fees
+2025-01-02;AAPL;10;100;USD;10
+```
+
+Dans le portefeuille, enregistrer manuellement une valorisation complète et récente par jour UTC et par devise. Elle mesure la valeur des titres hors espèces. Les variations incluent les achats et ventes. Aucun historique antérieur n’est reconstitué.

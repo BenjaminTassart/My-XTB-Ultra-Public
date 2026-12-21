@@ -110,7 +110,7 @@ def increment(provider, n=1, limit=None):
         set_={'count': usage.c.count + n},
         where=usage.c.count + n <= limit if limit is not None else None)
     with engine.begin() as c:
-        return c.execute(statement).rowcount == 1
+        return c.execute(statement.returning(usage.c.count)).scalar_one_or_none() is not None
 
 
 def usage_add(provider, n=1):
@@ -140,3 +140,16 @@ screener = Table('screener', metadata,
     Column('attempted_at', Float, nullable=False), Column('updated_at', Float),
     Column('payload', Text), Column('sector', String(80)), Column('country', String(8)),
     Column('market_cap', Float), Column('error', Text))
+
+# Tables additives. Une position existante reste le lot d'achat initial.
+ledger = Table('ledger', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('position_id', String(36), nullable=False, index=True),
+    Column('kind', String(10), nullable=False), Column('day', String(10)),
+    Column('quantity', Float), Column('price', Float, nullable=False),
+    Column('fees', Float, nullable=False))
+
+valuations = Table('valuations', metadata,
+    Column('day', String(10), primary_key=True),
+    Column('currency', String(3), primary_key=True),
+    Column('value', Float, nullable=False))

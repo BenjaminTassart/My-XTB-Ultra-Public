@@ -26,7 +26,8 @@ async function request(path, { method = 'GET', body } = {}) {
     const d = data && data.detail
     const obj = d && typeof d === 'object' && !Array.isArray(d) ? d : null
     const code = obj?.code || 'erreur'
-    const message = obj?.message || (typeof d === 'string' ? d : 'Erreur inattendue.')
+    const validation = Array.isArray(d) && res.status === 422 ? 'Valeurs invalides. Vérifie les dates, les quantités, les devises et les montants.' : null
+    const message = validation || obj?.message || (typeof d === 'string' ? d : 'Erreur inattendue.')
     if (res.status === 401) window.dispatchEvent(new Event('xtb-unauthorized'))
     if (code === 'quota') window.dispatchEvent(new CustomEvent('xtb-quota', { detail: message }))
     throw new ApiError(res.status, code, message)
