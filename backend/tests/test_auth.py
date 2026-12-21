@@ -51,3 +51,19 @@ def test_non_ascii_header(clock, monkeypatch):
     client = TestClient(app)
     for value, expected in [(b"\xe9", 401), ("été".encode(), 200)]:
         assert client.get("/api/auth/check", headers={b"x-access-code": value}).status_code == expected
+
+
+@pytest.mark.parametrize("code", ["", "a" * 15])
+def test_production_requires_code(monkeypatch, code):
+    monkeypatch.setattr(config, "STATIC_DIR", "/app/static")
+    monkeypatch.setattr(config, "ACCESS_CODE", code)
+    with pytest.raises(RuntimeError, match="ACCESS_CODE"), TestClient(app):
+        pass
+
+
+def test_local_without_code(monkeypatch):
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setattr(config, "STATIC_DIR", "")
+    monkeypatch.setattr(config, "ACCESS_CODE", "")
+    with TestClient(app) as client:
+        assert client.get("/api/auth/check").json()["protected"] is False

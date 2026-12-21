@@ -15,6 +15,8 @@ from .errors import ProviderError
 
 @asynccontextmanager
 async def lifespan(_):
+    if config.production() and len(config.ACCESS_CODE) < 16:
+        raise RuntimeError("ACCESS_CODE doit contenir au moins 16 caractères en production.")
     db.init()
     yield
 
