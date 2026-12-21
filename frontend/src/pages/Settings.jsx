@@ -9,14 +9,6 @@ export default function Settings({ onLogout, onDataChanged }) {
   const [notificationVersion, setNotificationVersion] = useState(0)
   const [quota, setQuota] = useState(null)
   const [error, setError] = useState('')
-  const [diagnosing, setDiagnosing] = useState(false)
-  const [diagnosis, setDiagnosis] = useState('')
-  async function diagnose() {
-    setDiagnosing(true); setDiagnosis('')
-    try { const r = await api.request('/quota/alphavantage/diagnose', { method: 'POST' }); setDiagnosis(r.message) }
-    catch (e) { setDiagnosis(e.message) }
-    finally { await refresh(); setDiagnosing(false) }
-  }
   const refresh = () => { setError(''); return api.quota().then(d => setQuota(d.providers)).catch(e => setError(e.message)) }
 
   useEffect(() => { refresh() }, [])
@@ -38,7 +30,6 @@ export default function Settings({ onLogout, onDataChanged }) {
 
       <h2 style={{ marginTop: 6 }}>Quota des API gratuites (aujourd'hui)</h2>
       <button className="btn" onClick={refresh}>Actualiser les compteurs</button>
-      {diagnosis && <p className="banner" role="status">{diagnosis}</p>}
       {error && <p className="down" role="alert">{error}</p>}
       <p className="muted">Compteurs locaux, pas le solde du compte fournisseur. Les anciennes valeurs peuvent inclure un refus compté comme un quota plein.</p>
       {!quota && !error && <div className="spinner">Chargement…</div>}
@@ -53,10 +44,6 @@ export default function Settings({ onLogout, onDataChanged }) {
           </div>
           <p className="muted">Remise à zéro locale : {new Date(q.reset_at).toLocaleString('fr-FR')} (heure de cet appareil).</p>
           {q.exhausted && <p className="down">{q.provider_blocked ? 'Limite signalée par le fournisseur : les appels sont temporairement suspendus.' : 'Limite locale atteinte.'} Les données en cache restent affichées.</p>}
-          {q.provider === 'alphavantage' && q.provider_blocked && !q.last_refusal && <div>
-            <p className="muted">Ancien refus sans détail enregistré. Un diagnostic unique consomme au maximum un appel, sans remettre le compteur à zéro.</p>
-            <button className="btn" disabled={diagnosing || q.used >= q.limit} onClick={diagnose}>{diagnosing ? 'Diagnostic en cours…' : 'Préciser ce refus'}</button>
-          </div>}
           {q.provider_blocked && q.retry_at && <p className="muted">Nouvel essai possible après {new Date(q.retry_at * 1000).toLocaleString('fr-FR')}, dans la limite du compteur quotidien local.</p>}
           {q.last_refusal && <p className="muted" style={{ overflowWrap: 'anywhere' }}>Dernier refus enregistré ({new Date(q.last_refusal_at * 1000).toLocaleString('fr-FR')}) : {q.last_refusal}</p>}
           {q.provider_blocked && <p className="muted">La remise à zéro locale ne garantit pas que le fournisseur autorisera de nouveaux appels.</p>}

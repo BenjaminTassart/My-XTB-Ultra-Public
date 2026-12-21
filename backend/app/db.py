@@ -74,11 +74,16 @@ def cache_get(key):
 
 
 def cache_set(key, payload):
-    now = time.time()
+    if engine.dialect.name == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as upsert
+    else:
+        from sqlalchemy.dialects.sqlite import insert as upsert
+    statement = upsert(cache).values(key=key, payload=payload, fetched_at=time.time())
+    statement = statement.on_conflict_do_update(
+        index_elements=[cache.c.key],
+        set_={"payload": statement.excluded.payload, "fetched_at": statement.excluded.fetched_at})
     with engine.begin() as c:
-        r = c.execute(update(cache).where(cache.c.key == key).values(payload=payload, fetched_at=now))
-        if r.rowcount == 0:
-            c.execute(insert(cache).values(key=key, payload=payload, fetched_at=now))
+        c.execute(statement)
 
 
 # ---- compteur d'appels (par fournisseur et par jour UTC)

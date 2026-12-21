@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import config, db, news, quota, service
+from . import config, data_management, db, news, portfolio, quota, results, screener, service
 from .access import require_code, router as auth_router
 from .errors import ProviderError
 
@@ -105,11 +105,6 @@ def get_quota():
     return {"providers": quota.status()}
 
 
-@app.post("/api/quota/alphavantage/diagnose", dependencies=[Depends(require_code)])
-def diagnose_alpha():
-    return quota.diagnose_legacy_alpha()
-
-
 @app.get("/api/favorites", dependencies=[Depends(require_code)])
 def get_favorites():
     return {"items": [service.summary(s) for s in db.list_favorites()]}
@@ -152,19 +147,15 @@ def get_news():
     return {"items": news.latest(db.list_favorites())}
 
 
-from . import portfolio
 app.include_router(portfolio.router(require_code, clean_symbol))
 app.post('/api/tasks/check-alerts')(portfolio.cron_check)
 
 
-from . import results
 app.include_router(results.router(require_code, clean_symbol))
 
-from . import screener
 app.include_router(screener.router(require_code))
 app.post('/api/tasks/refresh-screener')(screener.cron_refresh)
 
-from . import data_management
 app.include_router(data_management.router(require_code))
 
 # Interface compilee (production) : servie par le meme serveur

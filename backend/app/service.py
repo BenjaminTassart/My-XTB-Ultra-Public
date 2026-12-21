@@ -162,8 +162,8 @@ def stock(symbol, use_sec=False):
                             'Calculs annuels, pas sur les douze derniers mois glissants. '
                             'Le PER utilise le cours affiché et le bénéfice annuel publié. ')
             metrics_note += ('Capitalisation et P/B estimés avec le nombre d’actions en fin d’exercice ; '
-                             'les émissions ou rachats ultérieurs ne sont pas pris en compte.' if symbol == 'SNDK'
-                             else 'La capitalisation et le P/B d’Alphabet ne sont pas estimés : ses classes d’actions ont des cours distincts.')
+                             'les émissions ou rachats ultérieurs ne sont pas pris en compte.' if sec_metrics.ISSUERS[symbol][1]
+                             else 'La capitalisation et le P/B ne sont pas estimés lorsque plusieurs classes d’actions ont des cours distincts.')
             metrics_url = backup['url']
             indicators_stale = indicators_stale or backup['stale']
             stale = stale or backup['stale']
