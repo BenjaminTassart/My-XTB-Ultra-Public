@@ -9,28 +9,32 @@ import Portfolio from './pages/Portfolio.jsx'
 import Settings from './pages/Settings.jsx'
 
 export default function App() {
-  const [auth, setAuth] = useState('checking') // checking | needcode | wrongcode | ok | down
+  const [auth, setAuth] = useState('checking') // checking | needcode | ok | down
   const [tab, setTab] = useState(new URLSearchParams(window.location.search).get('tab') === 'portfolio' ? 'portfolio' : 'home')
   const [symbol, setSymbol] = useState(null)
   const [favVersion, setFavVersion] = useState(0)
   const [quotaMsg, setQuotaMsg] = useState(null)
-  const [triedCode, setTriedCode] = useState(false)
+  const [loginError, setLoginError] = useState('')
 
-  const check = useCallback(() => {
+  const check = useCallback((code) => {
     setAuth('checking')
-    api.check()
-      .then(() => setAuth('ok'))
+    const attempt = code ? api.login(code) : api.check()
+    attempt
+      .then(() => { setLoginError(''); setAuth('ok') })
       .catch((e) => {
-        if (e.status === 401) setAuth(triedCode ? 'wrongcode' : 'needcode')
+        if (e.status === 401 || e.code === 'auth_limit') {
+          setLoginError(code ? e.message : '')
+          setAuth('needcode')
+        }
         else setAuth('down')
       })
-  }, [triedCode])
+  }, [])
 
   useEffect(() => { check() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onQuota = (e) => setQuotaMsg(e.detail)
-    const onUnauth = () => setAuth('needcode')
+    const onUnauth = () => { setSymbol(null); setAuth('needcode') }
     window.addEventListener('xtb-quota', onQuota)
     window.addEventListener('xtb-unauthorized', onUnauth)
     return () => {
@@ -46,13 +50,13 @@ export default function App() {
         <div className="login">
           <h1>My XTB Ultra</h1>
           <p className="muted">Le serveur ne répond pas. Il se réveille peut-être (jusqu'à une minute sur l'offre gratuite).</p>
-          <button className="btn primary" onClick={check}>Réessayer</button>
+          <button className="btn primary" onClick={() => check()}>Réessayer</button>
         </div>
       </div>
     )
   }
-  if (auth === 'needcode' || auth === 'wrongcode') {
-    return <LoginGate wrong={auth === 'wrongcode'} onDone={() => { setTriedCode(true); check() }} />
+  if (auth === 'needcode') {
+    return <LoginGate error={loginError} onDone={check} />
   }
 
   const refreshFavs = () => setFavVersion((v) => v + 1)
@@ -65,7 +69,7 @@ export default function App() {
         {tab === 'home' && <Home version={favVersion} onOpen={setSymbol} onGoSearch={() => setTab('search')} />}
         {tab === 'search' && <Search onOpen={setSymbol} />}
         {tab === 'portfolio' && <Portfolio />}
-        {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setTriedCode(false); setAuth('needcode') }} />}
+        {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setSymbol(null); setLoginError(''); setAuth('needcode') }} />}
       </main>
       {symbol && <StockSheet symbol={symbol} onClose={() => setSymbol(null)} onFavoritesChanged={refreshFavs} />}
     </div>

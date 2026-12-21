@@ -67,3 +67,38 @@ def test_local_without_code(monkeypatch):
     monkeypatch.setattr(config, "ACCESS_CODE", "")
     with TestClient(app) as client:
         assert client.get("/api/auth/check").json()["protected"] is False
+
+
+def test_session_and_logout(clock, monkeypatch):
+    monkeypatch.setattr(config, "STATIC_DIR", "/app/static")
+    code = "étoile de décembre 🔐"
+    monkeypatch.setattr(config, "ACCESS_CODE", code)
+    with TestClient(app, base_url="https://testserver") as client:
+        response = client.post("/api/auth/login", json={"code": code})
+        cookie = response.headers["set-cookie"].lower()
+        assert all(attr in cookie for attr in ("httponly", "secure", "samesite=strict", "path=/api"))
+        token = client.cookies[access.COOKIE]
+        assert client.get("/api/auth/check").status_code == 200
+        assert client.post("/api/auth/logout").status_code == 200
+        client.cookies.set(access.COOKIE, token)
+        assert client.get("/api/auth/check").status_code == 401
+
+
+def test_session_expiration(clock):
+    client = TestClient(app)
+    assert client.post("/api/auth/login", json={"code": "correct"}).status_code == 200
+    assert client.get("/api/auth/check").status_code == 200
+    clock[0] += access.SESSION_TTL
+    assert client.get("/api/auth/check").status_code == 401
+
+
+def test_login_shares_header_budget_and_headers(clock):
+    client = TestClient(app)
+    assert client.post("/api/auth/login", json={"code": "bad"}).status_code == 401
+    r = client.get("/api/favorites", headers={"X-Access-Code": "bad"})
+    assert r.status_code == 429
+    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
