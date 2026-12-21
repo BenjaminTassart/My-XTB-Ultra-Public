@@ -1,0 +1,31 @@
+name: Tâches planifiées
+on:
+  schedule:
+    - cron: '7,37 13-21 * * 1-5'
+    - cron: '19 7,12 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Traitement à lancer
+        type: choice
+        options: [check-alerts, refresh-screener]
+        required: true
+permissions: {}
+jobs:
+  trigger:
+    if: github.ref == 'refs/heads/main' && vars.XTB_TASKS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE: ${{ vars.XTB_BASE_URL }}
+      SECRET: ${{ secrets.CRON_SECRET }}
+      TASK: ${{ inputs.task || (github.event.schedule == '19 7,12 * * 1-5' && 'refresh-screener' || 'check-alerts') }}
+    steps:
+      - name: Appeler la tâche sans exposer la réponse
+        run: |
+          set -eu
+          [[ "$BASE" =~ ^https://[a-zA-Z0-9.-]+/?$ && -n "$SECRET" ]]
+          [[ "$TASK" == check-alerts || "$TASK" == refresh-screener ]]
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 510 --request POST --header "X-Cron-Secret: $SECRET" "${BASE%/}/api/tasks/$TASK")
+          test "$status" = 200

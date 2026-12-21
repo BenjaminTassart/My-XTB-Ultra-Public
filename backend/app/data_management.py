@@ -46,5 +46,7 @@ def router(require_code):
                 if body.scope == 'personal':
                     c.execute(delete(db.subscriptions))
                     c.execute(delete(db.cache).where(db.cache.c.key.like('summary:%')))
+            if body.scope == 'personal':
+                results.summary_generation += 1
         return {'ok': True, 'scope': body.scope}
     return r

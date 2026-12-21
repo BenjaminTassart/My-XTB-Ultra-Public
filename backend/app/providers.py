@@ -2,6 +2,7 @@
 import re
 
 import requests
+from . import network
 
 from . import config, quota, validation
 from .errors import ProviderError
@@ -78,7 +79,7 @@ def _get(provider, url, params):
     quota.check(provider)
     quota.hit(provider)
     try:
-        r = requests.get(url, params={**params, "apikey": key}, timeout=TIMEOUT)
+        r = network.get(url, metered=True, params={**params, "apikey": key}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", provider, "Le fournisseur de données ne répond pas.") from e
 
@@ -247,7 +248,7 @@ def fmp_history(symbol):
 # ------------------------------------------------------------------ taux de change (Frankfurter / BCE)
 def fx_rate(frm, to):
     try:
-        r = requests.get(FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
+        r = network.get(FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", "fx", "Taux de change indisponible pour le moment.") from e
     if r.status_code in (404, 422):
