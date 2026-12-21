@@ -1,0 +1,95 @@
+import React, { useId, useState } from 'react'
+import { allocation, dividends, timeline } from '../dashboard.js'
+import { money, pct } from '../format.js'
+
+function date(day, options = { dateStyle: 'medium' }) {
+  return new Date(day).toLocaleDateString('fr-FR', { ...options, timeZone: 'UTC' })
+}
+
+export function Balance({ items, currency }) {
+  const id = useId()
+  const [selected, select] = useState(null)
+  const points = timeline(items)
+  const point = points.find(p => p.day === selected) || points.at(-1)
+  if (!point) return <div className="intro">
+    <strong>Suis la valeur de tes titres</strong>
+    <p>Enregistre un premier relevé en {currency} dans l’historique du portefeuille.</p>
+  </div>
+  const path = points.map(p => p.x + ',' + p.y).join(' ')
+  return <>
+    <div className="price">{money(point.value, currency)}</div>
+    <div className="muted">Relevé du {date(point.day)} · hors espèces</div>
+    {points.length > 1 ? <>
+      <svg className="balance" viewBox="0 0 500 126" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id={id} x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".32" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient></defs>
+        <path d="M0 6H500 M0 60H500 M0 114H500" stroke="var(--border)" strokeDasharray="4 5"/>
+        <polygon points={'0,126 ' + path + ' 500,126'} fill={'url(#' + id + ')'}/>
+        <polyline points={path} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+        <path d={`M${point.x} 0V126`} stroke="currentColor" strokeDasharray="3 4"/>
+        <circle cx={point.x} cy={point.y} r="5" fill="currentColor" stroke="var(--surface)" strokeWidth="2"/>
+      </svg>
+      <label className="record">Relevé
+        <select value={point.day} onChange={e => select(e.target.value)}>
+          {points.slice().reverse().map(p => <option key={p.day} value={p.day}>{date(p.day)}</option>)}
+        </select>
+      </label>
+      <small className="muted">Depuis le {date(points[0].day)} · achats et ventes inclus</small>
+    </> : <p className="muted">Le graphique apparaîtra au deuxième jour enregistré.</p>}
+  </>
+}
+
+const colors = ['#e9b468', '#66c4ae', '#9d9af4', '#e78879', '#77b4ef', '#b6c980']
+export function Allocation({ data }) {
+  const rows = allocation(data)
+  if (!rows.length) return null
+  let offset = 0
+  const stops = rows.map(({ weight }, i) => {
+    const start = offset
+    offset += weight * 100
+    return colors[i % colors.length] + ' ' + start + '% ' + offset + '%'
+  })
+  return <section className="distribution">
+    <h2>Répartition par titre</h2>
+    <div className="split">
+      <div className="ring" aria-hidden="true" style={{ background: 'conic-gradient(' + stops.join(',') + ')' }}>
+        <strong>{rows.length}<small>{rows.length === 1 ? 'titre' : 'titres'}</small></strong>
+      </div>
+      <div>{rows.map((row, i) => <div className="detail" key={row.symbol}>
+        <i style={{ background: colors[i % colors.length] }}/><b>{row.symbol}</b>
+        <span>{money(row.value, data.currency)}</span>{pct(row.weight, 1)}
+      </div>)}</div>
+    </div>
+  </section>
+}
+
+export function Calendar({ items }) {
+  const today = new Date().toISOString().slice(0, 7)
+  const [month, setMonth] = useState(today)
+  const { events, totals } = dividends(items, month)
+  const first = month + '-01'
+  function move(delta) {
+    const d = new Date(first)
+    d.setUTCMonth(d.getUTCMonth() + delta)
+    setMonth(d.toISOString().slice(0, 7))
+  }
+  return <section className="card pad calendar">
+    <h2>Dividendes encaissés</h2>
+    <div className="head-row">
+      <button className="chip" aria-label="Mois précédent" onClick={() => move(-1)}>‹</button>
+      <strong aria-live="polite">{date(first, { month: 'long', year: 'numeric' })}</strong>
+      <button className="chip" aria-label="Mois suivant" disabled={month >= today} onClick={() => move(1)}>›</button>
+    </div>
+    {events.length ? <>
+      <strong>{Array.from(totals, ([c, v]) => money(v, c)).join(' · ')}</strong>
+      <small className="muted"> après frais</small>
+      {events.map((e, i) => <div key={i} className="detail">
+        <time dateTime={e.day}>{date(e.day, { day: 'numeric', month: 'short' })}</time>
+        <b>{e.symbol}</b><span>{money(e.net, e.currency)}</span>
+      </div>)}
+    </> : <p className="muted">Aucun dividende saisi dans le journal ce mois-ci.</p>}
+    {month !== today && <button className="link" onClick={() => setMonth(today)}>Revenir au mois en cours</button>}
+  </section>
+}

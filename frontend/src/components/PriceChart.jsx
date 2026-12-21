@@ -91,13 +91,21 @@ export default function PriceChart({ symbol, factor }) {
   const line = path(rows, x, y, 'c')
   const area = `${line}L${x(n - 1).toFixed(1)},${PH - B}L${x(0).toFixed(1)},${PH - B}Z`
   const ticks = [0, 1, 2, 3].map((k) => min + ((max - min) * k) / 3)
-  const labelIdx = [0, Math.floor((n - 1) / 2), n - 1]
+  const labelIdx = n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
   const longRange = range === '1A' || range === '5A'
 
   function onMove(e) {
     const box = ref.current.getBoundingClientRect()
     const px = ((e.clientX - box.left) / box.width) * W
     setHover(Math.max(0, Math.min(n - 1, Math.round((px - L) / step - 0.5))))
+  }
+
+  function navigate(e) {
+    const current = hover ?? n - 1
+    const index = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: n - 1 }[e.key]
+    if (typeof index !== 'number') return
+    e.preventDefault()
+    setHover(Math.max(0, Math.min(n - 1, index)))
   }
 
   const h = hover != null ? rows[hover] : null
@@ -134,7 +142,10 @@ export default function PriceChart({ symbol, factor }) {
         )}
       </div>
 
-      <svg ref={ref} viewBox={`0 0 ${W} ${PH}`} className="chart" role="img"
+      <svg ref={ref} viewBox={`0 0 ${W} ${PH}`} className="chart" role="slider" tabIndex={0}
+           aria-valuemin={1} aria-valuemax={n} aria-valuenow={(hover ?? n - 1) + 1}
+           aria-valuetext={fmtDate((h || rows[n - 1]).date, true) + ' · ' + num(h?.c ?? last)}
+           onKeyDown={navigate} onBlur={() => setHover(null)}
            aria-label={`Graphique du cours de ${symbol}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         {ticks.map((t) => (
           <g key={t}>
@@ -143,7 +154,7 @@ export default function PriceChart({ symbol, factor }) {
           </g>
         ))}
         {labelIdx.map((i, k) => (
-          <text key={k} x={x(i)} y={PH - 6} className="axis" textAnchor={k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}>
+          <text key={k} x={x(i)} y={PH - 6} className="axis" textAnchor={k === 0 ? 'start' : k === labelIdx.length - 1 ? 'end' : 'middle'}>
             {fmtDate(rows[i].date, longRange)}
           </text>
         ))}

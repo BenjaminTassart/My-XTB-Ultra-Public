@@ -1,3 +1,4 @@
+import { Balance } from './Overview.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { money, quantity, signedPct, trend } from '../format.js'
@@ -65,6 +66,7 @@ export function History({ currency, data, busy, action }) {
       update(v => v + 1)
     })}>Enregistrer la valeur du jour</button>
     {error && <p role="alert">{error}</p>}
+    {!!items.length && <Balance currency={currency} items={items} />}
     {items.map(i => <p key={i.day}>{i.day} · {money(i.value, i.currency)}</p>)}
   </details>
 }

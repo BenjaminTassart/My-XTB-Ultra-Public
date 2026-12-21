@@ -1,5 +1,13 @@
 # Historique de My XTB Ultra
 
+## Étape 11 — Interface
+
+- L’accueil regroupe valorisations enregistrées, alertes, favoris réorganisables sur cet appareil et actualités. Chaque bloc peut être rechargé en cas d’erreur.
+- Le portefeuille regroupe les lots par titre pour la répartition et affiche les dividendes saisis dans le journal par mois et devise, frais déduits.
+- La courbe relie les relevés manuels à partir de deux jours dans la même devise. Les achats et les ventes font varier la valeur affichée.
+- Les fiches préremplissent les formulaires de position ou d’alerte. Les flèches du clavier permettent de parcourir les séances du graphique.
+- Les onglets suivent l’historique de navigation du navigateur.
+
 ## Audit de décembre 2026
 
 - **Accès** — Sessions révocables, limitation des essais, en-têtes HTTP et code obligatoire en production.

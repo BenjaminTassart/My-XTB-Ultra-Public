@@ -73,6 +73,11 @@ def check(browser, width):
     assert not history
     load.click()
     page.get_by_text("2 séances ·", exact=False).wait_for()
+    chart = page.get_by_role("slider", name="Graphique du cours de MC.PA")
+    chart.press("Home")
+    assert chart.get_attribute("aria-valuenow") == "1"
+    chart.press("ArrowRight")
+    assert chart.get_attribute("aria-valuenow") == "2"
     assert len(history) == 1
     assert page.get_by_role("button", name="5A", exact=True).count() == 0
     assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
@@ -98,6 +103,80 @@ def check(browser, width):
     page.close()
 
 
+def dashboard(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 840}, service_workers="block")
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    if width == 390:
+        page.add_init_script("localStorage.setItem('xtb_theme','light')")
+    today = page.evaluate("new Date().toISOString().slice(0,10)")
+    stocks = [
+        dict(symbol=s, name=n, price=v, currency="EUR", market_time=today, quote_source="fmp",
+             changePercent=i-1, change=i-1, value=v, quantity=1, initial_quantity=1, id=i,
+             movements=[dict(kind="DIVIDEND", day=today, price=4, fees=1, id=i)])
+        for i, (s, n, v) in enumerate([("MC.PA", "LVMH", 600), ("RUI.PA", "Rubis", 30),
+                                       ("TTE.PA", "TotalEnergies", 60)])
+    ]
+    failed = []
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if path == "/api/favorites":
+            return route.fulfill(json={"items": stocks})
+        if path == "/api/portfolio":
+            return route.fulfill(json=dict(items=stocks, total=690, currency="EUR", complete=True))
+        if path == "/api/valuations":
+            values = [500, 525, 512, 565, 536, 550, 645, 641, 690] if "EUR" in route.request.url else []
+            return route.fulfill(json={"items": [dict(day=f"2026-01-0{i+1}", value=v, currency="EUR")
+                                                 for i, v in enumerate(values)]})
+        if path == "/api/alerts":
+            return route.fulfill(json={"items": [dict(id=1, symbol="MC.PA", threshold=650,
+                                                      currency="EUR", direction="above")]})
+        if path == "/api/news":
+            if not failed:
+                failed.append(True)
+                return route.fulfill(status=503, json={"detail": "Service indisponible"})
+            return route.fulfill(json={"items": [dict(title="Les résultats du trimestre en détail",
+                                                      source="Exemple", link="https://example.org")]})
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_text("Réessayer").click()
+    page.locator(".news-title").wait_for()
+    page.locator(".balance").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.locator(".record select").select_option("2026-01-01")
+    assert "500" in page.locator(".hero .price").inner_text()
+    page.get_by_text("$ Dollar").click()
+    page.locator(".intro").wait_for()
+    assert not page.locator(".balance").count()
+    page.get_by_text("€ Euro").click()
+    page.get_by_text("Réorganiser").click()
+    page.get_by_label("Monter RUI.PA").click()
+    page.get_by_text("Terminer").click()
+    page.reload()
+    page.locator(".watch .row").first.wait_for()
+    assert page.locator(".watch .row-title").first.inner_text() == "RUI.PA"
+    page.locator(".watch").get_by_text("MC.PA", exact=True).click()
+    page.get_by_role("dialog").get_by_text("Créer une alerte").click()
+    page.locator(".ring").wait_for()
+    assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
+    assert page.get_by_role("combobox", name="Devise de cotation").input_value() == "EUR"
+    assert page.locator(".calendar .detail").count() == 3
+    page.get_by_label("Mois précédent").click()
+    page.get_by_text("Aucun dividende", exact=False).wait_for()
+    page.get_by_label("Mois suivant").click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.go_back()
+    page.locator(".watch").wait_for()
+    assert not errors, errors
+    page.close()
+
+
 if __name__ == "__main__":
     dist = Path(__file__).resolve().parents[1] / "dist"
     handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
@@ -106,5 +185,6 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         for width in (320, 390, 1280):
             check(browser, width)
+            dashboard(browser, width)
         browser.close()
         server.shutdown()

@@ -8,9 +8,32 @@ import Search from './pages/Search.jsx'
 import Portfolio from './pages/Portfolio.jsx'
 import Settings from './pages/Settings.jsx'
 
+function currentTab() {
+  const tab = new URLSearchParams(location.search).get('tab')
+  return ['portfolio', 'search', 'settings'].includes(tab) ? tab : 'home'
+}
+
 export default function App() {
   const [auth, setAuth] = useState('checking') // checking | needcode | ok | down
-  const [tab, setTab] = useState(new URLSearchParams(window.location.search).get('tab') === 'portfolio' ? 'portfolio' : 'home')
+  const [tab, setTab] = useState(currentTab)
+  const [intent, setIntent] = useState(null)
+  function go(next, target = null) {
+    if (next !== tab) {
+      const url = new URL(location.href)
+      if (next === 'home') url.searchParams.delete('tab')
+      else url.searchParams.set('tab', next)
+      history.pushState(null, '', url)
+    }
+    setIntent(target)
+    setSymbol(null)
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    const back = () => { setSymbol(null); setIntent(null); setTab(currentTab()) }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
   const [symbol, setSymbol] = useState(null)
   const [favVersion, setFavVersion] = useState(0)
   const [quotaMsg, setQuotaMsg] = useState(null)
@@ -34,7 +57,7 @@ export default function App() {
 
   useEffect(() => {
     const onQuota = (e) => setQuotaMsg(e.detail)
-    const onUnauth = () => { setSymbol(null); setAuth('needcode') }
+    const onUnauth = () => { setSymbol(null); setIntent(null); setAuth('needcode') }
     window.addEventListener('xtb-quota', onQuota)
     window.addEventListener('xtb-unauthorized', onUnauth)
     return () => {
@@ -63,15 +86,15 @@ export default function App() {
 
   return (
     <div className="app">
-      <Nav tab={tab} onChange={setTab} />
-      <main className="main">
+      <Nav tab={tab} onChange={go} />
+      <main className={tab === 'home' ? 'main wide' : 'main'}>
         {quotaMsg && <div className="banner" role="alert">{quotaMsg}</div>}
-        {tab === 'home' && <Home version={favVersion} onOpen={setSymbol} onGoSearch={() => setTab('search')} />}
+        {tab === 'home' && <Home version={favVersion} onOpen={setSymbol} go={go} />}
         {tab === 'search' && <Search onOpen={setSymbol} />}
-        {tab === 'portfolio' && <Portfolio />}
-        {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setSymbol(null); setLoginError(''); setAuth('needcode') }} />}
+        {tab === 'portfolio' && <Portfolio intent={intent} />}
+        {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setSymbol(null); setIntent(null); setLoginError(''); setAuth('needcode') }} />}
       </main>
-      {symbol && <StockSheet symbol={symbol} onClose={() => setSymbol(null)} onFavoritesChanged={refreshFavs} />}
+      {symbol && <StockSheet symbol={symbol} onStart={(kind, currency) => go('portfolio', { symbol, kind, currency })} onClose={() => setSymbol(null)} onFavoritesChanged={refreshFavs} />}
     </div>
   )
 }

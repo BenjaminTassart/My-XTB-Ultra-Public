@@ -16,7 +16,8 @@ function Logo({ src, label }) {
 
 export { Logo }
 
-export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
+export default function StockSheet({ symbol, onClose, onStart, onFavoritesChanged }) {
+  const [attempt, retry] = useState(0)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [historyRequested, setHistoryRequested] = useState(null)
@@ -27,7 +28,7 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
     setData(null); setError(null)
     api.stock(symbol).then((d) => alive && setData(d)).catch((e) => alive && setError(e))
     return () => { alive = false }
-  }, [symbol])
+  }, [symbol, attempt])
 
   const dialog = useRef(null)
   useLayoutEffect(() => {
@@ -81,6 +82,7 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
         {error && !data && (
           <div role="alert" className={'banner' + (error.code === 'quota' || error.code === 'payant' ? '' : ' error')}>
             {error.message}
+            <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>
           </div>
         )}
 
@@ -115,6 +117,10 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
               {!data.currency && 'Devise inconnue · conversion indisponible'}
             </div>
 
+            {['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'JPY'].includes(data.currency) && <div className="quick">
+              <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>
+              <button className="btn" onClick={() => onStart('positions', data.currency)}>Ajouter une position</button>
+            </div>}
             <h2>Graphique</h2>
             {shown && shown !== data.currency && <p className="muted">Taux constant sur tout le graphique. La variation exclut l’effet du change historique.</p>}
             {data.quote_source === 'alphavantage' && historyRequested !== symbol ? (
@@ -165,8 +171,8 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
                 {data.description && <p className="desc">{data.description.slice(0, 420)}{data.description.length > 420 ? '…' : ''}</p>}
               </>
             )}
-            {data.warnings.some(w => w.section === 'profile') && <p className="muted">Profil de l’entreprise indisponible.</p>}
-            {data.warnings.some(w => w.section) && <details className="muted">
+            {data.warnings?.some(w => w.section === 'profile') && <p className="muted">Profil de l’entreprise indisponible.</p>}
+            {data.warnings?.some(w => w.section) && <details className="muted">
               <summary>Détails des données indisponibles</summary>
               {data.warnings.filter(w => w.section).map((w, i) => <p key={i}>
                 {w.section === 'profile' ? 'Profil' : 'Indicateurs'} : {w.message}

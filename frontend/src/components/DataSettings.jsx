@@ -1,3 +1,4 @@
+import { orderKey } from '../dashboard.js'
 import React, { useState } from 'react'
 import { api } from '../api.js'
 
@@ -27,6 +28,9 @@ export default function DataSettings({ onDeleted }) {
     e.preventDefault(); setBusy(true); setMessage('')
     try {
       await api.request('/data/delete', { method: 'POST', body: { scope, confirmation: confirm } })
+      if (scope === 'favorites' || scope === 'personal') {
+        try { localStorage.removeItem(orderKey) } catch { /* stockage local inaccessible */ }
+      }
       setConfirm(''); setOpen(false); setMessage('Suppression effectuée.'); onDeleted()
     } catch (e) { setMessage(e.message) } finally { setBusy(false) }
   }
