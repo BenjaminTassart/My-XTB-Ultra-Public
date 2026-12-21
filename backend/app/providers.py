@@ -200,10 +200,34 @@ def fmp_metrics(symbol):
             for k, label, kind, names in INDICATORS]
 
 
-# ------------------------------------------------------------------ Alpha Vantage (prix seulement)
-def av_quote(symbol):
+# ------------------------------------------------------------------ Alpha Vantage
+def av_ticker(symbol):
     sfx = suffix(symbol)
-    av_symbol = symbol[: -len(sfx)] + AV_SUFFIX[sfx] if sfx in AV_SUFFIX else symbol
+    return symbol[:-len(sfx)] + AV_SUFFIX[sfx] if sfx in AV_SUFFIX else symbol
+
+
+def av_history(symbol):
+    ticker = av_ticker(symbol)
+    data = _get("alphavantage", AV_BASE, {
+        "function": "TIME_SERIES_DAILY", "symbol": ticker, "outputsize": "compact",
+    })
+    meta = data.get("Meta Data") if isinstance(data, dict) else None
+    if not isinstance(meta, dict) or meta.get("2. Symbol") != ticker:
+        raise ProviderError("reseau", "alphavantage", "Historique absent ou symbole incorrect.")
+    series = data.get("Time Series (Daily)")
+    if not isinstance(series, dict):
+        raise ProviderError("reseau", "alphavantage", "Séances quotidiennes indisponibles.")
+    fields = ("1. open", "2. high", "3. low", "4. close", "5. volume")
+    points = [[date, *(row.get(field) for field in fields)]
+              for date, row in series.items() if isinstance(row, dict)]
+    result = validation.history(points, "alphavantage")[-100:]
+    if len(result) < 2:
+        raise ProviderError("reseau", "alphavantage", "Historique insuffisant pour tracer le graphique.")
+    return result
+
+
+def av_quote(symbol):
+    av_symbol = av_ticker(symbol)
     data = _get("alphavantage", AV_BASE, {"function": "GLOBAL_QUOTE", "symbol": av_symbol})
     g = data.get("Global Quote") if isinstance(data, dict) else None
     if not isinstance(g, dict) or not g.get("05. price"):

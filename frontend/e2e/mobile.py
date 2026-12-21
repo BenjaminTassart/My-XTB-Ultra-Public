@@ -13,6 +13,14 @@ def api(route):
     path = urlparse(route.request.url).path
     if path == "/api/auth/check":
         return route.fulfill(status=401, json={})
+    if path == "/api/stock/MC.PA":
+        return route.fulfill(json={"symbol": "MC.PA", "name": "Exemple", "currency": "EUR",
+                                   "price": 11, "quote_source": "alphavantage",
+                                   "indicators": [], "warnings": []})
+    if path == "/api/history/MC.PA":
+        return route.fulfill(json={"source": "alphavantage", "points": [
+            ["2025-01-02", 10, 12, 9, 10, 20], ["2025-01-03", 10, 12, 9, 11, 20],
+        ]})
     if path.startswith("/api/stock/"):
         return route.fulfill(status=404, json={"detail": "Titre introuvable"})
     route.fulfill(json={"items": [], "sectors": [], "providers": [], "ok": True,
@@ -44,6 +52,19 @@ def check(browser, width):
     page.keyboard.press("Escape")
     dialog.wait_for(state="detached")
     assert trigger.evaluate("el => el === document.activeElement")
+    history = []
+    page.on("request", lambda r: history.append(r.url) if "/api/history/" in r.url else None)
+    page.get_by_label("Symbole boursier").fill("MC.PA")
+    trigger.click()
+    load = page.get_by_role("button", name="Charger le graphique")
+    load.wait_for()
+    assert not history
+    load.click()
+    page.get_by_text("2 séances ·", exact=False).wait_for()
+    assert len(history) == 1
+    assert page.get_by_role("button", name="5A", exact=True).count() == 0
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
+    page.get_by_label("Fermer").click()
     assert not errors, errors
     page.close()
 

@@ -94,8 +94,11 @@ Chaque actualisation traite au plus cinq titres. Le budget de recherche est de 4
 par jour avec une réserve de 50 appels FMP pour les autres usages. La liste est paginée
 par 50. Les filtres lisent la base locale. Ajouter des symboles allonge le cycle de mise à jour.
 
-Pour .PA, .L, .DE et .TO, le mode gratuit peut se limiter au cours. Confirmer les suffixes
-avec le compte fournisseur. Les positions .L restent désactivées en raison des unités
+Pour .PA, .L, .DE et .TO, la fiche propose le cours et un graphique sur demande.
+Le premier chargement du graphique utilise un appel Alpha Vantage, puis le cache dure 12 h.
+La série quotidienne compacte contient au maximum 100 séances non ajustées.
+La disponibilité dépend du titre et du compte. Aucun profil ou ratio n’est déduit du graphique.
+Voir [la documentation Alpha Vantage](https://www.alphavantage.co/documentation/#daily). Les positions .L restent désactivées en raison des unités
 livres/pence. Les estimations SEC restent limitées aux émetteurs référencés.
 Les graphiques convertis utilisent un taux constant. Les quotas affichés mesurent les
 appels locaux et ne garantissent pas la disponibilité chez le fournisseur.

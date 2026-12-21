@@ -19,6 +19,7 @@ export { Logo }
 export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [historyRequested, setHistoryRequested] = useState(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -116,7 +117,12 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
 
             <h2>Graphique</h2>
             {shown && shown !== data.currency && <p className="muted">Taux constant sur tout le graphique. La variation exclut l’effet du change historique.</p>}
-            <PriceChart symbol={symbol} factor={rate} />
+            {data.quote_source === 'alphavantage' && historyRequested !== symbol ? (
+              <>
+                <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si le graphique n’est pas en cache.</p>
+                <button className="btn" onClick={() => setHistoryRequested(symbol)}>Charger le graphique</button>
+              </>
+            ) : <PriceChart key={symbol} symbol={symbol} factor={rate} />}
             <Results key={symbol} symbol={symbol} />
 
 

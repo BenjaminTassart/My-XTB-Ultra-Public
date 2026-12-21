@@ -159,8 +159,8 @@ def test_historique_ordre_croissant_et_cache(client):
     assert len(calls) == n  # cache
 
 
-def test_historique_bourse_etrangere_non_gratuit(client):
-    r = client.get("/api/history/MC.PA", headers=H)
+def test_historique_bourse_non_couverte(client):
+    r = client.get("/api/history/7203.T", headers=H)
     assert r.status_code == 403 and r.json()["detail"]["code"] == "payant"
 
 
