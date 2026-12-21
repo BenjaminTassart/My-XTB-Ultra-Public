@@ -12,10 +12,11 @@ export default function LoginGate({ onDone, error }) {
     <div className="center">
       <form className="login" onSubmit={submit}>
         <h1>My XTB Ultra</h1>
-        <p className="muted">Saisis ton code d'accès.</p>
-        <input className="input" type="password" autoFocus value={value} placeholder="Code d'accès"
+        <p className="muted"><label htmlFor="access-code">Saisis ton code d’accès.</label></p>
+        <input id="access-code" name="access-code" autoComplete="current-password"
+               aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} className="input" type="password" autoFocus value={value} placeholder="Code d'accès"
                onChange={(e) => setValue(e.target.value)} />
-        {error && <p className="down" role="alert">{error}</p>}
+        {error && <p id="login-error" className="down" role="alert">{error}</p>}
         <p><button className="btn primary" disabled={!value.trim()}>Entrer</button></p>
       </form>
     </div>
