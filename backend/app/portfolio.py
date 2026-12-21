@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import insert, update, delete
 
-from . import config, db, service, providers, validation
+from . import config, db, operations, service, providers, validation
 from .errors import ProviderError
 
 check_lock = threading.Lock()
@@ -151,6 +151,7 @@ def send_notification(subscription, payload):
             ttl=3600, timeout=10)
 
 
+@operations.track("alerts")
 def check_alerts():
     if not check_lock.acquire(blocking=False):
         return {'busy': True}
@@ -313,6 +314,6 @@ def router(require_code, clean_symbol):
 
 
 def cron_check(x_cron_secret: str | None = Header(default=None)):
-    if not config.CRON_SECRET or not secrets.compare_digest(x_cron_secret or '', config.CRON_SECRET):
+    if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET.encode(), (x_cron_secret or '').encode('latin-1')):
         raise HTTPException(403, 'Secret de planification invalide.')
     return check_alerts()

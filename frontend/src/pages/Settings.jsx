@@ -7,9 +7,10 @@ import { api } from '../api.js'
 export default function Settings({ onLogout, onDataChanged }) {
   const [theme, chooseTheme] = useState(getTheme)
   const [notificationVersion, setNotificationVersion] = useState(0)
+  const [tasks, setTasks] = useState({})
   const [quota, setQuota] = useState(null)
   const [error, setError] = useState('')
-  const refresh = () => { setError(''); return api.quota().then(d => setQuota(d.providers)).catch(e => setError(e.message)) }
+  const refresh = () => { setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}) }).catch(e => setError(e.message)) }
 
   useEffect(() => { refresh() }, [])
 
@@ -28,8 +29,18 @@ export default function Settings({ onLogout, onDataChanged }) {
       <h2>Mes données</h2>
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />
 
+      <h2>Santé des traitements</h2>
+      <div className="card pad">
+        {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche' }).map(([id, label]) => {
+          const task = tasks[id]
+          const state = { ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
+          return <p key={id}><strong>{label}</strong><br />{task
+            ? state[task.status] + ' · ' + new Date(task.at * 1000).toLocaleString('fr-FR')
+            : 'Aucune exécution enregistrée'}</p>
+        })}
+      </div>
       <h2 style={{ marginTop: 6 }}>Quota des API gratuites (aujourd'hui)</h2>
-      <button className="btn" onClick={refresh}>Actualiser les compteurs</button>
+      <button className="btn" onClick={refresh}>Actualiser les états et les compteurs</button>
       {error && <p className="down" role="alert">{error}</p>}
       <p className="muted">Compteurs locaux, pas le solde du compte fournisseur. Les anciennes valeurs peuvent inclure un refus compté comme un quota plein.</p>
       {!quota && !error && <div className="spinner">Chargement…</div>}

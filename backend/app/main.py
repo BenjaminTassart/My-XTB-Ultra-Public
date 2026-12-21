@@ -6,11 +6,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import config, data_management, db, news, portfolio, quota, results, screener, service
+from . import config, data_management, db, news, operations, portfolio, quota, results, screener, service
 from .access import require_code, router as auth_router
 from .errors import ProviderError
 
@@ -50,6 +51,8 @@ async def security_headers(request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
+    if response.status_code == 200 and re.fullmatch(r"/assets/[\w.-]+-[\w-]{8,}\.(js|css)", request.url.path):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     if request.url.path not in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
@@ -102,7 +105,7 @@ def auth_check():
 
 @app.get("/api/quota", dependencies=[Depends(require_code)])
 def get_quota():
-    return {"providers": quota.status()}
+    return {"providers": quota.status(), "tasks": operations.latest()}
 
 
 @app.get("/api/favorites", dependencies=[Depends(require_code)])
@@ -160,4 +163,5 @@ app.include_router(data_management.router(require_code))
 
 # Interface compilee (production) : servie par le meme serveur
 if config.STATIC_DIR and os.path.isdir(config.STATIC_DIR):
-    app.mount("/", StaticFiles(directory=config.STATIC_DIR, html=True), name="static")
+    static = StaticFiles(directory=config.STATIC_DIR, html=True)
+    app.mount("/", GZipMiddleware(static, minimum_size=1024), name="static")

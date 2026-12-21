@@ -43,3 +43,5 @@ LIMITS['gemini'] = max(0, int(_env('GEMINI_DAILY_LIMIT', '10')))
 
 def production():
     return bool(STATIC_DIR or _env("RENDER").lower() == "true")
+
+SCREENER_EXTRA_SYMBOLS = _env("SCREENER_EXTRA_SYMBOLS")

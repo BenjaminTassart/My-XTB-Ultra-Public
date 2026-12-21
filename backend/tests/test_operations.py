@@ -40,3 +40,22 @@ def test_operation_logs_exclude_secrets(monkeypatch, caplog):
         assert event in caplog.text
     assert "private-" not in caplog.text
     assert "expected-" not in caplog.text
+
+
+def test_task_status_and_busy(monkeypatch):
+    from app import operations
+    values = {}
+    monkeypatch.setattr(db, "cache_set", lambda k, v: values.update({k: (v, 123)}))
+    monkeypatch.setattr(db, "cache_get", values.get)
+    run = operations.track("alerts")(lambda result: result)
+    run({"warnings": ["private"]})
+    run({"busy": True})
+    assert operations.latest()["alerts"] == {"at": 123, "status": "warning"}
+    assert "private" not in repr(values)
+
+
+def test_extra_symbols_and_margin():
+    from app import universe, screener
+    assert universe.extend(["AAPL"], "aapl, AMD, amd") == ["AAPL", "AMD"]
+    for value, expected in [(None, False), (.1, False), (.11, True), (2, False)]:
+        assert screener.matches({"indicators": [{"key": "netMargin", "value": value}]}, "margin") == expected
