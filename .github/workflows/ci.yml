@@ -64,12 +64,12 @@ jobs:
       - run: docker build -t xtb-ci .
       - name: Vérifier le démarrage sans privilèges et la santé de la base
         run: |
-          docker run -d --name xtb -e ACCESS_CODE="$(openssl rand -hex 24)" xtb-ci
+          docker run -d --name xtb -p 127.0.0.1:10000:10000 -e RENDER_GIT_COMMIT="$GITHUB_SHA" -e ACCESS_CODE="$(openssl rand -hex 24)" xtb-ci
           trap 'docker rm -f xtb' EXIT
           test "$(docker exec xtb id -u)" = 10001
           for i in {1..25}; do
             if [ "$(docker inspect -f '{{.State.Health.Status}}' xtb)" = healthy ]; then
-              docker exec xtb python -c "import urllib.request; assert b'<html' in urllib.request.urlopen('http://127.0.0.1:10000/').read()"
+              XTB_BASE_URL=http://127.0.0.1:10000 ATTEMPTS=1 bash scripts/check-deploy.sh
               exit 0
             fi
             sleep 3

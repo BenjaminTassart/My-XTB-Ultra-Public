@@ -95,6 +95,9 @@ def health():
     except SQLAlchemyError:
         logger.error("database_unavailable")
         return JSONResponse(status_code=503, content={"ok": False})
+    revision = os.getenv("RENDER_GIT_COMMIT", "")
+    if re.fullmatch(r"[a-f0-9]{40}", revision):
+        return {"ok": True, "revision": revision}
     return {"ok": True}
 
 
