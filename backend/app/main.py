@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, db, news, quota, service
+from . import config, db, news, quota, service, runtime
 from .errors import ProviderError
 
 
@@ -62,7 +62,7 @@ def auth_check():
 
 @app.get("/api/quota", dependencies=[Depends(require_code)])
 def get_quota():
-    return {"providers": quota.status()}
+    return {"providers": quota.status(), "runtime": runtime.snapshot()}
 
 
 @app.post("/api/quota/alphavantage/diagnose", dependencies=[Depends(require_code)])
@@ -72,7 +72,7 @@ def diagnose_alpha():
 
 @app.get("/api/favorites", dependencies=[Depends(require_code)])
 def get_favorites():
-    return {"items": [service.summary(s) for s in db.list_favorites()]}
+    return {"items": runtime.batch(service.summary, db.list_favorites())}
 
 
 @app.post("/api/favorites", dependencies=[Depends(require_code)])

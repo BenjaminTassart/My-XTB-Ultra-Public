@@ -1,7 +1,7 @@
 """Assemble les donnees d'un titre (prix, profil, indicateurs) avec cache et tolerance aux pannes."""
 import json
 import time
-from . import config, db, providers, twelvedata, sec_metrics, validation
+from . import db, providers, market_data, sec_metrics, validation
 from .cache import cached
 from .errors import ProviderError
 
@@ -13,21 +13,8 @@ TTL_FX = 6 * 3600
 
 
 def get_quote(symbol):
-    def request():
-        if providers.is_foreign(symbol):
-            if providers.suffix(symbol) in providers.AV_SUFFIX:
-                return providers.av_quote(symbol)
-            raise ProviderError("payant", "fmp",
-                                "Les titres de cette bourse ne sont pas couverts par l'offre gratuite.")
-        try:
-            return providers.fmp_quote(symbol)
-        except ProviderError as e:
-            if e.kind not in ('payant', 'inconnu') or not config.TWELVEDATA_API_KEY:
-                raise
-            return twelvedata.quote(symbol)
-
     def fetch():
-        data = request()
+        data = market_data.quote(symbol)
         expected = providers.guess_currency(symbol)
         if expected and data.get('currency') not in (None, expected):
             raise ProviderError('reseau', data['source'], 'Devise de cotation incohérente.')
@@ -63,17 +50,7 @@ def get_metrics(symbol):
 
 
 def get_history(symbol):
-    if providers.is_foreign(symbol):
-        raise ProviderError("payant", "fmp",
-                            "L'historique des prix n'est pas disponible gratuitement pour cette bourse.")
-    def fetch():
-        try:
-            return {'points': providers.fmp_history(symbol), 'source': 'fmp'}
-        except ProviderError as e:
-            if e.kind not in ('payant', 'inconnu') or not config.TWELVEDATA_API_KEY:
-                raise
-            return {'points': twelvedata.history(symbol), 'source': 'twelvedata'}
-    data, stale = cached(f"history:{symbol}", TTL_HISTORY, fetch)
+    data, stale = cached(f"history:{symbol}", TTL_HISTORY, lambda: market_data.history(symbol))
     # Les caches déjà enregistrés avant le secours contiennent directement la liste FMP.
     if isinstance(data, list):
         data = {'points': data, 'source': 'fmp'}
@@ -138,10 +115,13 @@ def stock(symbol, use_sec=False):
     metrics_source, metrics_note, metrics_url = 'FMP', None, None
     market_cap, cap_label = q['marketCap'], 'Capitalisation'
     currency = q.get('currency') or profile.get('currency') or providers.guess_currency(symbol)
-    if (use_sec and symbol in sec_metrics.CIKS and currency == 'USD' and q['price'] > 0
+    cik = sec_metrics.CIKS.get(symbol)
+    if not cik and profile.get('country') == 'US':
+        cik = sec_metrics.normalized_cik(profile.get('cik'))
+    if (use_sec and cik and currency == 'USD' and q['price'] > 0
             and (market_cap is None or any(i['value'] is None for i in indicators))):
         try:
-            backup = sec_metrics.calculate(symbol, q['price'])
+            backup = sec_metrics.calculate(symbol, q['price'], cik)
             original = any(i['value'] is not None for i in indicators)
             labels = {'per': 'PER (bénéfice annuel)', 'netMargin': 'Marge nette annuelle', 'roe': 'ROE annuel',
                       'pb': 'P/B estimé', 'dividendYield': 'Dividende annuel / cours'}
@@ -163,7 +143,7 @@ def stock(symbol, use_sec=False):
                             'Le PER utilise le cours affiché et le bénéfice annuel publié. ')
             metrics_note += ('Capitalisation et P/B estimés avec le nombre d’actions en fin d’exercice ; '
                              'les émissions ou rachats ultérieurs ne sont pas pris en compte.' if symbol == 'SNDK'
-                             else 'La capitalisation et le P/B d’Alphabet ne sont pas estimés : ses classes d’actions ont des cours distincts.')
+                             else 'Capitalisation et P/B non estimés par la SEC pour ce titre (classes d’actions non vérifiées).')
             metrics_url = backup['url']
             indicators_stale = indicators_stale or backup['stale']
             stale = stale or backup['stale']

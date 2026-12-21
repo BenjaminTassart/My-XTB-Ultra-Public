@@ -13,6 +13,7 @@ export default function Portfolio() {
   const formRef = useRef(null)
 
   const [data, setData] = useState(null)
+  const [adaptive, setAdaptive] = useState(false)
   const [alerts, setAlerts] = useState([])
   const [form, setForm] = useState(null)
   useEffect(() => { if (form) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [form?.kind, form?.id])
@@ -25,7 +26,7 @@ export default function Portfolio() {
     let active = true
     setData(null)
     Promise.all([api.request('/portfolio?currency=' + currency), api.request('/alerts')])
-      .then(([p, a]) => { if (active) { setData(p); setAlerts(a.items) } })
+      .then(([p, a]) => { if (active) { setData(p); setAlerts(a.items); setAdaptive(a.adaptive) } })
       .catch(e => active && setError(e.message))
     return () => { active = false }
   }, [currency, revision])
@@ -113,6 +114,7 @@ export default function Portfolio() {
       })}>Vérifier maintenant</button>
     </div>
     <p className="muted">Sur iPhone, installer l’application sur l’écran d’accueil pour activer les notifications.</p>
+    {adaptive && <p className="muted">Mode économique actif. Selon la distance au seuil, les contrôles automatiques peuvent être espacés de 15 minutes à 4 heures. La vérification manuelle reste disponible.</p>}
     <NotificationSettings />
     {alerts.length === 0 && <div className="card empty">Aucune alerte.</div>}
     {alerts.map(a => <div className="card pad portfolio-item" key={a.id}>

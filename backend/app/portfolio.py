@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import insert, update, delete
 
-from . import config, db, service, providers, validation
+from . import config, db, service, providers, validation, runtime
 from .errors import ProviderError
 
 check_lock = threading.Lock()
@@ -120,15 +120,32 @@ def converted(price, frm, to):
     return price * data['rate'], data['stale'], data['date']
 
 
+def load_quotes(symbols):
+    symbols = list(dict.fromkeys(symbols))
+
+    def load(symbol):
+        try:
+            return service.get_quote(symbol)
+        except ProviderError as error:
+            return error
+
+    return dict(zip(symbols, runtime.batch(load, symbols)))
+
+
 def portfolio(currency):
     items, total, complete = [], 0, True
-    quotes = {}
-    for p in db.records(db.positions):
+    positions = db.records(db.positions)
+    quotes = load_quotes(p['symbol'] for p in positions)
+    for p in positions:
         row = {**p, 'value': None, 'stale': False}
         try:
-            if p['symbol'] not in quotes:
-                quotes[p['symbol']] = service.get_quote(p['symbol'])
-            q, stale = quotes[p['symbol']]
+            result = quotes[p['symbol']]
+            if isinstance(result, ProviderError):
+                row['error'] = result.message
+                complete = False
+                items.append(row)
+                continue
+            q, stale = result
             if q.get('currency') and q['currency'] != p['currency']:
                 raise ProviderError('reseau', q['source'], 'Devise différente de celle de la position.')
             value, fx_stale, fx_date = converted(q['price'] * p['quantity'], p['currency'], currency)
@@ -151,34 +168,61 @@ def send_notification(subscription, payload):
             ttl=3600, timeout=10)
 
 
-def check_alerts():
+def defer_remote_check(alert):
+    """Ne reporte jamais la lecture d’un prix frais déjà en cache."""
+    record = db.cache_get('quote:' + alert['symbol'])
+    if not record:
+        return False
+    age = time.time() - record[1]
+    if age < service.TTL_QUOTE or age >= 4 * 3600:
+        return False
+    try:
+        quote = json.loads(record[0])
+    except ValueError:
+        return False
+    if not isinstance(quote, dict) or quote.get('symbol') != alert['symbol']:
+        return False
+    price = validation.number(quote.get('price'))
+    if not price or price < 0 or not quote.get('market_time'):
+        return False
+    distance = (alert['threshold'] - price) / alert['threshold']
+    if alert['direction'] == 'below':
+        distance = -distance
+    interval = 240 if distance > .15 else 60 if distance > .05 else 30 if distance > .01 else 15
+    return age < interval * 60
+
+
+def check_alerts(automatic=False):
     if not check_lock.acquire(blocking=False):
         return {'busy': True}
     try:
         result = {'triggered': 0, 'sent': 0, 'warnings': []}
-        quotes = {}
-        for a in db.records(db.alerts):
-            if a['triggered_at'] is not None:
+        pending = [a for a in db.records(db.alerts) if a['triggered_at'] is None]
+        adaptive = automatic and config.ADAPTIVE_ALERTS
+        due = {a['symbol'] for a in pending if not adaptive or not defer_remote_check(a)}
+        result['deferred'] = sum(a['symbol'] not in due for a in pending)
+        quotes = load_quotes(a['symbol'] for a in pending if a['symbol'] in due)
+        for a in pending:
+            symbol = a['symbol']
+            if symbol not in due:
                 continue
-            try:
-                if a['symbol'] not in quotes:
-                    quotes[a['symbol']] = service.get_quote(a['symbol'])
-                q, stale = quotes[a['symbol']]
-                if stale or validation.freshness(q.get('market_time')) not in ('recent', 'daily'):
-                    result['warnings'].append(a['symbol'] + ' : cours périmé ou non daté, vérification reportée.')
-                    continue
-                if q.get('currency') and q['currency'] != a['currency']:
-                    result['warnings'].append(a['symbol'] + ' : devise incohérente, vérification reportée.')
-                    continue
-                price = q['price']
-                reached = price >= a['threshold'] if a['direction'] == 'above' else price <= a['threshold']
-                if reached:
-                    with db.engine.begin() as c:
-                        r = c.execute(update(db.alerts).where(db.alerts.c.id == a['id'],
-                            db.alerts.c.triggered_at.is_(None)).values(triggered_at=time.time(), price=price))
-                        result['triggered'] += r.rowcount
-            except ProviderError as e:
-                result['warnings'].append(a['symbol'] + ' : ' + e.message)
+            if isinstance(quotes[symbol], ProviderError):
+                result['warnings'].append(symbol + ' : ' + quotes[symbol].message)
+                continue
+            q, stale = quotes[symbol]
+            if stale or validation.freshness(q.get('market_time')) not in ('recent', 'daily'):
+                result['warnings'].append(a['symbol'] + ' : cours périmé ou non daté, vérification reportée.')
+                continue
+            if q.get('currency') and q['currency'] != a['currency']:
+                result['warnings'].append(a['symbol'] + ' : devise incohérente, vérification reportée.')
+                continue
+            price = q['price']
+            reached = price >= a['threshold'] if a['direction'] == 'above' else price <= a['threshold']
+            if reached:
+                with db.engine.begin() as c:
+                    r = c.execute(update(db.alerts).where(db.alerts.c.id == a['id'],
+                        db.alerts.c.triggered_at.is_(None)).values(triggered_at=time.time(), price=price))
+                    result['triggered'] += r.rowcount
         if not push_ready():
             return result
         subscriptions = db.records(db.subscriptions)
@@ -264,7 +308,7 @@ def router(require_code, clean_symbol):
 
     @r.get('/alerts')
     def get_alerts():
-        return {'items': db.records(db.alerts)}
+        return {'items': db.records(db.alerts), 'adaptive': config.ADAPTIVE_ALERTS}
 
     @r.post('/alerts')
     def add_alert(body: AlertIn):
@@ -315,4 +359,4 @@ def router(require_code, clean_symbol):
 def cron_check(x_cron_secret: str | None = Header(default=None)):
     if not config.CRON_SECRET or not secrets.compare_digest(x_cron_secret or '', config.CRON_SECRET):
         raise HTTPException(403, 'Secret de planification invalide.')
-    return check_alerts()
+    return check_alerts(automatic=True)

@@ -14,6 +14,10 @@ elif config.DATABASE_URL.startswith("sqlite"):
     _kw["connect_args"] = {"check_same_thread": False}
 
 engine = create_engine(config.DATABASE_URL, **_kw)
+if engine.dialect.name == 'postgresql':
+    from sqlalchemy.dialects.postgresql import insert as upsert
+else:
+    from sqlalchemy.dialects.sqlite import insert as upsert
 metadata = MetaData()
 
 favorites = Table("favorites", metadata,
@@ -69,11 +73,10 @@ def cache_get(key):
 
 
 def cache_set(key, payload):
-    now = time.time()
+    values = {'payload': payload, 'fetched_at': time.time()}
+    statement = upsert(cache).values(key=key, **values)
     with engine.begin() as c:
-        r = c.execute(update(cache).where(cache.c.key == key).values(payload=payload, fetched_at=now))
-        if r.rowcount == 0:
-            c.execute(insert(cache).values(key=key, payload=payload, fetched_at=now))
+        c.execute(statement.on_conflict_do_update(index_elements=[cache.c.key], set_=values))
 
 
 # ---- compteur d'appels (par fournisseur et par jour UTC)
@@ -96,10 +99,6 @@ def increment(provider, n=1, limit=None):
     """Réservation journalière en une seule écriture, y compris au premier appel."""
     if limit is not None and n > limit:
         return False
-    if engine.dialect.name == 'postgresql':
-        from sqlalchemy.dialects.postgresql import insert as upsert
-    else:
-        from sqlalchemy.dialects.sqlite import insert as upsert
     statement = upsert(usage).values(provider=provider, day=today(), count=n)
     statement = statement.on_conflict_do_update(
         index_elements=[usage.c.provider, usage.c.day],

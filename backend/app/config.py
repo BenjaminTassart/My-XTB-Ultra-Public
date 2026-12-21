@@ -32,6 +32,7 @@ FMP_COVERS_WORLD = _env("FMP_COVERS_WORLD", "false").lower() == "true"
 STATIC_DIR = _env("STATIC_DIR")  # dossier de l'interface compilee (rempli par le Dockerfile)
 
 CRON_SECRET = _env('CRON_SECRET')
+ADAPTIVE_ALERTS = _env('ADAPTIVE_ALERTS', 'false').lower() == 'true'
 VAPID_PUBLIC_KEY = _env('VAPID_PUBLIC_KEY')
 VAPID_PRIVATE_KEY = _env('VAPID_PRIVATE_KEY')
 VAPID_SUBJECT = _env('VAPID_SUBJECT')

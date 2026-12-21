@@ -3,6 +3,8 @@ import re
 
 import requests
 
+from . import runtime
+
 from . import config, quota, validation
 from .errors import ProviderError
 
@@ -78,7 +80,7 @@ def _get(provider, url, params):
     quota.check(provider)
     quota.hit(provider)
     try:
-        r = requests.get(url, params={**params, "apikey": key}, timeout=TIMEOUT)
+        r = runtime.request(provider, requests.get, url, params={**params, "apikey": key}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", provider, "Le fournisseur de données ne répond pas.") from e
 
@@ -164,6 +166,7 @@ def fmp_profile(symbol):
     if currency and not re.fullmatch('[A-Z]{3}', currency):
         raise ProviderError('reseau', 'fmp', 'Devise du profil incorrecte.')
     return {
+        "cik": f.get("cik") if f.get("symbol") == symbol else None,
         "name": _text(f, "companyName"), "logo": _text(f, "image"),
         "sector": _text(f, "sector"), "industry": _text(f, "industry"),
         "country": _text(f, "country"), "currency": _text(f, "currency"),
@@ -247,7 +250,7 @@ def fmp_history(symbol):
 # ------------------------------------------------------------------ taux de change (Frankfurter / BCE)
 def fx_rate(frm, to):
     try:
-        r = requests.get(FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
+        r = runtime.request('fx', requests.get, FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", "fx", "Taux de change indisponible pour le moment.") from e
     if r.status_code in (404, 422):
