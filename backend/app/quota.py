@@ -32,7 +32,8 @@ def check(provider):
 
 
 def hit(provider):
-    db.usage_add(provider)
+    if blocked(provider) or not db.increment(provider, limit=config.LIMITS[provider]):
+        raise ProviderError('quota', provider, message(provider))
 
 
 def exhaust(provider, reason=None, retry_seconds=None):

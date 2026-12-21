@@ -1,21 +1,39 @@
 """Cache en base : evite de gaspiller le quota et sert de secours quand l'API est indisponible."""
 import json
 import time
+import threading
 
 from . import db
 from .errors import ProviderError
 
 
-def cached(key, ttl_seconds, fetch):
+# Nombre borné de verrous pour les appels concurrents du serveur mono-processus.
+_locks = [threading.RLock() for _ in range(128)]
+
+
+def cached(key, ttl_seconds, fetch, accept=None):
+    with _locks[hash(key) % len(_locks)]:
+        return _cached(key, ttl_seconds, fetch, accept)
+
+
+def _cached(key, ttl_seconds, fetch, accept):
     """Renvoie (donnees, perimees). Si l'API echoue (quota/reseau), on ressert l'ancien cache."""
     row = db.cache_get(key)
+    if row:
+        try:
+            previous = json.loads(row[0])
+        except (ValueError, TypeError):
+            row = None
+        else:
+            if accept and not accept(previous):
+                row = None
     if row and time.time() - row[1] < ttl_seconds:
-        return json.loads(row[0]), False
+        return previous, False
     try:
         data = fetch()
     except ProviderError as e:
         if row and e.kind in ("quota", "reseau"):
-            return json.loads(row[0]), True
+            return previous, True
         raise
     db.cache_set(key, json.dumps(data))
     return data, False

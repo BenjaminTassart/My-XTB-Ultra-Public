@@ -24,12 +24,14 @@ export function rsi(values, n = 14) {
   }
   let ag = gain / n
   let al = loss / n
-  out[n] = al === 0 ? 100 : 100 - 100 / (1 + ag / al)
+  // Série constante : convention neutre pour le cas 0/0.
+  const value = () => al === 0 ? (ag === 0 ? 50 : 100) : 100 - 100 / (1 + ag / al)
+  out[n] = value()
   for (let i = n + 1; i < values.length; i++) {
     const d = values[i] - values[i - 1]
     ag = (ag * (n - 1) + Math.max(d, 0)) / n
     al = (al * (n - 1) + Math.max(-d, 0)) / n
-    out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al)
+    out[i] = value()
   }
   return out
 }

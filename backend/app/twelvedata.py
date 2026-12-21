@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 
 import requests
 
-from . import config, db, quota
+from . import config, db, quota, validation
 from .errors import ProviderError
 
 _lock = threading.Lock()
@@ -82,12 +82,13 @@ def quote(symbol):
     year = data.get('fifty_two_week') or {}
     if not isinstance(year, dict):
         year = {}
-    return {'source': provider, 'currency': 'USD', 'price': price,
+    return validation.check_quote({'source': provider, 'currency': 'USD', 'price': price, 'symbol': symbol,
+            'market_time': validation.market_time(data.get('timestamp'), data.get('datetime')),
             'name': data.get('name'), 'exchange': data.get('exchange'),
             'change': num(data.get('change')), 'changePercent': num(data.get('percent_change')),
             'dayLow': num(data.get('low')), 'dayHigh': num(data.get('high')),
             'yearLow': num(year.get('low')), 'yearHigh': num(year.get('high')),
-            'volume': num(data.get('volume')), 'marketCap': None}
+            'volume': num(data.get('volume')), 'marketCap': None}, symbol)
 
 
 def history(symbol):

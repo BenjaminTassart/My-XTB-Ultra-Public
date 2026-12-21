@@ -1,3 +1,4 @@
+import QuoteInfo from '../components/QuoteInfo.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Logo } from '../components/StockSheet.jsx'
@@ -6,13 +7,15 @@ import { useRate } from '../currency.js'
 import CurrencyToggle from '../components/CurrencyToggle.jsx'
 
 function FavRow({ f, onOpen }) {
-  const { rate, currency } = useRate(f.currency)
+  const fx = useRate(f.currency)
+  const { rate, currency } = fx
   return (
     <button className="row" onClick={() => onOpen(f.symbol)}>
       <Logo src={f.logo} label={f.symbol} />
       <div className="row-main">
         <div className="row-title">{f.symbol}</div>
         <div className="row-sub">{f.error ? f.error.message : f.name}</div>
+        {!f.error && <QuoteInfo data={f} fx={fx} />}
       </div>
       {!f.error && (
         <div className="row-end">

@@ -1,4 +1,4 @@
-# My XTB Ultra : étapes 1 à 6
+# My XTB Ultra : étapes 1 à 7
 
 Application web installable (PWA) pour suivre des actions : **accueil** (favoris + actus), **fiche action**
 (prix + indicateurs + graphique), **favoris**, navigation (barre en bas sur téléphone, à gauche sur PC), cache,
@@ -128,3 +128,11 @@ Recherche par secteur, zone du siège et filtres prédéfinis sur une sélection
 ## Phase 6 : paramètres et sauvegarde
 
 Thèmes sombre/clair/système, notifications par appareil, export personnel JSON et suppression explicitement confirmée. Scripts de sauvegarde complète et de restauration vers une base vide. Voir [le guide phase 6](ETAPE_6.md). Les vérifications visuelles et la sauvegarde de production restent à effectuer.
+
+## Étape 7 — Fiabilité des données et des alertes
+
+- Le cache des cours dure 15 minutes. La date de cotation vient du fournisseur et l’heure de collecte est conservée séparément. Une heure intrajournalière de plus de 30 minutes, future ou inconnue suspend le contrôle. Une date seule est identifiée comme séance journalière et doit correspondre au jour UTC. Ces règles prudentes ne constituent pas un calendrier de bourse. Après la clôture, le dernier cours peut être signalé comme ancien.
+- Les contrôles portent sur le dernier prix reçu, sans détection des franchissements entre deux contrôles. Les appareils inscrits après un déclenchement ne le reçoivent pas. L’ancien format des abonnements reste lisible et ses dates d’inscription antérieures ne sont pas reconstituées. Conserver un seul processus pour la coordination des contrôles et des envois.
+- Le taux de change affiche sa date. Un taux antérieur au jour ouvré précédent (lundi à vendredi) ou issu du cache de secours est signalé et refusé pour un achat automatique. Un taux manuel reste possible. Le graphique utilise un taux constant, sans rendement de change historique.
+- Aucune migration SQL. Les anciennes cotations sans symbole seront redemandées au premier accès. Cela peut consommer du quota. Les réservations journalières sont atomiques et les lectures simultanées d’une même clé partagent le cache dans le processus.
+- Tests depuis la racine avec les dépendances de développement installées. Exécuter `(cd backend && python -m pytest -q)`, `node --test frontend/tests/*.js` et `(cd frontend && npm ci && npm run build)`. Les tests financiers utilisent des réponses simulées.
