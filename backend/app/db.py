@@ -29,6 +29,11 @@ usage = Table("usage", metadata,
               Column("count", Integer, nullable=False))
 
 
+def ping():
+    with engine.connect() as connection:
+        connection.execute(select(1)).scalar_one()
+
+
 def init():
     metadata.create_all(engine)
 

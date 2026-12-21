@@ -1,4 +1,5 @@
 """API My XTB Ultra (FastAPI). Sert aussi l'interface compilee en production."""
+import logging
 import os
 import re
 from contextlib import asynccontextmanager
@@ -7,10 +8,15 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
 from . import config, db, news, quota, service
 from .access import require_code, router as auth_router
 from .errors import ProviderError
+
+
+logger = logging.getLogger("uvicorn.error.xtb")
+TASKS = {"/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
 
 
 @asynccontextmanager
@@ -28,7 +34,19 @@ app.include_router(auth_router)
 
 @app.middleware("http")
 async def security_headers(request, call_next):
-    response = await call_next(request)
+    task = TASKS.get(request.url.path)
+    try:
+        response = await call_next(request)
+    except Exception:
+        if task:
+            logger.error("scheduled_task=%s failed", task)
+        raise
+    if task:
+        logger.info("scheduled_task=%s status=%d", task, response.status_code)
+    if response.status_code == 401 and (
+        request.url.path == "/api/auth/login" or request.headers.get("x-access-code")
+    ):
+        logger.warning("access_denied")
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
@@ -52,6 +70,7 @@ def error_body(code, message, provider=None):
 
 @app.exception_handler(ProviderError)
 async def provider_error_handler(_, e: ProviderError):
+    logger.warning("provider_failure status=%d", e.status)
     return JSONResponse(status_code=e.status, content=error_body(e.kind, e.message, e.provider))
 
 
@@ -68,6 +87,11 @@ class FavoriteIn(BaseModel):
 
 @app.get("/api/health")
 def health():
+    try:
+        db.ping()
+    except SQLAlchemyError:
+        logger.error("database_unavailable")
+        return JSONResponse(status_code=503, content={"ok": False})
     return {"ok": True}
 
 

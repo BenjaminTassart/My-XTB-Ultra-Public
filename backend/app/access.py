@@ -1,4 +1,5 @@
 """Protection du code partagé. État local au processus Uvicorn."""
+import logging
 import math
 import secrets
 from collections import OrderedDict
@@ -40,6 +41,8 @@ def verify(request: Request, code: bytes):
             _failures.move_to_end(host)
             if len(_failures) > MAX_CLIENTS:
                 _failures.popitem(last=False)
+            if delay:
+                logging.getLogger("uvicorn.error.xtb").warning("access_throttled seconds=%d", delay)
             if not delay:
                 raise invalid
         wait = math.ceil(until - now)
