@@ -1,3 +1,4 @@
+import { Allocation, Calendar } from '../components/Overview.jsx'
 import { Ledger, History, ImportPurchases } from '../components/Ledger.jsx'
 import QuoteInfo from '../components/QuoteInfo.jsx'
 import React, { useEffect, useRef, useState } from 'react'
@@ -9,15 +10,19 @@ import { money, quantity } from '../format.js'
 
 const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', direction: 'above' }
 
-export default function Portfolio() {
+export default function Portfolio({ intent }) {
   const [currency] = useDisplayCurrency()
   const formRef = useRef(null)
 
   const [data, setData] = useState(null)
   const [adaptive, setAdaptive] = useState(false)
-  const [alerts, setAlerts] = useState([])
-  const [form, setForm] = useState(null)
-  useEffect(() => { if (form) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [form?.kind, form?.id])
+  const [alerts, setAlerts] = useState(null)
+  const [form, setForm] = useState(() => intent?.kind ? { ...empty, ...intent } : null)
+  const alertHeading = useRef(null)
+  useEffect(() => {
+    if (intent === 'alerts' && data) alertHeading.current?.focus()
+  }, [intent, data])
+  useEffect(() => { if (form) formRef.current?.querySelector('input')?.focus() }, [form?.kind, form?.id])
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,7 +30,7 @@ export default function Portfolio() {
 
   useEffect(() => {
     let active = true
-    setData(null)
+    setData(null); setAlerts(null); setError('')
     Promise.all([api.request('/portfolio?currency=' + currency), api.request('/alerts')])
       .then(([p, a]) => { if (active) { setData(p); setAlerts(a.items); setAdaptive(a.adaptive) } })
       .catch(e => active && setError(e.message))
@@ -68,6 +73,7 @@ export default function Portfolio() {
       {!data.complete && <p className="down">Certaines positions ne peuvent pas être valorisées. Le sous-total les exclut.</p>}
       {data.stale && <p className="muted">Estimation avec des cours ou taux en cache périmés.</p>}
       <p className="muted">Titres hors espèces. Gains par lot en devise de cotation, frais déduits, hors dividendes et effet du change. Les cours peuvent être différés.</p>
+      <Allocation data={data} />
     </div> : !error && <div className="spinner">Chargement du portefeuille…</div>}
     <div className="chips">
       <button className="btn primary" disabled={busy} onClick={() => setForm({ ...empty, kind: 'positions' })}>Ajouter une position</button>
@@ -100,6 +106,7 @@ export default function Portfolio() {
       {form.kind === 'alerts' && <p className="muted">Seuil dans la devise de cotation : USD pour AAPL, EUR pour MC.PA.</p>}
       <div className="chips"><button className="btn primary" disabled={busy}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setForm(null)}>Annuler</button></div>
     </form>}
+    {data?.items.length > 0 && <Calendar items={data.items} />}
     <h2>Positions</h2>
     {data?.items.length === 0 && <div className="card empty">Aucune position. Ajoute ton premier titre.</div>}
     {data?.items.map(p => <div className="card pad portfolio-item" key={p.id}>
@@ -112,7 +119,7 @@ export default function Portfolio() {
       {!!p.movements?.length && <small className="muted">Pour modifier l’achat, retire d’abord les opérations du journal.</small>}
       <div className="chips"><button className="chip" disabled={busy || !!p.movements?.length} onClick={() => setForm({ ...empty, ...p, purchase_date: p.purchase_date || '', kind: 'positions' })}>Modifier</button><button className="chip" disabled={busy} onClick={() => remove('positions', p)}>Supprimer</button></div>
     </div>)}
-    <h2>Alertes de prix</h2>
+    <h2 ref={alertHeading} tabIndex={-1}>Alertes de prix</h2>
     <p className="muted">Vérification automatique selon la planification configurée sur le serveur. Contrôle sur cours horodaté de 30 min maximum ou séance journalière du jour UTC. Aucune garantie de détection des variations entre deux contrôles.</p>
     <div className="chips">
       <button className="btn" disabled={busy} onClick={() => setForm({ ...empty, kind: 'alerts' })}>Créer une alerte</button>
@@ -124,8 +131,8 @@ export default function Portfolio() {
     <p className="muted">Sur iPhone, installer l’application sur l’écran d’accueil pour activer les notifications.</p>
     {adaptive && <p className="muted">Mode économique actif. Selon la distance au seuil, les contrôles automatiques peuvent être espacés de 15 minutes à 4 heures. La vérification manuelle reste disponible.</p>}
     <NotificationSettings />
-    {alerts.length === 0 && <div className="card empty">Aucune alerte.</div>}
-    {alerts.map(a => <div className="card pad portfolio-item" key={a.id}>
+    {alerts?.length === 0 && <div className="card empty">Aucune alerte.</div>}
+    {alerts?.map(a => <div className="card pad portfolio-item" key={a.id}>
       <strong>{a.symbol} {a.direction === 'above' ? '≥' : '≤'} {money(a.threshold, a.currency)}</strong>
       <p className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? `Déclenchée le ${new Date(a.triggered_at * 1000).toLocaleString('fr-FR')} · ${money(a.price, a.currency)}` : 'En attente du seuil'}</p>
       <div className="chips"><button className="chip" disabled={busy} onClick={() => setForm({ ...empty, ...a, kind: 'alerts' })}>Modifier / réarmer</button><button className="chip" disabled={busy} onClick={() => remove('alerts', a)}>Supprimer</button></div>
