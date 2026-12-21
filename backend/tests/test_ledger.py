@@ -103,3 +103,13 @@ def test_old_backup_restores_undated_lot(client, tmp_path):
     restore(path)
     row = item(client)
     assert row['purchase_date'] is None and row['gain_pct'] is None and row['fees'] == 0
+
+
+def test_unknown_insert_rowcount(client, monkeypatch):
+    # Le pilote peut laisser rowcount à -1 après un INSERT, même réussi.
+    from sqlalchemy.engine import CursorResult
+    monkeypatch.setattr(CursorResult, 'rowcount', property(lambda _: -1))
+    assert db.increment('demo', limit=1)
+    assert not db.increment('demo', limit=1)
+    result = client.post('/api/positions/import', headers=H, json={'rows': [BUY, BUY]})
+    assert result.json() == {'imported': 1, 'skipped': 1}

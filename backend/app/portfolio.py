@@ -355,7 +355,8 @@ def router(require_code, clean_symbol):
         with ledger.lock, db.engine.begin() as c:
             for ident, row, position in prepared:
                 stmt = db.upsert(db.positions).values(id=ident, **position)
-                if c.execute(stmt.on_conflict_do_nothing(index_elements=['id'])).rowcount:
+                stmt = stmt.on_conflict_do_nothing(index_elements=['id']).returning(db.positions.c.id)
+                if c.execute(stmt).scalar_one_or_none() is not None:
                     ledger.opening(c, ident, position, row.purchase_date, row.fees)
                     imported += 1
         return {'imported': imported, 'skipped': len(prepared) - imported}

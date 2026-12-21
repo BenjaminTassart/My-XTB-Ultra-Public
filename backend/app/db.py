@@ -110,7 +110,7 @@ def increment(provider, n=1, limit=None):
         set_={'count': usage.c.count + n},
         where=usage.c.count + n <= limit if limit is not None else None)
     with engine.begin() as c:
-        return c.execute(statement).rowcount == 1
+        return c.execute(statement.returning(usage.c.count)).scalar_one_or_none() is not None
 
 
 def usage_add(provider, n=1):
