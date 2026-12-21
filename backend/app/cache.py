@@ -1,5 +1,6 @@
 """Cache en base : evite de gaspiller le quota et sert de secours quand l'API est indisponible."""
 import json
+import logging
 import time
 import threading
 
@@ -33,6 +34,7 @@ def _cached(key, ttl_seconds, fetch, accept):
         data = fetch()
     except ProviderError as e:
         if row and e.kind in ("quota", "reseau"):
+            logging.getLogger("uvicorn.error.xtb").warning("provider_cache_fallback kind=%s", e.kind)
             return previous, True
         raise
     db.cache_set(key, json.dumps(data))

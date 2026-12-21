@@ -1,0 +1,73 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m pytest -q
+      - run: pipx run pip-audit -r requirements.txt --no-deps --disable-pip
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=moderate
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t xtb-ci .
+      - name: Vérifier le démarrage sans privilèges et la santé de la base
+        run: |
+          docker run -d --name xtb -e ACCESS_CODE="$(openssl rand -hex 24)" xtb-ci
+          trap 'docker rm -f xtb' EXIT
+          test "$(docker exec xtb id -u)" = 10001
+          for i in {1..25}; do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' xtb)" = healthy ]; then
+              docker exec xtb python -c "import urllib.request; assert b'<html' in urllib.request.urlopen('http://127.0.0.1:10000/').read()"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs xtb
+          exit 1
