@@ -43,7 +43,7 @@ my-xtb-ultra/
 
 ## 2. Lancer en local (pour tester)
 
-Il faut Python 3.11+ et Node 20+.
+Il faut Python 3.12 et Node 24.
 
 ```bash
 cp .env.example .env            # puis remplis FMP_API_KEY (et ALPHAVANTAGE_API_KEY)
@@ -54,7 +54,7 @@ export $(grep -v '^#' ../.env | xargs)      # sous Windows PowerShell : définis
 python -m uvicorn app.main:app --reload --port 8000
 # Terminal 2 : interface
 cd frontend
-npm install
+npm ci
 npm run dev                     # ouvre http://localhost:5173
 ```
 
@@ -145,4 +145,20 @@ Thèmes sombre/clair/système, notifications par appareil, export personnel JSON
 - Les contrôles portent sur le dernier prix reçu, sans détection des franchissements entre deux contrôles. Les appareils inscrits après un déclenchement ne le reçoivent pas. L’ancien format des abonnements reste lisible et ses dates d’inscription antérieures ne sont pas reconstituées. Conserver un seul processus pour la coordination des contrôles et des envois.
 - Le taux de change affiche sa date. Un taux antérieur au jour ouvré précédent (lundi à vendredi) ou issu du cache de secours est signalé et refusé pour un achat automatique. Un taux manuel reste possible. Le graphique utilise un taux constant, sans rendement de change historique.
 - Aucune migration SQL. Les anciennes cotations sans symbole seront redemandées au premier accès. Cela peut consommer du quota. Les réservations journalières sont atomiques et les lectures simultanées d’une même clé partagent le cache dans le processus.
-- Tests depuis la racine avec les dépendances de développement installées. Exécuter `(cd backend && python -m pytest -q)`, `node --test frontend/tests/*.js` et `(cd frontend && npm ci && npm run build)`. Les tests financiers utilisent des réponses simulées.
+- Tests depuis la racine avec les dépendances de développement installées. Exécuter `(cd backend && python -m pytest -q)`, `(cd frontend && npm ci && npm test && npm run build)`. Les tests financiers utilisent des réponses simulées.
+
+## Vérifications automatiques
+
+La CI teste le serveur et l’interface, lance les audits des dépendances et démarre
+l’image Docker sur chaque demande de fusion et chaque envoi sur `main`.
+Le conteneur utilise le compte xtb. La route `/api/health` exécute `SELECT 1`
+et renvoie HTTP 503 si la base est indisponible.
+
+Pour mettre à jour les dépendances Python, modifier les fichiers `.in`, puis
+exécuter ces commandes depuis `backend` avec Python 3.12 sous Linux.
+
+```sh
+uv pip compile requirements.in -o requirements.txt --upgrade --no-header --no-annotate
+uv pip compile requirements-dev.in -c requirements.txt -o requirements-dev.txt --upgrade --no-header --no-annotate
+uvx pip-audit -r requirements.txt --no-deps --disable-pip
+```
