@@ -68,6 +68,15 @@ Une réponse 429 indique le délai dans `Retry-After`. Les compteurs de connexio
 sont en mémoire et disparaissent au redémarrage. Vérifier depuis deux réseaux que le proxy
 ne regroupe pas les clients sous une seule adresse vue par Uvicorn.
 
+## Vérifier la version déployée
+
+Dans les variables GitHub Actions, définir `XTB_BASE_URL` avec l’origine HTTPS du site.
+À chaque mise à jour de `main`, le workflow Vérification Render attend que `/api/health`
+indique le même commit que GitHub via `RENDER_GIT_COMMIT`. Il contrôle aussi la réponse
+401 sans session et le chargement de la page principale. Il fonctionne sans code d’accès.
+La vérification peut aussi être lancée manuellement depuis Actions sur `main`.
+Sans URL configurée, elle est ignorée. Elle ne déclenche aucun déploiement.
+
 ## Alertes et recherche planifiées
 
 Le serveur peut dormir entre deux requêtes. Le workflow `tasks.yml` reste désactivé

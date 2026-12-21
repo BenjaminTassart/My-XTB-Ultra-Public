@@ -59,3 +59,15 @@ def test_extra_symbols_and_margin():
     assert universe.extend(["AAPL"], "aapl, AMD, amd") == ["AAPL", "AMD"]
     for value, expected in [(None, False), (.1, False), (.11, True), (2, False)]:
         assert screener.matches({"indicators": [{"key": "netMargin", "value": value}]}, "margin") == expected
+
+
+def test_health_only_exposes_valid_revision(monkeypatch):
+    client = TestClient(app)
+    for value in ("", "private-value", "0" * 41, "a" * 40):
+        monkeypatch.setenv("RENDER_GIT_COMMIT", value)
+        response = client.get("/api/health")
+        assert response.headers["cache-control"] == "no-store"
+        expected = {"ok": True}
+        if value == "a" * 40:
+            expected["revision"] = value
+        assert response.json() == expected
