@@ -1,10 +1,11 @@
 """Assemble les donnees d'un titre (prix, profil, indicateurs) avec cache et tolerance aux pannes."""
 import json
-from . import config, db, providers, twelvedata, sec_metrics
+import time
+from . import config, db, providers, twelvedata, sec_metrics, validation
 from .cache import cached
 from .errors import ProviderError
 
-TTL_QUOTE = 15 * 60          # prix differes de 15 minutes de toute facon
+TTL_QUOTE = 15 * 60          # durée du cache, indépendante de la cotation
 TTL_PROFILE = 7 * 24 * 3600  # le profil change rarement
 TTL_METRICS = 24 * 3600
 TTL_HISTORY = 12 * 3600
@@ -12,7 +13,7 @@ TTL_FX = 6 * 3600
 
 
 def get_quote(symbol):
-    def fetch():
+    def request():
         if providers.is_foreign(symbol):
             if providers.suffix(symbol) in providers.AV_SUFFIX:
                 return providers.av_quote(symbol)
@@ -25,7 +26,22 @@ def get_quote(symbol):
                 raise
             return twelvedata.quote(symbol)
 
-    return cached(f"quote:{symbol}", TTL_QUOTE, fetch)
+    def fetch():
+        data = request()
+        expected = providers.guess_currency(symbol)
+        if expected and data.get('currency') not in (None, expected):
+            raise ProviderError('reseau', data['source'], 'Devise de cotation incohérente.')
+        data['fetched_at'] = time.time()
+        return data
+
+    data, stale = cached(f"quote:{symbol}", TTL_QUOTE, fetch, accept=lambda q: isinstance(q, dict) and q.get('symbol') == symbol)
+    q = validation.check_quote(data, symbol)
+    return q, stale or validation.freshness(q.get('market_time')) in ('unknown', 'old')
+
+
+def quote_info(q):
+    return {'market_time': q.get('market_time'), 'fetched_at': q.get('fetched_at'),
+            'quote_source': q['source'], 'freshness': validation.freshness(q.get('market_time'))}
 
 
 def get_profile(symbol):
@@ -61,14 +77,16 @@ def get_history(symbol):
     # Les caches déjà enregistrés avant le secours contiennent directement la liste FMP.
     if isinstance(data, list):
         data = {'points': data, 'source': 'fmp'}
-    return {"symbol": symbol, **data, "stale": stale}
+    points = validation.history(data['points'], data['source'])
+    return {"symbol": symbol, **data, "points": points, "stale": stale}
 
 
 def get_fx(frm, to):
     if frm == to:
         return {"from": frm, "to": to, "rate": 1.0, "date": None}
-    data, _ = cached(f"fx:{frm}:{to}", TTL_FX, lambda: providers.fx_rate(frm, to))
-    return data
+    data, stale = cached(f"fx:{frm}:{to}", TTL_FX, lambda: providers.fx_rate(frm, to))
+    data = validation.check_fx(data, frm, to)
+    return {**data, 'stale': stale or validation.fx_expired(data)}
 
 
 def _warn(e):
@@ -83,14 +101,14 @@ def summary(symbol):
     except ProviderError as e:
         out["error"] = _warn(e)
         return out
-    out.update(price=q["price"], change=q["change"], changePercent=q["changePercent"],
+    out.update(**quote_info(q), price=q["price"], change=q["change"], changePercent=q["changePercent"],
                name=q.get("name"), stale=stale, limited=q["source"] != "fmp",
                currency=q.get("currency") or providers.guess_currency(symbol))
     try:
         p, _ = get_profile(symbol)
         out["name"] = p.get("name") or out["name"]
         out["logo"] = p.get("logo")
-        out["currency"] = p.get("currency") or out.get("currency")
+        out["currency"] = out.get("currency") or p.get("currency")
     except ProviderError as e:
         out["warning"] = _warn(e)
     return out
@@ -159,7 +177,7 @@ def stock(symbol, use_sec=False):
                          "gratuitement (pas de profil ni d'indicateurs)."})
     return {
         "symbol": symbol, "favorite": db.is_favorite(symbol), "stale": stale, "limited": limited,
-        "quote_stale": quote_stale, "quote_source": q['source'],
+        "quote_stale": quote_stale, **quote_info(q),
         "name": profile.get("name") or q.get("name") or symbol,
         "logo": profile.get("logo"), "sector": profile.get("sector"),
         "industry": profile.get("industry"), "country": profile.get("country"),

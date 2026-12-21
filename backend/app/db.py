@@ -92,8 +92,25 @@ def usage_set(provider, n):
             c.execute(insert(usage).values(provider=provider, day=today(), count=n))
 
 
+def increment(provider, n=1, limit=None):
+    """Réservation journalière en une seule écriture, y compris au premier appel."""
+    if limit is not None and n > limit:
+        return False
+    if engine.dialect.name == 'postgresql':
+        from sqlalchemy.dialects.postgresql import insert as upsert
+    else:
+        from sqlalchemy.dialects.sqlite import insert as upsert
+    statement = upsert(usage).values(provider=provider, day=today(), count=n)
+    statement = statement.on_conflict_do_update(
+        index_elements=[usage.c.provider, usage.c.day],
+        set_={'count': usage.c.count + n},
+        where=usage.c.count + n <= limit if limit is not None else None)
+    with engine.begin() as c:
+        return c.execute(statement).rowcount == 1
+
+
 def usage_add(provider, n=1):
-    usage_set(provider, usage_get(provider) + n)
+    increment(provider, n)
 
 # Étape 3 : données personnelles persistantes.
 positions = Table('positions', metadata,

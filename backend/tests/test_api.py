@@ -1,5 +1,7 @@
 import os
 import tempfile
+import time
+from datetime import datetime, timezone
 
 _tmp = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
@@ -59,13 +61,17 @@ def fake_http(monkeypatch):
                 return Resp(200, [])
             if sym.endswith(".PA"):
                 return Resp(402, {})
+            if path == "/quote":
+                return Resp(200, [dict(FMP[path][0], symbol=sym, timestamp=time.time())])
             return Resp(200, FMP[path])
         if "frankfurter" in url:
             if params["symbols"] == "XXX":
                 return Resp(404, {})
-            return Resp(200, {"base": params["base"], "date": "2026-10-27", "rates": {params["symbols"]: 0.9}})
+            return Resp(200, {"base": params["base"], "date": datetime.now(timezone.utc).date().isoformat(), "rates": {params["symbols"]: 0.9}})
         if "alphavantage" in url:
-            return Resp(200, {"Global Quote": {"05. price": "600.10", "09. change": "-3.0",
+            return Resp(200, {"Global Quote": {"01. symbol": params["symbol"],
+                                               "07. latest trading day": datetime.now(timezone.utc).date().isoformat(),
+                                               "05. price": "600.10", "09. change": "-3.0",
                                                "10. change percent": "-0.50%", "06. volume": "5"}})
         raise AssertionError(url)
 

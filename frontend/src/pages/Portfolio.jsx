@@ -1,3 +1,4 @@
+import QuoteInfo from '../components/QuoteInfo.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { useDisplayCurrency } from '../currency.js'
@@ -63,7 +64,7 @@ export default function Portfolio() {
       <div className="price">{money(data.complete ? data.total : data.subtotal, data.currency)}</div>
       {!data.complete && <p className="down">Certaines positions ne peuvent pas être valorisées. Le sous-total les exclut.</p>}
       {data.stale && <p className="muted">Estimation avec des cours ou taux en cache périmés.</p>}
-      <p className="muted">Conversion au taux du jour. Les cours peuvent être différés.</p>
+      <p className="muted">Les cours et les taux de change peuvent être différés.</p>
     </div> : !error && <div className="spinner">Chargement du portefeuille…</div>}
     <div className="chips">
       <button className="btn primary" disabled={busy} onClick={() => setForm({ ...empty, kind: 'positions' })}>Ajouter une position</button>
@@ -83,7 +84,7 @@ export default function Portfolio() {
         <details><summary>Taux de change de mon achat (facultatif)</summary>
           <label>1 {form.currency} = combien d’unités de la devise de cotation ?<input className="input" type="number" min="0.00000001" step="any" placeholder="Automatique si vide" {...field('exchange_rate')} /></label>
         </details>
-        <p className="muted">Le prix est enregistré dans la devise de cotation. Si elle diffère de ta saisie, conversion au taux disponible aujourd’hui : pour un achat passé, saisis le taux réellement appliqué. Le nombre d’actions est conservé.</p>
+        <p className="muted">Le prix est enregistré dans la devise de cotation. Si elle diffère de ta saisie, conversion au dernier taux valide : pour un achat passé, saisis le taux réellement appliqué. Le nombre d’actions est conservé.</p>
       </> : <>
         <label>Déclencher lorsque le cours est<select className="input" {...field('direction')}><option value="above">Supérieur ou égal au seuil</option><option value="below">Inférieur ou égal au seuil</option></select></label>
         <label>Seuil<input className="input" type="number" min="0.00000001" step="any" required {...field('threshold')} /></label>
@@ -97,11 +98,13 @@ export default function Portfolio() {
     {data?.items.map(p => <div className="card pad portfolio-item" key={p.id}>
       <div className="head-row"><strong>{p.symbol}</strong><strong>{money(p.value, data.currency)}</strong></div>
       <div className="muted">{quantity(p.quantity)} titres · entrée {money(p.entry_price, p.currency)}</div>
+      {!p.error && <QuoteInfo data={p} />}
+      {p.fx_date && <small className={p.fx_stale ? 'down' : 'muted'}>Change du {p.fx_date}{p.fx_stale && ' · taux périmé'}</small>}
       {p.error && <p className="down">{p.error}</p>}{p.stale && <p className="muted">Cours ou taux périmé en cache.</p>}
       <div className="chips"><button className="chip" disabled={busy} onClick={() => setForm({ ...empty, ...p, kind: 'positions' })}>Modifier</button><button className="chip" disabled={busy} onClick={() => remove('positions', p)}>Supprimer</button></div>
     </div>)}
     <h2>Alertes de prix</h2>
-    <p className="muted">Vérification automatique selon la planification configurée sur le serveur. Aucune garantie de détection des variations entre deux contrôles.</p>
+    <p className="muted">Vérification automatique selon la planification configurée sur le serveur. Contrôle sur cours horodaté de 30 min maximum ou séance journalière du jour UTC. Aucune garantie de détection des variations entre deux contrôles.</p>
     <div className="chips">
       <button className="btn" disabled={busy} onClick={() => setForm({ ...empty, kind: 'alerts' })}>Créer une alerte</button>
       <button className="btn" disabled={busy} onClick={() => action(async () => {

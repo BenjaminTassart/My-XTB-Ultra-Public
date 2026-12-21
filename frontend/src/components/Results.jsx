@@ -5,10 +5,10 @@ import { useRate } from '../currency.js'
 import CurrencyToggle from './CurrencyToggle.jsx'
 
 function Publication({ row: r }) {
-  const { rate, currency } = useRate(r.currency)
+  const { rate, currency, note, stale } = useRate(r.currency)
   return <div className="card pad portfolio-item">
     <strong>{r.period} · période close le {r.date} · {currency || 'devise non renseignée'}</strong>
-    {currency && currency !== r.currency && <p className="muted">Converti de {r.currency} au taux actuel, pour la lecture uniquement.</p>}
+    {note && <p className={stale ? 'down' : 'muted'}>{note} · pour la lecture uniquement.</p>}
     {[['revenue', 'Chiffre d’affaires'], ['netIncome', 'Résultat net'], ['eps', 'Bénéfice par action dilué']].map(([key, label]) => <div className="setting" key={key}>
       <span>{label}</span><span title={r[key] == null ? 'Non fourni' : money(r[key] * rate, currency)}>
         {r[key] == null ? 'Non fourni' : key === 'eps' ? money(r[key] * rate, currency) : compactMoney(r[key] * rate, currency)}

@@ -3,7 +3,7 @@ import re
 
 import requests
 
-from . import config, quota
+from . import config, quota, validation
 from .errors import ProviderError
 
 TIMEOUT = 15
@@ -56,7 +56,7 @@ def _flat(*dicts):
 def _pick(flat, *names):
     for n in names:
         v = flat.get(_norm(n))
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if isinstance(v, (int, float)) and validation.number(v) is not None:
             return v
     return None
 
@@ -133,12 +133,21 @@ def _fmp(path, **params):
 
 
 # ------------------------------------------------------------------ FMP
+def _instrument(data, symbol):
+    row = _first(data)
+    if row.get('symbol', symbol) != symbol:
+        raise ProviderError('reseau', 'fmp', 'Symbole incorrect dans la réponse du fournisseur.')
+    return row
+
+
 def fmp_quote(symbol):
     f = _flat(_first(_fmp("/quote", symbol=symbol)))
     price = _pick(f, "price")
     if price is None:
         raise ProviderError("inconnu", "fmp", "Titre introuvable.")
-    return {
+    return validation.check_quote({
+        "symbol": f.get("symbol"), "currency": f.get("currency"),
+        "market_time": validation.market_time(f.get("timestamp")),
         "source": "fmp", "price": price,
         "change": _pick(f, "change"),
         "changePercent": _pick(f, "changePercentage", "changesPercentage"),
@@ -146,11 +155,14 @@ def fmp_quote(symbol):
         "yearLow": _pick(f, "yearLow"), "yearHigh": _pick(f, "yearHigh"),
         "volume": _pick(f, "volume"), "marketCap": _pick(f, "marketCap"),
         "name": _text(f, "name"), "exchange": _text(f, "exchange"),
-    }
+    }, symbol)
 
 
 def fmp_profile(symbol):
-    f = _flat(_first(_fmp("/profile", symbol=symbol)))
+    f = _flat(_instrument(_fmp("/profile", symbol=symbol), symbol))
+    currency = _text(f, "currency")
+    if currency and not re.fullmatch('[A-Z]{3}', currency):
+        raise ProviderError('reseau', 'fmp', 'Devise du profil incorrecte.')
     return {
         "name": _text(f, "companyName"), "logo": _text(f, "image"),
         "sector": _text(f, "sector"), "industry": _text(f, "industry"),
@@ -177,7 +189,7 @@ def fmp_metrics(symbol):
     available, errors = [], []
     for path in ('/key-metrics-ttm', '/ratios-ttm'):
         try:
-            available.append(_first(_fmp(path, symbol=symbol)))
+            available.append(_instrument(_fmp(path, symbol=symbol), symbol))
         except ProviderError as e:
             errors.append(e)
     if not available:
@@ -193,21 +205,26 @@ def av_quote(symbol):
     av_symbol = symbol[: -len(sfx)] + AV_SUFFIX[sfx] if sfx in AV_SUFFIX else symbol
     data = _get("alphavantage", AV_BASE, {"function": "GLOBAL_QUOTE", "symbol": av_symbol})
     g = data.get("Global Quote") if isinstance(data, dict) else None
-    if not g or not g.get("05. price"):
+    if not isinstance(g, dict) or not g.get("05. price"):
         raise ProviderError("inconnu", "alphavantage", "Titre introuvable.")
+
+    if g.get("01. symbol") not in (av_symbol, symbol):
+        raise ProviderError("reseau", "alphavantage", "Symbole de cotation incorrect.")
 
     def num(k):
         try:
-            return float(str(g.get(k)).replace("%", ""))
+            return float(str(g.get(k)).removesuffix("%") if k == "10. change percent" else g.get(k))
         except (TypeError, ValueError):
             return None
 
-    return {
+    return validation.check_quote({
+        "symbol": symbol, "currency": guess_currency(symbol),
+        "market_time": validation.market_time(trading_day=g.get("07. latest trading day")),
         "source": "alphavantage", "price": num("05. price"), "change": num("09. change"),
         "changePercent": num("10. change percent"), "dayLow": num("04. low"),
         "dayHigh": num("03. high"), "yearLow": None, "yearHigh": None,
         "volume": num("06. volume"), "marketCap": None, "name": None, "exchange": None,
-    }
+    }, symbol)
 
 
 # ------------------------------------------------------------------ historique des prix (FMP)
@@ -219,15 +236,12 @@ def fmp_history(symbol):
         raise ProviderError("inconnu", "fmp", "Historique introuvable pour ce titre.")
     pts = []
     for r in rows:
-        try:
-            pts.append([r["date"], float(r["open"]), float(r["high"]), float(r["low"]),
-                        float(r["close"]), float(r.get("volume") or 0)])
-        except (KeyError, TypeError, ValueError):
+        if not isinstance(r, dict) or r.get("symbol", symbol) != symbol:
             continue
+        pts.append([r.get(k) for k in ("date", "open", "high", "low", "close", "volume")])
     if not pts:
         raise ProviderError("inconnu", "fmp", "Historique introuvable pour ce titre.")
-    pts.sort(key=lambda p: p[0])
-    return pts[-1300:]  # environ 5 ans
+    return validation.history(pts, "fmp")[-1300:]  # environ 5 ans
 
 
 # ------------------------------------------------------------------ taux de change (Frankfurter / BCE)
@@ -242,6 +256,7 @@ def fx_rate(frm, to):
         raise ProviderError("reseau", "fx", "Taux de change indisponible pour le moment.")
     try:
         d = r.json()
-        return {"from": frm, "to": to, "rate": float(d["rates"][to]), "date": d.get("date")}
+        return validation.check_fx({"from": d["base"], "to": to, "rate": d["rates"][to],
+                                    "date": d.get("date")}, frm, to)
     except (ValueError, KeyError, TypeError) as e:
         raise ProviderError("inconnu", "fx", "Devise non prise en charge.") from e

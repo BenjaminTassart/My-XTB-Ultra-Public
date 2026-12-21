@@ -1,5 +1,6 @@
 """Portefeuille et alertes : prix en cache, jamais de déclenchement sur cache périmé."""
 import hashlib
+from contextlib import nullcontext
 import json
 import secrets
 import threading
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import insert, update, delete
 
-from . import config, db, service, providers
+from . import config, db, service, providers, validation
 from .errors import ProviderError
 
 check_lock = threading.Lock()
@@ -99,9 +100,8 @@ def normalize_position(body, symbol, native):
             rate = body.exchange_rate
             info = f'Taux saisi : 1 {body.currency} = {rate:g} {native}.'
         else:
-            fx, stale = service.cached(f'fx:{body.currency}:{native}', service.TTL_FX,
-                                       lambda: providers.fx_rate(body.currency, native))
-            if stale:
+            fx = service.get_fx(body.currency, native)
+            if fx['stale']:
                 raise HTTPException(400, 'Taux périmé : réessayer ou saisir le taux appliqué lors de l’achat.')
             rate = fx['rate']
             info = f"Conversion au taux du {fx.get('date') or 'jour'} : 1 {body.currency} = {rate:g} {native}. Estimation pour un achat passé."
@@ -115,9 +115,9 @@ def normalize_position(body, symbol, native):
 
 def converted(price, frm, to):
     if frm == to:
-        return price, False
-    data, stale = service.cached(f'fx:{frm}:{to}', service.TTL_FX, lambda: providers.fx_rate(frm, to))
-    return price * data['rate'], stale
+        return price, False, None
+    data = service.get_fx(frm, to)
+    return price * data['rate'], data['stale'], data['date']
 
 
 def portfolio(currency):
@@ -129,8 +129,10 @@ def portfolio(currency):
             if p['symbol'] not in quotes:
                 quotes[p['symbol']] = service.get_quote(p['symbol'])
             q, stale = quotes[p['symbol']]
-            value, fx_stale = converted(q['price'] * p['quantity'], p['currency'], currency)
-            row.update(value=value, price=q['price'], stale=stale or fx_stale)
+            if q.get('currency') and q['currency'] != p['currency']:
+                raise ProviderError('reseau', q['source'], 'Devise différente de celle de la position.')
+            value, fx_stale, fx_date = converted(q['price'] * p['quantity'], p['currency'], currency)
+            row.update(**service.quote_info(q), fx_date=fx_date, fx_stale=fx_stale, quote_stale=stale, value=value, price=q['price'], stale=stale or fx_stale)
             total += value
         except ProviderError as e:
             row['error'] = e.message
@@ -142,7 +144,9 @@ def portfolio(currency):
 
 def send_notification(subscription, payload):
     from pywebpush import webpush
-    webpush(subscription_info=json.loads(subscription['payload']), data=json.dumps(payload),
+    info = json.loads(subscription['payload'])
+    info.pop('subscribed_at', None)
+    webpush(subscription_info=info, data=json.dumps(payload),
             vapid_private_key=config.VAPID_PRIVATE_KEY, vapid_claims={'sub': config.VAPID_SUBJECT},
             ttl=3600, timeout=10)
 
@@ -160,8 +164,11 @@ def check_alerts():
                 if a['symbol'] not in quotes:
                     quotes[a['symbol']] = service.get_quote(a['symbol'])
                 q, stale = quotes[a['symbol']]
-                if stale:
-                    result['warnings'].append(a['symbol'] + ' : cours périmé, vérification reportée.')
+                if stale or validation.freshness(q.get('market_time')) not in ('recent', 'daily'):
+                    result['warnings'].append(a['symbol'] + ' : cours périmé ou non daté, vérification reportée.')
+                    continue
+                if q.get('currency') and q['currency'] != a['currency']:
+                    result['warnings'].append(a['symbol'] + ' : devise incohérente, vérification reportée.')
                     continue
                 price = q['price']
                 reached = price >= a['threshold'] if a['direction'] == 'above' else price <= a['threshold']
@@ -174,11 +181,14 @@ def check_alerts():
                 result['warnings'].append(a['symbol'] + ' : ' + e.message)
         if not push_ready():
             return result
+        subscriptions = db.records(db.subscriptions)
         sent = {r['id'] for r in db.records(db.deliveries)}
         for a in db.records(db.alerts):
             if a['triggered_at'] is None:
                 continue
-            for sub in db.records(db.subscriptions):
+            for sub in subscriptions[:]:
+                if a['triggered_at'] < json.loads(sub['payload']).get('subscribed_at', 0):
+                    continue
                 key = a['id'] + ':' + sub['id']
                 if key in sent:
                     continue
@@ -191,6 +201,7 @@ def check_alerts():
                 except Exception as e:
                     response = getattr(e, 'response', None)
                     if response is not None and response.status_code in (404, 410):
+                        subscriptions.remove(sub)
                         with db.engine.begin() as c:
                             c.execute(delete(db.subscriptions).where(db.subscriptions.c.id == sub['id']))
                     else:
@@ -218,7 +229,7 @@ def router(require_code, clean_symbol):
             data, conversion = normalize_position(body, data['symbol'], native)
         elif data['currency'] != native:
             raise HTTPException(400, f"Pour {data['symbol']}, saisir les montants en {native}.")
-        with db.engine.begin() as c:
+        with (check_lock if table is db.alerts else nullcontext()), db.engine.begin() as c:
             if ident:
                 values = {**data}
                 if table is db.alerts:
@@ -241,7 +252,7 @@ def router(require_code, clean_symbol):
         return save(db.positions, body, str(ident))
 
     def remove(table, ident):
-        with db.engine.begin() as c:
+        with (nullcontext() if table is db.positions else check_lock), db.engine.begin() as c:
             c.execute(delete(table).where(table.c.id == str(ident)))
             if table is db.alerts:
                 c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(str(ident) + ':%')))
@@ -280,8 +291,10 @@ def router(require_code, clean_symbol):
         if not push_ready():
             raise HTTPException(503, 'Notifications non configurées sur le serveur.')
         ident = hashlib.sha256(body.endpoint.encode()).hexdigest()
-        payload = json.dumps(body.model_dump())
-        with db.engine.begin() as c:
+        with check_lock, db.engine.begin() as c:
+            previous = c.execute(db.subscriptions.select().where(db.subscriptions.c.id == ident)).first()
+            since = json.loads(previous.payload).get('subscribed_at', 0) if previous else time.time()
+            payload = json.dumps({**body.model_dump(), 'subscribed_at': since})
             result = c.execute(update(db.subscriptions).where(db.subscriptions.c.id == ident).values(payload=payload))
             if not result.rowcount:
                 c.execute(insert(db.subscriptions).values(id=ident, payload=payload))

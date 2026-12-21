@@ -96,6 +96,7 @@ export default function PriceChart({ symbol, factor }) {
 
   return (
     <div>
+      <small className="muted">Dernière séance du graphique · {hist.points.at(-1)[0]} · {hist.source === 'fmp' ? 'FMP' : 'Twelve Data'}</small>
       {hist.source === 'twelvedata' && <p className="muted">Historique fourni par Twelve Data · séances quotidiennes disponibles, jusqu’à 5 ans.</p>}
       <div className="chart-bar">
         <div className="seg" role="group" aria-label="Période">

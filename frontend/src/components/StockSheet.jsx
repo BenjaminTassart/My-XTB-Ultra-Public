@@ -1,3 +1,4 @@
+import QuoteInfo from './QuoteInfo.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { compact, indicatorValue, money, num, signedPct, trend } from '../format.js'
@@ -48,7 +49,8 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
     }
   }
 
-  const { rate, currency: shown } = useRate(data?.currency)
+  const fx = useRate(data?.currency)
+  const { rate, currency: shown } = fx
   const cv = (v) => (v == null ? null : v * rate)
   const t = trend(data?.change)
 
@@ -84,7 +86,7 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
 
             {(data.quote_stale ?? data.stale) && (
               <div className="banner" style={{ marginTop: 16 }}>
-                Données en cache : le fournisseur est momentanément indisponible.
+                Cours ancien ou date incertaine. Les alertes attendent une cotation valide.
               </div>
             )}
             {error && <div className="banner error" style={{ marginTop: 16 }}>{error.message}</div>}
@@ -99,11 +101,12 @@ export default function StockSheet({ symbol, onClose, onFavoritesChanged }) {
               {data.currency && <CurrencyToggle />}
             </div>
             <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-              Prix différé d'environ 15 minutes{rate !== 1 ? ` · converti de ${data.currency} au taux du jour` : ''}
-              {data.quote_source === 'twelvedata' ? ' · Source : Twelve Data' : ''}
+              <QuoteInfo data={data} fx={fx} />
+              {!data.currency && 'Devise inconnue · conversion indisponible'}
             </div>
 
             <h2>Graphique</h2>
+            {shown && shown !== data.currency && <p className="muted">Taux constant sur tout le graphique. La variation exclut l’effet du change historique.</p>}
             <PriceChart symbol={symbol} factor={rate} />
             <Results key={symbol} symbol={symbol} />
 
