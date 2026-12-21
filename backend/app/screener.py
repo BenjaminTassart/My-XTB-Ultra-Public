@@ -85,10 +85,10 @@ def refresh():
             if config.LIMITS['fmp'] - db.usage_get('fmp') < RESERVE + 4 or quota.blocked('fmp'):
                 warnings.append('Quota FMP insuffisant : 50 appels sont réservés aux autres fonctions.')
                 break
-            before = db.usage_get('fmp')
             values = {'attempted_at': time.time(), 'error': None}
             try:
-                data = service.stock(symbol)
+                with quota.search_budget(RESERVE) as budget:
+                    data = service.stock(symbol)
                 if data['stale'] or data['warnings']:
                     raise ProviderError('reseau', 'fmp', 'Données incomplètes ou périmées ; ancienne version conservée. ' + ' '.join(w['message'] for w in data['warnings']))
                 if data['currency'] != 'USD' or not finite(data['marketCap']) or data['marketCap'] <= 0:
@@ -102,7 +102,7 @@ def refresh():
                 values['error'] = e.message
                 warnings.append(symbol + ' : ' + e.message)
             finally:
-                cost = max(0, db.usage_get('fmp') - before)
+                cost = budget['calls']
                 db.usage_add('screener', cost)
                 consumed += cost
             with db.engine.begin() as c:

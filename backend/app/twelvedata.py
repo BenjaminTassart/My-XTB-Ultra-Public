@@ -8,6 +8,8 @@ from datetime import date, datetime, timezone
 import requests
 from . import network
 
+from . import runtime
+
 from . import config, db, quota, validation
 from .errors import ProviderError
 
@@ -30,7 +32,7 @@ def _get(path, symbol, **params):
         quota.hit(provider)
         db.cache_set('twelvedata:recent-calls', json.dumps(recent + [now]))
     try:
-        response = network.get('https://api.twelvedata.com/' + path, metered=True, params={
+        response = runtime.request(provider, network.get, 'https://api.twelvedata.com/' + path, metered=True, params={
             **params,
             'symbol': symbol, 'country': 'United States', 'apikey': config.TWELVEDATA_API_KEY,
         }, timeout=15)

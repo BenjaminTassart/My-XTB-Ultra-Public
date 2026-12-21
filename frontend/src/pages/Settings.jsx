@@ -7,10 +7,11 @@ import { api } from '../api.js'
 export default function Settings({ onLogout, onDataChanged }) {
   const [theme, chooseTheme] = useState(getTheme)
   const [notificationVersion, setNotificationVersion] = useState(0)
+  const [runtime, setRuntime] = useState(null)
   const [tasks, setTasks] = useState({})
   const [quota, setQuota] = useState(null)
   const [error, setError] = useState('')
-  const refresh = () => { setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}) }).catch(e => setError(e.message)) }
+  const refresh = () => { setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}); setRuntime(d.runtime) }).catch(e => setError(e.message)) }
 
   useEffect(() => { refresh() }, [])
 
@@ -61,6 +62,13 @@ export default function Settings({ onLogout, onDataChanged }) {
         </div>
       ))}
 
+      {runtime && <details className="card pad">
+        <summary>Performances depuis le démarrage du serveur</summary>
+        <p>Cache · {runtime.cache.hit || 0} lectures directes · {runtime.cache.miss || 0} recherches sans donnée fraîche · {runtime.cache.stale || 0} recours à une valeur périmée</p>
+        {Object.entries(runtime.providers).filter(([, p]) => p.calls).map(([name, p]) =>
+          <p key={name}>{name} · {p.calls} appels · {p.mean_ms} ms en moyenne · {p.errors} erreurs HTTP ou réseau</p>)}
+        <p className="muted">Mesures locales au processus. Une réponse HTTP réussie peut contenir un refus du fournisseur.</p>
+      </details>}
       <h2>Accès</h2>
       <div className="card pad">
         <div className="setting">

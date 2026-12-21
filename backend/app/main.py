@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import config, data_management, db, news, operations, portfolio, quota, results, screener, service
+from . import config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
 from .errors import ProviderError
 
@@ -108,12 +108,12 @@ def auth_check():
 
 @app.get("/api/quota", dependencies=[Depends(require_code)])
 def get_quota():
-    return {"providers": quota.status(), "tasks": operations.latest()}
+    return {"providers": quota.status(), "tasks": operations.latest(), "runtime": runtime.snapshot()}
 
 
 @app.get("/api/favorites", dependencies=[Depends(require_code)])
 def get_favorites():
-    return {"items": [service.summary(s) for s in db.list_favorites()]}
+    return {"items": runtime.batch(service.summary, db.list_favorites())}
 
 
 @app.post("/api/favorites", dependencies=[Depends(require_code)])

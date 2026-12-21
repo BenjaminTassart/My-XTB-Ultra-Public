@@ -6,6 +6,8 @@ from urllib.parse import quote_plus
 import requests
 from . import network
 
+from . import runtime
+
 from .cache import cached
 from .errors import ProviderError
 
@@ -15,7 +17,7 @@ URL = "https://news.google.com/rss/search?q={q}&hl=fr&gl=FR&ceid=FR:fr"
 
 def _fetch(query):
     try:
-        r = network.get(URL.format(q=quote_plus(query)), timeout=10,
+        r = runtime.request('news', network.get, URL.format(q=quote_plus(query)), timeout=10,
                          headers={"User-Agent": "Mozilla/5.0 (my-xtb-ultra)"})
         r.raise_for_status()
         root = ET.fromstring(r.content)
@@ -38,11 +40,14 @@ def _fetch(query):
 def latest(symbols):
     queries = [f"{s} action bourse when:7d" for s in symbols[:5]] or ["CAC 40 Wall Street bourse when:2d"]
     merged, seen = [], set()
-    for q in queries:
+    def read(q):
         try:
             items, _ = cached(f"news:{q}", TTL_NEWS, lambda q=q: _fetch(q))
+            return items
         except ProviderError:
-            continue
+            return []
+
+    for items in runtime.batch(read, queries):
         for i in items:
             if i["link"] and i["link"] not in seen:
                 seen.add(i["link"])

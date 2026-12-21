@@ -1,5 +1,7 @@
 """Compteur local séparé des refus de quota signalés par les fournisseurs."""
 import json
+from contextvars import ContextVar
+from contextlib import contextmanager
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -31,9 +33,26 @@ def check(provider):
         raise ProviderError('quota', provider, message(provider))
 
 
+_search = ContextVar('search_budget', default=None)
+
+
+@contextmanager
+def search_budget(reserve):
+    budget = {'reserve': reserve, 'calls': 0}
+    token = _search.set(budget)
+    try:
+        yield budget
+    finally:
+        _search.reset(token)
+
+
 def hit(provider):
-    if blocked(provider) or not db.increment(provider, limit=config.LIMITS[provider]):
+    budget = _search.get() if provider == 'fmp' else None
+    limit = config.LIMITS[provider] - (budget['reserve'] if budget else 0)
+    if blocked(provider) or not db.increment(provider, limit=limit):
         raise ProviderError('quota', provider, message(provider))
+    if budget:
+        budget['calls'] += 1
 
 
 def exhaust(provider, reason=None, retry_seconds=None):

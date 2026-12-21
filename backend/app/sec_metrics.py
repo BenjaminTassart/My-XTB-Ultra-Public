@@ -12,6 +12,8 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 from . import network
 
+from . import runtime
+
 from . import config, db
 from .cache import cached
 from .errors import ProviderError
@@ -95,19 +97,21 @@ def extract(data):
             'dividend': pick(['CommonStockDividendsPerShareCashPaid'], 'USD/shares')}
 
 
-def _fetch(symbol):
+def _fetch(identifier):
     global _last_call
+    cik = CIKS.get(identifier) or normalized_cik(identifier)
+    if not cik:
+        raise ProviderError('inconnu', 'sec', 'Identifiant SEC invalide.')
     if not re.search(r'[^\s@]+@[^\s@]+\.[^\s@]+', config.SEC_USER_AGENT) or '\n' in config.SEC_USER_AGENT or '\r' in config.SEC_USER_AGENT:
         raise ProviderError('config', 'sec', 'Pour activer les indicateurs gratuits SEC, renseigner SEC_USER_AGENT dans Render : nom de l’application et email de contact.')
     cooldown = db.cache_get('sec:cooldown')
     if cooldown and time.time() < float(cooldown[0]):
         raise ProviderError('reseau', 'sec', 'La SEC a suspendu les appels ; réessayer dans quelques minutes.')
-    cik = CIKS[symbol]
     try:
         with _lock:
             time.sleep(max(0, 0.25 - (time.monotonic() - _last_call)))
             _last_call = time.monotonic()
-            response = network.get(f'https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json',
+            response = runtime.request('sec', network.get, f'https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json',
                                     headers={'User-Agent': config.SEC_USER_AGENT, 'Accept': 'application/json'}, timeout=25)
         if response.status_code in (403, 429):
             db.cache_set('sec:cooldown', str(time.time() + 300))
@@ -122,8 +126,11 @@ def _fetch(symbol):
     return extract(data)
 
 
-def calculate(symbol, price):
-    snapshot, stale = cached(f'sec-annual:v1:{CIKS[symbol]}', TTL, lambda: _fetch(symbol))
+def calculate(symbol, price, cik=None):
+    cik = CIKS.get(symbol) or normalized_cik(cik)
+    if not cik:
+        raise ProviderError('inconnu', 'sec', 'Identifiant SEC indisponible.')
+    snapshot, stale = cached(f'sec-annual:v1:{cik}', TTL, lambda: _fetch(cik))
     income, revenue, eps = (snapshot[k] for k in ('income', 'revenue', 'eps'))
     equity, opening, shares = (snapshot[k] for k in ('equity', 'equity_start', 'shares'))
     dated = (datetime.now(timezone.utc).date() - day(snapshot['end'])).days > 550
@@ -134,7 +141,7 @@ def calculate(symbol, price):
               'pb': None, 'dividendYield': None, 'peg': None, 'debtToEbitda': None}
     # La multiplication par le cours est réservée aux titres à classe unique.
     cap = None
-    if ISSUERS[symbol][1] and shares is not None and shares > 0 and not dated:
+    if ISSUERS.get(symbol, (None, False))[1] and shares is not None and shares > 0 and not dated:
         cap = price * shares
         if equity is not None and equity > 0:
             values['pb'] = cap / equity
@@ -150,4 +157,4 @@ def calculate(symbol, price):
                'debtToEbitda': 'Dette nette et EBITDA comparables non disponibles dans ce calcul.'}
     return {'values': values, 'reasons': reasons, 'marketCap': cap, 'snapshot': snapshot,
             'stale': stale or dated,
-            'url': f"https://www.sec.gov/Archives/edgar/data/{CIKS[symbol]}/{snapshot['accn'].replace('-', '')}/{snapshot['accn']}-index.html"}
+            'url': f"https://www.sec.gov/Archives/edgar/data/{cik}/{snapshot['accn'].replace('-', '')}/{snapshot['accn']}-index.html"}

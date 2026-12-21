@@ -5,7 +5,7 @@ import time
 import threading
 from weakref import WeakValueDictionary
 
-from . import db
+from . import db, runtime
 from .errors import ProviderError
 
 
@@ -39,13 +39,16 @@ def _cached(key, ttl_seconds, fetch, accept):
         else:
             if accept and not accept(previous):
                 row = None
-    if row and time.time() - row[1] < ttl_seconds:
+    if row and 0 <= time.time() - row[1] < ttl_seconds:
+        runtime.cache_event('hit')
         return previous, False
+    runtime.cache_event('miss')
     try:
         data = fetch()
     except ProviderError as e:
         if row and e.kind in ("quota", "reseau"):
             logging.getLogger("uvicorn.error.xtb").warning("provider_cache_fallback kind=%s", e.kind)
+            runtime.cache_event('stale')
             return previous, True
         raise
     db.cache_set(key, json.dumps(data))

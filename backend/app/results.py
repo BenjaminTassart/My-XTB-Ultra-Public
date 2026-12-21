@@ -9,6 +9,8 @@ from datetime import date
 from typing import Literal
 
 import requests
+
+from . import runtime
 from fastapi import APIRouter, Depends
 from . import config, db, providers, quota
 from .cache import cached, key_lock
@@ -241,7 +243,7 @@ def generate(symbol, period, refresh=False):
                 'variation_derniere_vs_precedente_pourcent': comparison}, ensure_ascii=False))
         quota.hit('gemini')
         try:
-            response = requests.post('https://generativelanguage.googleapis.com/v1beta/models/' + config.GEMINI_MODEL + ':generateContent',
+            response = runtime.request('gemini', requests.post, 'https://generativelanguage.googleapis.com/v1beta/models/' + config.GEMINI_MODEL + ':generateContent',
                 headers={'x-goog-api-key': config.GEMINI_API_KEY},
                 json={'contents': [{'parts': [{'text': prompt}]}],
                       'generationConfig': {'temperature': 0.2, 'maxOutputTokens': 2048, **({'thinkingConfig': {'thinkingBudget': 0}} if config.GEMINI_MODEL == 'gemini-2.5-flash' else {})}}, timeout=60)

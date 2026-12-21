@@ -162,3 +162,12 @@ Après la compilation, le test navigateur vérifie la connexion, la navigation e
 action aux largeurs 320, 390 et 1280 pixels avec une API simulée. Depuis `frontend`,
 dans un environnement Python de test, lancer `python -m pip install playwright==1.62.0`,
 `python -m playwright install chromium`, puis `python e2e/mobile.py`.
+## Étape 8 — Appels API et performances
+
+Depuis les paramètres, ouvrir **Performances depuis le démarrage du serveur** pour lire les temps HTTP moyens, les erreurs réseau et HTTP et les accès au cache. Ces compteurs agrégés sont réinitialisés au redémarrage. Les quotas quotidiens restent enregistrés en base.
+
+- Les lots de favoris, de cours du portefeuille, d’alertes et d’actualités partagent quatre threads. Les plafonds par fournisseur sont propres au processus. Une réponse déjà mise en cache peut être légèrement plus rapide en série sur SQLite local.
+- Pour les cours et historiques américains, Twelve Data prend le relais de FMP en cas de quota, panne réseau, restriction payante ou symbole inconnu si sa clé est renseignée. Les restrictions payantes sont retenues six heures par symbole et type de donnée. Le secours consomme son propre quota. Les titres des places étrangères reconnues sont exclus de ce basculement.
+- Le screener réserve 50 appels FMP aux autres usages et compte ses propres réservations. Les profils américains contenant un symbole concordant et un CIK valide permettent un complément annuel SEC sur la fiche en USD si SEC_USER_AGENT est configuré. Les profils précédemment mis en cache peuvent prendre sept jours à se renouveler.
+- Le planificateur externe reste nécessaire. Avec ADAPTIVE_ALERTS=true, les contrôles planifiés réutilisent le cache récent et peuvent différer les téléchargements selon la distance au seuil. Jusqu’à 1 % le délai minimal est de 15 minutes, puis 30 minutes jusqu’à 5 %, une heure jusqu’à 15 % et quatre heures au-delà. Le seuil le plus proche ou déjà atteint a priorité. Les vérifications manuelles ignorent cet espacement et respectent le cache normal. Un mouvement bref peut passer inaperçu. Ce mode est désactivé par défaut.
+- Pour reproduire la mesure hors ligne, exécuter `cd backend` puis `python benchmark_favorites.py`. Huit favoris, délai simulé de 75 ms par appel et trois essais par mode. Les chronos ne prédisent pas ceux du déploiement.

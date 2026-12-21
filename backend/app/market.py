@@ -1,8 +1,9 @@
 """Choix des fournisseurs par place de cotation et capacité."""
+import time
 from dataclasses import dataclass
 from typing import Callable
 
-from . import config, providers, twelvedata
+from . import config, db, providers, twelvedata
 from .errors import ProviderError
 
 
@@ -24,15 +25,35 @@ def primary(symbol):
                       providers.fmp_profile, providers.fmp_metrics)
 
 
+def _us_or_primary(symbol, kind, primary, backup):
+    # Le secours Twelve Data est limité aux titres américains en USD.
+    if not config.TWELVEDATA_API_KEY or providers.suffix(symbol) in providers.FOREIGN_SUFFIX:
+        return primary(symbol)
+    key = f'denied:fmp:{kind}:{symbol}'
+    denied = db.cache_get(key)
+    if denied and 0 <= time.time() - denied[1] < 6 * 3600:
+        return backup(symbol)
+    try:
+        return primary(symbol)
+    except ProviderError as first:
+        if first.kind not in ('payant', 'inconnu', 'quota', 'reseau'):
+            raise
+        if first.kind == 'payant':
+            db.cache_set(key, 'true')
+        try:
+            return backup(symbol)
+        except ProviderError as second:
+            # Préserver le cache de secours si la première panne est temporaire.
+            if first.kind in ('quota', 'reseau') and second.kind not in ('quota', 'reseau'):
+                raise first from second
+            raise
+
+
 def load(symbol, operation):
     source = primary(symbol)
-    try:
-        return getattr(source, operation)(symbol), source.name
-    except ProviderError as error:
-        # Le secours Twelve Data impose le marché américain et la devise USD.
-        if (error.kind not in ("payant", "inconnu") or source.name != "fmp"
-                or providers.suffix(symbol) in providers.FOREIGN_SUFFIX
-                or not config.TWELVEDATA_API_KEY):
-            raise
-        fallback = MarketData("twelvedata", twelvedata.quote, twelvedata.history)
-        return getattr(fallback, operation)(symbol), fallback.name
+    fetch = getattr(source, operation)
+    if source.name != 'fmp' or operation not in ('quote', 'history'):
+        return fetch(symbol), source.name
+    backup = getattr(twelvedata, operation)
+    return _us_or_primary(symbol, operation, lambda s: (fetch(s), 'fmp'),
+                          lambda s: (backup(s), 'twelvedata'))

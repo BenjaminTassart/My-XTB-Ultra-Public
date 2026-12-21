@@ -124,10 +124,13 @@ def stock(symbol, use_sec=False):
     metrics_source, metrics_note, metrics_url = 'FMP', None, None
     market_cap, cap_label = q['marketCap'], 'Capitalisation'
     currency = q.get('currency') or profile.get('currency') or providers.guess_currency(symbol)
-    if (use_sec and symbol in sec_metrics.CIKS and currency == 'USD' and q['price'] > 0
+    cik = sec_metrics.CIKS.get(symbol)
+    if not cik and profile.get('country') == 'US':
+        cik = sec_metrics.normalized_cik(profile.get('cik'))
+    if (use_sec and cik and currency == 'USD' and q['price'] > 0
             and (market_cap is None or any(i['value'] is None for i in indicators))):
         try:
-            backup = sec_metrics.calculate(symbol, q['price'])
+            backup = sec_metrics.calculate(symbol, q['price'], cik)
             original = any(i['value'] is not None for i in indicators)
             labels = {'per': 'PER (bénéfice annuel)', 'netMargin': 'Marge nette annuelle', 'roe': 'ROE annuel',
                       'pb': 'P/B estimé', 'dividendYield': 'Dividende annuel / cours'}
@@ -148,8 +151,8 @@ def stock(symbol, use_sec=False):
                             'Calculs annuels, pas sur les douze derniers mois glissants. '
                             'Le PER utilise le cours affiché et le bénéfice annuel publié. ')
             metrics_note += ('Capitalisation et P/B estimés avec le nombre d’actions en fin d’exercice ; '
-                             'les émissions ou rachats ultérieurs ne sont pas pris en compte.' if sec_metrics.ISSUERS[symbol][1]
-                             else 'La capitalisation et le P/B ne sont pas estimés lorsque plusieurs classes d’actions ont des cours distincts.')
+                             'les émissions ou rachats ultérieurs ne sont pas pris en compte.' if symbol == 'SNDK'
+                             else 'Capitalisation et P/B non estimés par la SEC pour ce titre (classes d’actions non vérifiées).')
             metrics_url = backup['url']
             indicators_stale = indicators_stale or backup['stale']
             stale = stale or backup['stale']
