@@ -1,3 +1,4 @@
+import { Ledger, History, ImportPurchases } from '../components/Ledger.jsx'
 import QuoteInfo from '../components/QuoteInfo.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
@@ -6,7 +7,7 @@ import CurrencyToggle from '../components/CurrencyToggle.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import { money, quantity } from '../format.js'
 
-const empty = { symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', direction: 'above' }
+const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', direction: 'above' }
 
 export default function Portfolio() {
   const [currency] = useDisplayCurrency()
@@ -43,6 +44,7 @@ export default function Portfolio() {
       const body = { symbol: form.symbol.trim().toUpperCase(), currency: form.currency }
       if (form.kind === 'positions') Object.assign(body, {
         [form.mode === 'amount' ? 'amount' : 'quantity']: Number(form[form.mode === 'amount' ? 'amount' : 'quantity']),
+        purchase_date: form.purchase_date || null, fees: Number(form.fees),
         entry_price: Number(form.entry_price), exchange_rate: form.exchange_rate === '' ? null : Number(form.exchange_rate),
       })
       else Object.assign(body, { threshold: Number(form.threshold), direction: form.direction })
@@ -52,7 +54,7 @@ export default function Portfolio() {
     })
   }
   function remove(kind, item) {
-    if (!window.confirm(`Supprimer ${kind === 'positions' ? 'la position' : 'l’alerte'} ${item.symbol} ?`)) return
+    if (!window.confirm(`Supprimer ${kind === 'positions' ? 'la position et son journal pour' : 'l’alerte'} ${item.symbol} ?`)) return
     action(async () => { await api.request('/' + kind + '/' + item.id, { method: 'DELETE' }); reload() })
   }
   return <>
@@ -65,17 +67,21 @@ export default function Portfolio() {
       <div className="price">{money(data.complete ? data.total : data.subtotal, data.currency)}</div>
       {!data.complete && <p className="down">Certaines positions ne peuvent pas être valorisées. Le sous-total les exclut.</p>}
       {data.stale && <p className="muted">Estimation avec des cours ou taux en cache périmés.</p>}
-      <p className="muted">Les cours et les taux de change peuvent être différés.</p>
+      <p className="muted">Titres hors espèces. Gains par lot en devise de cotation, frais déduits, hors dividendes et effet du change. Les cours peuvent être différés.</p>
     </div> : !error && <div className="spinner">Chargement du portefeuille…</div>}
     <div className="chips">
       <button className="btn primary" disabled={busy} onClick={() => setForm({ ...empty, kind: 'positions' })}>Ajouter une position</button>
       <button className="btn" disabled={busy} onClick={reload}>Actualiser</button>
     </div>
+    <History key={currency} currency={currency} data={data} busy={busy} action={action} />
+    <ImportPurchases busy={busy} action={action} reload={reload} notify={setMessage} />
     {form && <form ref={formRef} className="card pad portfolio-form" onSubmit={save}>
       <h2>{form.id ? 'Modifier' : 'Ajouter'} {form.kind === 'positions' ? 'une position' : 'une alerte'}</h2>
       <label>Symbole<input className="input" required maxLength={15} placeholder="AAPL" {...field('symbol')} /></label>
       <label>{form.kind === 'positions' ? 'Devise du prix d’achat et du montant investi' : 'Devise de cotation'}<select className="input" {...field('currency')}>{['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'JPY'].map(c => <option key={c}>{c}</option>)}</select></label>
       {form.kind === 'positions' ? <>
+        <label>Date d’achat (facultative)<input className="input" type="date" max={new Date().toISOString().slice(0, 10)} {...field('purchase_date')} /></label>
+        <label>Frais totaux dans la devise de cotation du titre<input className="input" type="number" min="0" step="any" required {...field('fees')} /></label>
         <label>Saisir la position par<select className="input" {...field('mode')}><option value="quantity">Nombre d’actions</option><option value="amount">Montant investi</option></select></label>
         {form.mode === 'amount'
           ? <label>Montant investi hors frais ({form.currency})<input className="input" type="number" min="0.00000001" step="any" required {...field('amount')} /></label>
@@ -99,10 +105,12 @@ export default function Portfolio() {
     {data?.items.map(p => <div className="card pad portfolio-item" key={p.id}>
       <div className="head-row"><strong>{p.symbol}</strong><strong>{money(p.value, data.currency)}</strong></div>
       <div className="muted">{quantity(p.quantity)} titres · entrée {money(p.entry_price, p.currency)}</div>
-      {!p.error && <QuoteInfo data={p} />}
+      <Ledger p={p} action={action} busy={busy} reload={reload} />
+      {!p.error && p.quantity > 0 && <QuoteInfo data={p} />}
       {p.fx_date && <small className={p.fx_stale ? 'down' : 'muted'}>Change du {p.fx_date}{p.fx_stale && ' · taux périmé'}</small>}
       {p.error && <p className="down">{p.error}</p>}{p.stale && <p className="muted">Cours ou taux périmé en cache.</p>}
-      <div className="chips"><button className="chip" disabled={busy} onClick={() => setForm({ ...empty, ...p, kind: 'positions' })}>Modifier</button><button className="chip" disabled={busy} onClick={() => remove('positions', p)}>Supprimer</button></div>
+      {!!p.movements?.length && <small className="muted">Pour modifier l’achat, retire d’abord les opérations du journal.</small>}
+      <div className="chips"><button className="chip" disabled={busy || !!p.movements?.length} onClick={() => setForm({ ...empty, ...p, purchase_date: p.purchase_date || '', kind: 'positions' })}>Modifier</button><button className="chip" disabled={busy} onClick={() => remove('positions', p)}>Supprimer</button></div>
     </div>)}
     <h2>Alertes de prix</h2>
     <p className="muted">Vérification automatique selon la planification configurée sur le serveur. Contrôle sur cours horodaté de 30 min maximum ou séance journalière du jour UTC. Aucune garantie de détection des variations entre deux contrôles.</p>

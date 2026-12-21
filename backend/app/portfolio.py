@@ -1,6 +1,7 @@
 """Portefeuille et alertes : prix en cache, jamais de déclenchement sur cache périmé."""
 import hashlib
-from contextlib import nullcontext
+from datetime import date
+from . import ledger
 import json
 import secrets
 import threading
@@ -26,15 +27,23 @@ class PositionIn(BaseModel):
     amount: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
     entry_price: float = Field(ge=0, le=1e12, allow_inf_nan=False)
     currency: Literal['EUR', 'USD', 'CAD', 'GBP', 'GBX', 'CHF', 'JPY'] = 'USD'
+    purchase_date: date | None = None
+    fees: float = Field(default=0, ge=0, le=1e12, allow_inf_nan=False)
     exchange_rate: float | None = Field(default=None, gt=0, le=1e6, allow_inf_nan=False)
 
     @model_validator(mode='after')
     def purchase(self):
+        if self.purchase_date and self.purchase_date.isoformat() > db.today():
+            raise ValueError('Date future.')
         if (self.quantity is None) == (self.amount is None):
             raise ValueError('Saisir soit une quantité, soit un montant investi.')
         if self.amount is not None and self.entry_price <= 0:
             raise ValueError('Le prix unitaire doit être positif pour calculer la quantité.')
         return self
+
+
+class PurchaseBatch(BaseModel):
+    rows: list[PositionIn] = Field(min_length=1, max_length=50)
 
 
 class AlertIn(BaseModel):
@@ -134,11 +143,15 @@ def load_quotes(symbols):
 
 def portfolio(currency):
     items, total, complete = [], 0, True
-    positions = db.records(db.positions)
-    quotes = load_quotes(p['symbol'] for p in positions)
+    positions = ledger.lots()
+    quotes = load_quotes(p['symbol'] for p in positions if p['quantity'])
     for p in positions:
         row = {**p, 'value': None, 'stale': False}
         try:
+            if not p['quantity']:
+                row.update(value=0, unrealized=0, gain_pct=None)
+                items.append(row)
+                continue
             result = quotes[p['symbol']]
             if isinstance(result, ProviderError):
                 row['error'] = result.message
@@ -148,6 +161,8 @@ def portfolio(currency):
             q, stale = result
             if q.get('currency') and q['currency'] != p['currency']:
                 raise ProviderError('reseau', q['source'], 'Devise différente de celle de la position.')
+            gain = float(ledger.decimal(q['price']) * ledger.decimal(p['quantity']) - ledger.decimal(p['remaining_cost']))
+            row.update(unrealized=gain, gain_pct=gain / p['remaining_cost'] * 100 if p['remaining_cost'] else None)
             value, fx_stale, fx_date = converted(q['price'] * p['quantity'], p['currency'], currency)
             row.update(**service.quote_info(q), fx_date=fx_date, fx_stale=fx_stale, quote_stale=stale, value=value, price=q['price'], stale=stale or fx_stale)
             total += value
@@ -263,6 +278,37 @@ def router(require_code, clean_symbol):
     def get_portfolio(currency: Literal['EUR', 'USD'] = 'EUR'):
         return portfolio(currency)
 
+    @r.post('/positions/{ident}/movements')
+    def record_movement(ident: uuid.UUID, body: ledger.Movement):
+        return ledger.record(str(ident), body)
+
+    @r.delete('/positions/{ident}/movements/{event}')
+    def remove_movement(ident: uuid.UUID, event: uuid.UUID):
+        with ledger.lock, db.engine.begin() as c:
+            result = c.execute(delete(db.ledger).where(db.ledger.c.position_id == str(ident),
+                db.ledger.c.id == str(event), db.ledger.c.kind != 'BUY'))
+            if not result.rowcount:
+                raise HTTPException(404, 'Opération introuvable.')
+        return {'ok': True}
+
+    @r.get('/valuations')
+    def history(currency: Literal['EUR', 'USD'] = 'EUR'):
+        rows = [v for v in db.records(db.valuations) if v['currency'] == currency]
+        return {'items': sorted(rows, key=lambda v: v['day'], reverse=True)}
+
+    @r.post('/valuations')
+    def snapshot(currency: Literal['EUR', 'USD'] = 'EUR'):
+        with ledger.lock:
+            data = portfolio(currency)
+            if data['stale'] or not data['complete'] or not data['items']:
+                raise HTTPException(409, 'Valorisation vide, incomplète ou périmée.')
+            row = {'day': db.today(), 'currency': currency, 'value': data['total']}
+            stmt = db.upsert(db.valuations).values(**row)
+            with db.engine.begin() as c:
+                c.execute(stmt.on_conflict_do_update(index_elements=['day', 'currency'],
+                                                     set_={'value': row['value']}))
+            return row
+
     def save(table, body, ident=None):
         data = body.model_dump()
         data['symbol'] = clean_symbol(data['symbol'])
@@ -274,7 +320,7 @@ def router(require_code, clean_symbol):
             data, conversion = normalize_position(body, data['symbol'], native)
         elif data['currency'] != native:
             raise HTTPException(400, f"Pour {data['symbol']}, saisir les montants en {native}.")
-        with (check_lock if table is db.alerts else nullcontext()), db.engine.begin() as c:
+        with (check_lock if table is db.alerts else ledger.lock), db.engine.begin() as c:
             if ident:
                 values = {**data}
                 if table is db.alerts:
@@ -286,7 +332,33 @@ def router(require_code, clean_symbol):
             else:
                 ident = str(uuid.uuid4())
                 c.execute(insert(table).values(id=ident, **data))
+            if table is db.positions:
+                ledger.opening(c, ident, data, body.purchase_date, body.fees)
         return {'id': ident, 'conversion': conversion}
+
+    @r.post('/positions/import')
+    def import_positions(body: PurchaseBatch):
+        prepared = []
+        for index, row in enumerate(body.rows, 1):
+            symbol = clean_symbol(row.symbol)
+            if row.purchase_date is None or row.quantity is None or row.exchange_rate is not None:
+                raise HTTPException(400, f'Achat {index} : date et quantité obligatoires, sans conversion.')
+            service.get_quote(symbol)
+            native = native_currency(symbol)
+            if row.currency != native:
+                raise HTTPException(400, f'Achat {index} : devise attendue pour {symbol} = {native}.')
+            position, _ = normalize_position(row, symbol, native)
+            ref = json.dumps([position, row.purchase_date.isoformat(), row.fees], sort_keys=True)
+            ident = str(uuid.uuid5(uuid.NAMESPACE_URL, 'xtb-purchase:' + ref))
+            prepared.append((ident, row, position))
+        imported = 0
+        with ledger.lock, db.engine.begin() as c:
+            for ident, row, position in prepared:
+                stmt = db.upsert(db.positions).values(id=ident, **position)
+                if c.execute(stmt.on_conflict_do_nothing(index_elements=['id'])).rowcount:
+                    ledger.opening(c, ident, position, row.purchase_date, row.fees)
+                    imported += 1
+        return {'imported': imported, 'skipped': len(prepared) - imported}
 
     @r.post('/positions')
     def add_position(body: PositionIn):
@@ -297,7 +369,9 @@ def router(require_code, clean_symbol):
         return save(db.positions, body, str(ident))
 
     def remove(table, ident):
-        with (nullcontext() if table is db.positions else check_lock), db.engine.begin() as c:
+        with (ledger.lock if table is db.positions else check_lock), db.engine.begin() as c:
+            if table is db.positions:
+                c.execute(delete(db.ledger).where(db.ledger.c.position_id == str(ident)))
             c.execute(delete(table).where(table.c.id == str(ident)))
             if table is db.alerts:
                 c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(str(ident) + ':%')))

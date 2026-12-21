@@ -1,0 +1,98 @@
+import React, { useEffect, useState } from 'react'
+import { api } from '../api.js'
+import { money, quantity, signedPct, trend } from '../format.js'
+
+export function Ledger({ p, action, reload, busy }) {
+  const [kind, setKind] = useState('')
+  const path = '/positions/' + p.id + '/movements'
+  function submit(e) {
+    e.preventDefault()
+    const fields = new FormData(e.currentTarget)
+    const body = { kind, day: fields.get('day'), price: Number(fields.get('price')), fees: Number(fields.get('fees')) }
+    if (kind === 'SELL') body.quantity = Number(fields.get('quantity'))
+    action(async () => {
+      await api.request(path, { method: 'POST', body })
+      setKind('')
+      reload()
+    })
+  }
+  return <>
+    <p className="muted">Achat {p.purchase_date || 'non daté'} · {quantity(p.initial_quantity)} titres · frais {money(p.fees, p.currency)}</p>
+    {p.quantity > 0 && <p>Gain latent <strong className={trend(p.unrealized)}>{money(p.unrealized, p.currency)} {p.gain_pct != null && '(' + signedPct(p.gain_pct) + ')'}</strong></p>}
+    {p.quantity === 0 && <p>Position clôturée</p>}
+    <p>Gain réalisé <strong className={trend(p.realized)}>{money(p.realized, p.currency)}</strong> · Dividendes nets {money(p.dividends, p.currency)}</p>
+    {p.movements?.length > 0 && <details>
+      <summary>Opérations ({p.movements.length})</summary>
+      {p.movements.map(m => <p key={m.id}>{m.day} · {m.kind === 'SELL' ? 'Vente de ' + quantity(m.quantity) + ' à ' : 'Dividende de '}
+        {money(m.price, p.currency)} · frais {money(m.fees, p.currency)}{' '}
+        <button className="chip" disabled={busy} onClick={() => {
+          if (window.confirm('Retirer cette opération du journal et recalculer la position ?')) {
+            action(async () => { await api.request(path + '/' + m.id, { method: 'DELETE' }); reload() })
+          }
+        }}>Retirer</button>
+      </p>)}
+    </details>}
+    {!kind && <div className="chips">
+      {p.quantity > 0 && <button className="chip" disabled={busy} onClick={() => setKind('SELL')}>Enregistrer une vente</button>}
+      <button className="chip" disabled={busy} onClick={() => setKind('DIVIDEND')}>Ajouter un dividende</button>
+    </div>}
+    {kind && <form className="portfolio-form" onSubmit={submit}>
+      <label>Date<input className="input" type="date" name="day" required min={p.purchase_date || undefined} max={new Date().toISOString().slice(0, 10)} /></label>
+      {kind === 'SELL' && <label>Quantité vendue<input className="input" type="number" step="any" min="0.00000001" max={p.quantity} required name="quantity" /></label>}
+      <label>{kind === 'SELL' ? 'Prix de vente par titre' : 'Dividende total du lot avant frais'} ({p.currency})<input className="input" name="price" type="number" min="0.00000001" step="any" required /></label>
+      <label>Frais ({p.currency})<input className="input" name="fees" type="number" min="0" step="any" defaultValue="0" required /></label>
+      <div className="chips"><button className="btn primary" disabled={busy}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setKind('')}>Annuler</button></div>
+    </form>}
+  </>
+}
+
+export function History({ currency, data, busy, action }) {
+  const [items, setItems] = useState([])
+  const [version, update] = useState(0)
+  const [error, setError] = useState('')
+  const path = '/valuations?currency=' + currency
+  useEffect(() => {
+    let active = true
+    setError('')
+    api.request(path).then(d => { if (active) setItems(d.items) }).catch(e => { if (active) setError(e.message) })
+    return () => { active = false }
+  }, [path, version])
+  return <details className="card pad">
+    <summary>Historique de valorisation · {currency}</summary>
+    <p className="muted">Valeur des titres uniquement, hors espèces. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p>
+    <button className="btn" disabled={busy || !data?.complete || data.stale || !data.items.length} onClick={() => action(async () => {
+      await api.request(path, { method: 'POST' })
+      update(v => v + 1)
+    })}>Enregistrer la valeur du jour</button>
+    {error && <p role="alert">{error}</p>}
+    {items.map(i => <p key={i.day}>{i.day} · {money(i.value, i.currency)}</p>)}
+  </details>
+}
+
+const header = 'date;symbol;quantity;price;currency;fees'
+export function ImportPurchases({ busy, action, reload, notify }) {
+  function load(file) {
+    if (!file) return
+    action(async () => {
+      if (file.size > 50000) throw new Error('Fichier trop volumineux.')
+      const lines = (await file.text()).trim().split(/\r?\n/)
+      if (lines.shift() !== header || !lines.length || lines.length > 50) throw new Error('En-tête incorrect ou nombre de lignes invalide.')
+      const rows = lines.map((line, i) => {
+        const fields = line.split(';').map(v => v.trim())
+        if (fields.length !== 6 || fields.some(v => !v)) throw new Error('Ligne incomplète ' + (i + 2))
+        const [purchase_date, symbol, quantity, entry_price, currency, fees] = fields.map(v => v.replace(',', '.'))
+        return { purchase_date, symbol, quantity, entry_price, currency, fees }
+      })
+      if (!window.confirm('Importer ' + rows.length + ' achat(s) ? Chaque symbole peut consommer du quota.')) return
+      const result = await api.request('/positions/import', { method: 'POST', body: { rows } })
+      notify(result.imported + ' achat(s) importé(s) · ' + result.skipped + ' doublon(s) ignoré(s).')
+      reload()
+    })
+  }
+  return <details className="card pad">
+    <summary>Importer des achats CSV</summary>
+    <p>De 1 à 50 achats en devise de cotation. Les lignes CSV identiques comptent une seule fois. Les achats saisis manuellement restent distincts.</p>
+    <p className="muted" style={{ overflowWrap: 'anywhere' }}>{header}<br />2025-03-10;AAPL;2;180;USD;1</p>
+    <input style={{ maxWidth: '100%' }} aria-label="Fichier CSV" type="file" accept=".csv" disabled={busy} onChange={e => { load(e.target.files[0]); e.target.value = '' }} />
+  </details>
+}
