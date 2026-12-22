@@ -68,6 +68,14 @@ Une réponse 429 indique le délai dans `Retry-After`. Les compteurs de connexio
 sont en mémoire et disparaissent au redémarrage. Vérifier depuis deux réseaux que le proxy
 ne regroupe pas les clients sous une seule adresse vue par Uvicorn.
 
+### Protection des tables PostgreSQL
+
+À la création de chaque table gérée par l’application, SQLAlchemy active la sécurité
+par ligne (RLS) dans la même transaction. Le serveur doit se connecter comme propriétaire
+des tables. Aucune politique de lecture ou d’écriture directe n’est créée pour les rôles
+clients Supabase. Les tables déjà présentes conservent leurs règles. Vérifier séparément
+leur protection dans Supabase avant la mise en service. SQLite reste inchangé.
+
 ## Vérifier la version déployée
 
 Dans les variables GitHub Actions, définir `XTB_BASE_URL` avec l’origine HTTPS du site.
