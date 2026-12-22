@@ -1,3 +1,4 @@
+import { Exchange } from '../components/Performance.jsx'
 import Cash from '../components/Cash.jsx'
 import { Allocation, Calendar } from '../components/Overview.jsx'
 import { Ledger, History, ImportPurchases } from '../components/Ledger.jsx'
@@ -121,6 +122,7 @@ export default function Portfolio({ intent }) {
       <div className="head-row"><strong>{p.symbol}</strong><strong>{money(p.value, data.currency)}</strong></div>
       <div className="muted">{quantity(p.quantity)} titres · entrée {money(p.entry_price, p.currency)}</div>
       <Ledger p={p} action={action} busy={busy} reload={reload} />
+      <Exchange key={data.currency} p={p} currency={data.currency} />
       {!p.error && p.quantity > 0 && <QuoteInfo data={p} />}
       {p.fx_date && <small className={p.fx_stale ? 'down' : 'muted'}>Change du {p.fx_date}{p.fx_stale && ' · taux périmé'}</small>}
       {p.error && <p className="down">{p.error}</p>}{p.stale && <p className="muted">Cours ou taux périmé en cache.</p>}

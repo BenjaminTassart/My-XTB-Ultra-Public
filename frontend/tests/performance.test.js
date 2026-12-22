@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { attribution, performance } from '../src/performance.js'
+
+const first = '2025-01-01', end = '2026-01-01'
+const entry = (kind, day, amount, currency = 'EUR') => ({ kind, day, amount, currency })
+const data = (...events) => ({ currency: 'EUR', items: [], cash: [entry('OPEN', first, 1000), ...events] })
+const rows = value => [{ day: end, net_value: value }, { day: first, net_value: 1000 }]
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9)
+
+test('un dépôt seul ne crée aucun gain', () => {
+  const r = performance(rows(1500), data(entry('DEPOSIT', end, 500)))
+  assert.equal(r.gain, 0)
+  assert.equal(r.twr, 0)
+  assert.equal(r.xirr, 0)
+})
+test('retrait, rendement négatif et dates inversées', () => {
+  const r = performance(rows(700), data(entry('WITHDRAW', end, 200)))
+  near(r.twr, -0.1)
+  near(r.xirr, -0.1)
+  assert.equal(r.gain, -100)
+})
+test('capitalisation et dates irrégulières', () => {
+  const day = '2025-04-04'
+  const r = performance([...rows(1320), { day, net_value: 1200 }], data(entry('DEPOSIT', day, 100)))
+  near(r.twr, 0.2)
+  near(1000 * (1 + r.xirr) + 100 * (1 + r.xirr) ** (272 / 365), 1320)
+})
+test('aucun taux inventé si les données manquent', () => {
+  for (const d of [data(entry('DEPOSIT', end, 500, 'USD')), data(entry('DEPOSIT', '2025-02-01', 10)),
+    { ...data(), cash: [] }, { ...data(), items: [{ currency: 'EUR', purchase_date: null }] }])
+    assert.ok(performance(rows(1200), d).reason)
+  assert.ok(performance(rows(null), data()).reason)
+})
+test('le change et le mouvement du titre se compensent', () => {
+  const p = { value: 180, quantity: 2, price: 110, remaining_cost: 200 }
+  near(attribution(p, 0.9).market, 18)
+  near(attribution(p, 0.9).exchange, -18)
+  near(attribution(p, 0.9).total, 0)
+  assert.equal(attribution(p, 0), null)
+  assert.equal(attribution({ ...p, stale: true }, 0.9), null)
+})

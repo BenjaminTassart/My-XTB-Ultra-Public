@@ -1,3 +1,4 @@
+import { Performance } from './Performance.jsx'
 import { Balance } from './Overview.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
@@ -66,6 +67,7 @@ export function History({ currency, data, busy, action }) {
       update(v => v + 1)
     })}>Enregistrer la valeur du jour</button>
     {error && <p role="alert">{error}</p>}
+    {data?.cash && data.currency === currency && !error && <Performance items={items} data={data} />}
     {!!items.length && <Balance currency={currency} items={items} />}
     {items.map(i => <p key={i.day}>{i.day} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
   </details>
