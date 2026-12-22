@@ -2,8 +2,8 @@
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import (Column, Float, Integer, MetaData, String, Table, Text, create_engine,
-                        delete, insert, select, update)
+from sqlalchemy import (Column, DDL, Float, Integer, MetaData, String, Table, Text, create_engine,
+                        delete, event, insert, select, update)
 
 from . import config
 
@@ -19,6 +19,13 @@ if engine.dialect.name == 'postgresql':
 else:
     from sqlalchemy.dialects.sqlite import insert as upsert
 metadata = MetaData()
+
+
+@event.listens_for(Table, "after_create")
+def _protect_new_table(table, connection, **kwargs):
+    """Protect new application tables in the same transaction as CREATE TABLE."""
+    if table.metadata is metadata and connection.dialect.name == "postgresql":
+        connection.execute(DDL("ALTER TABLE %(fullname)s ENABLE ROW LEVEL SECURITY").against(table))
 
 favorites = Table("favorites", metadata,
                   Column("symbol", String(32), primary_key=True),
