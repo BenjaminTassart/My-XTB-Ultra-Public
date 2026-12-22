@@ -113,3 +113,26 @@ def test_unknown_insert_rowcount(client, monkeypatch):
     assert not db.increment('demo', limit=1)
     result = client.post('/api/positions/import', headers=H, json={'rows': [BUY, BUY]})
     assert result.json() == {'imported': 1, 'skipped': 1}
+
+
+def test_reimport_after_edit_keeps_one_imported_lot(client):
+    def upload(row):
+        return client.post('/api/positions/import', headers=H, json={'rows': [row]}).json()
+
+    assert upload(BUY)['imported'] == 1
+    ident = item(client)['id']
+    corrected = dict(BUY, quantity=12)
+    assert client.put('/api/positions/' + ident, headers=H, json=corrected).status_code == 200
+    assert upload(corrected) == {'imported': 0, 'skipped': 1}
+    assert upload(BUY)['skipped'] == 1
+    assert client.post('/api/positions/' + ident + '/movements', headers=H, json=SELL).status_code == 200
+    assert upload(corrected)['skipped'] == 1
+    assert len(db.records(db.positions)) == 1
+    assert item(client)['quantity'] == 8
+    assert upload(dict(corrected, fees=11))['imported'] == 1
+
+
+def test_manual_lot_does_not_hide_csv_purchase(client):
+    create(client)
+    result = client.post('/api/positions/import', headers=H, json={'rows': [BUY]})
+    assert result.json()['imported'] == 1

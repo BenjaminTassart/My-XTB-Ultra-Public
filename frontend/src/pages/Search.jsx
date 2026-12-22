@@ -42,7 +42,7 @@ function StockList({ sector, region, preset, onOpen }) {
     return () => observer.disconnect()
   }, [next, loading, error])
   return <>
-    {data && <p className="muted">{data.total} résultat(s) · {data.loaded}/{data.universe_size} titres chargés. {data.failed > 0 ? `${data.failed} titre(s) avec un échec d’actualisation.` : ''}</p>}
+    {data && <p className="muted">{data.total} résultat(s) · {data.loaded}/{data.universe_size} titres chargés, dont {data.fresh ?? 0} actualisés depuis moins de 24 h. {data.failed > 0 ? `${data.failed} titre(s) avec un échec d’actualisation.` : ''}</p>}
     {error && <div className="banner error" role="alert">{error}<button className="chip" onClick={() => load(next ?? 0)}>Réessayer</button></div>}
     {items.map(s => <button className="row" key={s.symbol} onClick={() => onOpen(s.symbol)}>
       <Logo src={s.logo} label={s.symbol} />
@@ -94,7 +94,7 @@ export default function Search({ onOpen }) {
     <div className="chips" role="group" aria-label="Filtres prêts à l’emploi">{PRESETS.map(([id, label]) => <button className="chip" key={id} aria-pressed={preset === id} onClick={() => setPreset(id)}>{label}</button>)}</div>
     <p className="muted">{DESCRIPTIONS[preset]} Ces critères servent à explorer les données, pas à recommander un achat.</p>
     <div className="card pad" style={{ marginBottom: 20 }}>
-      <p className="muted">{meta ? `${meta.loaded}/${meta.universe_size} titres chargés · budget recherche : ${meta.daily_calls}/${meta.daily_budget} appels aujourd’hui (UTC).` : 'Lecture de la couverture…'} La consultation des listes ne consomme aucun appel financier.</p>
+      <p className="muted">{meta ? `${meta.fresh ?? 0}/${meta.universe_size} titres actualisés depuis moins de 24 h · budget recherche : ${meta.daily_calls}/${meta.daily_budget} appels aujourd’hui (UTC).` : 'Lecture de la couverture…'} La consultation des listes ne consomme aucun appel financier.</p>
       <button className="btn" disabled={busy} onClick={refresh}>{busy ? 'Chargement du lot…' : 'Charger / actualiser jusqu’à 5 titres'}</button>
       <p className="muted">Le chargement d’un lot peut prendre plusieurs minutes. Une fois enregistrés, les titres sont filtrés localement. Les titres les moins récemment essayés passent en premier.</p>
       {notice && <div className="banner" role="status">{notice}</div>}

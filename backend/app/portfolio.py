@@ -353,7 +353,14 @@ def router(require_code, clean_symbol):
             prepared.append((ident, row, position))
         imported = 0
         with ledger.lock, db.engine.begin() as c:
+            # Les imports ont un UUID v5 stable, les achats manuels un UUID v4.
+            # Après édition, comparer aussi les valeurs actuelles de l'achat initial.
+            existing = ledger.imported_purchases(c, {p['symbol'] for _, _, p in prepared})
             for ident, row, position in prepared:
+                key = (position['symbol'], position['quantity'], position['entry_price'],
+                       position['currency'], row.purchase_date.isoformat(), row.fees)
+                if key in existing:
+                    continue
                 stmt = db.upsert(db.positions).values(id=ident, **position)
                 stmt = stmt.on_conflict_do_nothing(index_elements=['id']).returning(db.positions.c.id)
                 if c.execute(stmt).scalar_one_or_none() is not None:
