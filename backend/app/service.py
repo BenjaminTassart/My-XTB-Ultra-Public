@@ -1,7 +1,7 @@
 """Assemble les donnees d'un titre (prix, profil, indicateurs) avec cache et tolerance aux pannes."""
 import json
 import time
-from . import catalog, db, market, providers, sec_metrics, validation
+from . import catalog, db, market, providers, quota, sec_metrics, validation
 from .cache import cached
 from .errors import ProviderError
 
@@ -104,6 +104,11 @@ def summary(symbol):
 
 def stock(symbol, use_sec=False):
     q, stale = get_quote(symbol)
+    # Le classement exige un cours FMP récent et une capitalisation en USD.
+    screening = quota.screening()
+    if screening and (stale or q['source'] != 'fmp' or not q.get('marketCap')
+                      or q.get('currency') not in (None, 'USD')):
+        raise ProviderError('inconnu', 'fmp', 'Cours périmé ou capitalisation en USD indisponible.')
     quote_stale = stale
     warnings = []
     profile, indicators = {}, []
@@ -112,7 +117,11 @@ def stock(symbol, use_sec=False):
         profile, s = get_profile(symbol)
         stale = stale or s
     except ProviderError as e:
+        if screening:
+            raise
         warnings.append({**_warn(e), 'section': 'profile'})
+    if screening and (stale or profile.get('currency') not in (None, 'USD')):
+        raise ProviderError('inconnu', 'fmp', 'Profil périmé ou devise incompatible.')
     try:
         indicators, s = get_metrics(symbol)
         indicators_stale = s

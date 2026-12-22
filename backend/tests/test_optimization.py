@@ -130,3 +130,37 @@ def test_failed_quote_deduplicated(monkeypatch):
     monkeypatch.setattr(service, 'get_quote', fail)
     assert isinstance(portfolio.load_quotes(['AAPL', 'AAPL'])['AAPL'], ProviderError)
     assert seen == ['AAPL']
+
+
+@pytest.mark.parametrize('bad', ['old', 'no_cap', 'foreign', 'denied', 'profile'])
+def test_screener_stops_before_unusable_requests(monkeypatch, bad):
+    from app import screener
+    from test_api import calls
+    monkeypatch.setitem(config.LIMITS, 'fmp', 250)
+    monkeypatch.setattr(config, 'TWELVEDATA_API_KEY', 'fake')
+    monkeypatch.setattr(screener, 'SYMBOLS', ['AAPL'])
+    original = providers.fmp_quote
+
+    def quote(symbol):
+        row = original(symbol)
+        if bad == 'old':
+            row['market_time'] = '2000-01-01'
+        elif bad == 'no_cap':
+            row['marketCap'] = None
+        elif bad == 'foreign':
+            row['currency'] = 'EUR'
+        elif bad == 'denied':
+            raise ProviderError('payant', 'fmp', 'indisponible')
+        return row
+
+    def fail_profile(symbol):
+        raise ProviderError('reseau', 'fmp', 'indisponible')
+
+    monkeypatch.setattr(providers, 'fmp_quote', quote)
+    if bad == 'profile':
+        monkeypatch.setattr(providers, 'fmp_profile', fail_profile)
+    monkeypatch.setattr(twelvedata, 'quote', lambda _: pytest.fail('secours inutile'))
+    result = screener.refresh()
+    assert result['warnings'] and result['updated'] == 0
+    assert len(calls) == result['calls'] == 1
+    assert db.usage_get('screener') == 1

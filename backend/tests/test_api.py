@@ -658,3 +658,19 @@ def test_scheduled_status_and_screener_coverage(client, monkeypatch):
     assert operations.latest('task:auto:')['screener'] == status
     client.post('/api/tasks/check-alerts', headers=headers)
     assert operations.latest('task:auto:')['alerts']['status'] == 'ok'
+
+
+def test_restore_rolls_back_if_values_changed(client, tmp_path):
+    import json
+    from backup_database import backup
+    from restore_database import restore
+    path = backup(tmp_path / 'test.json')
+    data = json.loads(path.read_text())
+    data['tables']['favorites'] = [{'symbol': 'AAPL', 'added_at': 1.0}]
+    # SQLite convertit le texte numérique en entier à l'insertion.
+    data['tables']['usage'] = [{'provider': 'fmp', 'day': '2026-01-01', 'count': '42'}]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Contenu restauré différent'):
+        restore(path)
+    assert db.list_favorites() == []
+    assert db.records(db.usage) == []

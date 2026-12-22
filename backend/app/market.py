@@ -3,7 +3,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from . import config, db, providers, twelvedata
+from . import config, db, providers, quota, twelvedata
 from .errors import ProviderError
 
 
@@ -32,6 +32,8 @@ def _us_or_primary(symbol, kind, primary, backup):
     key = f'denied:fmp:{kind}:{symbol}'
     denied = db.cache_get(key)
     if denied and 0 <= time.time() - denied[1] < 6 * 3600:
+        if quota.screening():
+            raise ProviderError('payant', 'fmp', 'Cotation FMP indisponible pour la recherche.')
         return backup(symbol)
     try:
         return primary(symbol)
@@ -40,6 +42,8 @@ def _us_or_primary(symbol, kind, primary, backup):
             raise
         if first.kind == 'payant':
             db.cache_set(key, 'true')
+        if quota.screening():
+            raise
         try:
             return backup(symbol)
         except ProviderError as second:

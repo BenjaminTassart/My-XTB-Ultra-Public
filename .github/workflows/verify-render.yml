@@ -9,8 +9,37 @@ concurrency:
   group: verify-render-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  configuration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Vérifier les prérequis sans afficher leurs valeurs
+        env:
+          TASKS: ${{ vars.XTB_TASKS_ENABLED == 'true' }}
+          BASE: ${{ vars.XTB_BASE_URL != '' }}
+          CRON: ${{ secrets.CRON_SECRET != '' }}
+          BACKUP: ${{ vars.XTB_BACKUP_ENABLED == 'true' }}
+          STORAGE: ${{ vars.XTB_BACKUP_BUCKET != '' && vars.XTB_BACKUP_REGION != '' && vars.XTB_BACKUP_OWNER != '' }}
+          CREDENTIALS: ${{ secrets.XTB_BACKUP_DATABASE_URL != '' && secrets.XTB_BACKUP_ACCESS_KEY_ID != '' && secrets.XTB_BACKUP_SECRET_ACCESS_KEY != '' }}
+        run: |
+          set -eu
+          check() {
+            if [[ "$1" != true ]]; then
+              echo "::warning::$2"
+              echo "- $2" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          check "$TASKS" "Tâches désactivées (XTB_TASKS_ENABLED)."
+          check "$BASE" "XTB_BASE_URL manque pour les tâches."
+          check "$CRON" "CRON_SECRET manque pour les tâches."
+          check "$BACKUP" "Sauvegarde désactivée (XTB_BACKUP_ENABLED)."
+          check "$STORAGE" "Variables de stockage incomplètes."
+          check "$CREDENTIALS" "Secrets de sauvegarde incomplets."
+          if [[ "$TASKS" == true && ("$BASE" != true || "$CRON" != true) ]]; then exit 1; fi
+          if [[ "$BACKUP" == true && ("$STORAGE" != true || "$CREDENTIALS" != true) ]]; then exit 1; fi
   verify:
-    if: github.ref == 'refs/heads/main' && vars.XTB_BASE_URL != ''
+    if: github.ref == 'refs/heads/main' && (vars.XTB_BASE_URL != '' || github.repository == 'BenjaminTassart/My-XTB-Ultra-Public')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -19,4 +48,4 @@ jobs:
           persist-credentials: false
       - run: bash scripts/check-deploy.sh
         env:
-          XTB_BASE_URL: ${{ vars.XTB_BASE_URL }}
+          XTB_BASE_URL: ${{ vars.XTB_BASE_URL || 'https://my-xtb-ultra.onrender.com' }}
