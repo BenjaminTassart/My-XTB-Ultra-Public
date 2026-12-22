@@ -127,7 +127,11 @@ def dashboard(browser, width):
         if path == "/api/favorites":
             return route.fulfill(json={"items": stocks})
         if path == "/api/portfolio":
-            return route.fulfill(json=dict(items=stocks, total=690, currency="EUR", complete=True))
+            return route.fulfill(json=dict(items=stocks, total=690, currency="EUR", complete=True,
+                                           cash=[dict(id="1", kind="OPEN", day="2026-01-01",
+                                                      currency="EUR", amount="100")],
+                                           balances={"EUR": 100}, today="2026-01-09",
+                                           cash_total=100, net_value=790))
         if path == "/api/valuations":
             values = [500, 525, 512, 565, 536, 550, 645, 641, 690] if "EUR" in route.request.url else []
             return route.fulfill(json={"items": [dict(day=f"2026-01-0{i+1}", value=v, currency="EUR")
@@ -164,6 +168,10 @@ def dashboard(browser, width):
     page.locator(".watch").get_by_text("MC.PA", exact=True).click()
     page.get_by_role("dialog").get_by_text("Créer une alerte").click()
     page.locator(".ring").wait_for()
+    page.get_by_text("Total avec liquidités", exact=False).wait_for()
+    assert "790" in page.get_by_text("Total avec liquidités", exact=False).inner_text()
+    page.locator("summary").filter(has_text="Liquidités").click()
+    assert page.get_by_label("Devise du solde").input_value() == "EUR"
     assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
     assert page.get_by_role("combobox", name="Devise de cotation").input_value() == "EUR"
     assert page.locator(".calendar .detail").count() == 3
