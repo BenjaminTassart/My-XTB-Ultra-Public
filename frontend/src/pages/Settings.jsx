@@ -33,7 +33,7 @@ export default function Settings({ onLogout, onDataChanged }) {
 
       <h2>Santé des traitements</h2>
       <div className="card pad">
-        {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche' }).map(([id, label]) => {
+        {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche', valuation: 'Valorisation quotidienne' }).map(([id, label]) => {
           const task = tasks[id]
           const auto = automated[id]
           const state = { ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }

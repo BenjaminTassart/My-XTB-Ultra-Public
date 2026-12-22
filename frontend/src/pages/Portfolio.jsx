@@ -1,3 +1,4 @@
+import Cash from '../components/Cash.jsx'
 import { Allocation, Calendar } from '../components/Overview.jsx'
 import { Ledger, History, ImportPurchases } from '../components/Ledger.jsx'
 import QuoteInfo from '../components/QuoteInfo.jsx'
@@ -68,17 +69,24 @@ export default function Portfolio({ intent }) {
     {error && <div className="banner error" role="alert">{error}<button className="chip" onClick={() => { setError(''); reload() }}>Réessayer</button></div>}
     {message && <div className="banner" role="status">{message}</div>}
     {data ? <div className="card pad">
-      <span className="muted">{data.complete ? 'Valeur totale estimée' : 'Total indisponible · sous-total connu'}</span>
+      <span className="muted">{data.complete ? 'Valeur des titres' : 'Total indisponible · sous-total connu'}</span>
       <div className="price">{money(data.complete ? data.total : data.subtotal, data.currency)}</div>
       {!data.complete && <p className="down">Certaines positions ne peuvent pas être valorisées. Le sous-total les exclut.</p>}
       {data.stale && <p className="muted">Estimation avec des cours ou taux en cache périmés.</p>}
-      <p className="muted">Titres hors espèces. Gains par lot en devise de cotation, frais déduits, hors dividendes et effet du change. Les cours peuvent être différés.</p>
+      <p className="muted">Gains par lot en devise de cotation, frais déduits, hors dividendes et effet du change. Les cours peuvent être différés.</p>
+      {!!data.cash.length && <>
+        <p>Liquidités suivies · {money(data.cash_total, currency)}</p>
+        <strong>Total avec liquidités · {money(data.net_value, currency)}</strong>
+        {data.cash_total == null && <p className="down">Conversion des liquidités indisponible.</p>}
+        {data.cash_stale && <p className="down">Taux de change des liquidités périmé.</p>}
+      </>}
       <Allocation data={data} />
     </div> : !error && <div className="spinner">Chargement du portefeuille…</div>}
     <div className="chips">
       <button className="btn primary" disabled={busy} onClick={() => setForm({ ...empty, kind: 'positions' })}>Ajouter une position</button>
       <button className="btn" disabled={busy} onClick={reload}>Actualiser</button>
     </div>
+    {data && <Cash data={data} busy={busy} action={action} reload={reload} />}
     <History key={currency} currency={currency} data={data} busy={busy} action={action} />
     <ImportPurchases busy={busy} action={action} reload={reload} notify={setMessage} />
     {form && <form ref={formRef} className="card pad portfolio-form" onSubmit={save}>

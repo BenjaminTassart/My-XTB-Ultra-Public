@@ -34,7 +34,7 @@ def track(name):
 
 def latest(prefix="task:"):
     tasks = {}
-    for name in ("alerts", "screener"):
+    for name in ("alerts", "screener", "valuation"):
         row = db.cache_get(prefix + name)
         tasks[name] = {"status": json.loads(row[0]), "at": row[1]} if row else None
     return tasks

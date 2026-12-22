@@ -160,3 +160,15 @@ valuations = Table('valuations', metadata,
     Column('day', String(10), primary_key=True),
     Column('currency', String(3), primary_key=True),
     Column('value', Float, nullable=False))
+
+cash = Table('cash', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('day', String(10), nullable=False),
+    Column('currency', String(3), nullable=False),
+    Column('kind', String(10), nullable=False),
+    Column('amount', String(24), nullable=False))
+
+cash_values = Table('cash_values', metadata,
+    Column('day', String(10), primary_key=True),
+    Column('currency', String(3), primary_key=True),
+    Column('value', Float, nullable=False))

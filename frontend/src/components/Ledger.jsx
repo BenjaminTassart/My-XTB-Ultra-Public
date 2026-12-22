@@ -60,14 +60,14 @@ export function History({ currency, data, busy, action }) {
   }, [path, version])
   return <details className="card pad">
     <summary>Historique de valorisation · {currency}</summary>
-    <p className="muted">Valeur des titres uniquement, hors espèces. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p>
-    <button className="btn" disabled={busy || !data?.complete || data.stale || !data.items.length} onClick={() => action(async () => {
+    <p className="muted">Les relevés antérieurs au suivi des liquidités indiquent les titres seuls. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p>
+    <button className="btn" disabled={busy || !data?.complete || data.stale || data.cash_stale || data.net_value == null || (!data.items.length && !data.cash.length)} onClick={() => action(async () => {
       await api.request(path, { method: 'POST' })
       update(v => v + 1)
     })}>Enregistrer la valeur du jour</button>
     {error && <p role="alert">{error}</p>}
     {!!items.length && <Balance currency={currency} items={items} />}
-    {items.map(i => <p key={i.day}>{i.day} · {money(i.value, i.currency)}</p>)}
+    {items.map(i => <p key={i.day}>{i.day} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
   </details>
 }
 

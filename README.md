@@ -88,7 +88,7 @@ Sur les forks, il faut définir l’URL. Le contrôle ne déclenche aucun déplo
 Le job configuration signale les prérequis absents dans le résumé GitHub Actions.
 Il ne vérifie ni la validité des secrets ni la réception des notifications.
 
-## Alertes et recherche planifiées
+## Tâches planifiées
 
 Le serveur peut dormir entre deux requêtes. Le workflow `tasks.yml` reste désactivé
 tant que la variable GitHub Actions `XTB_TASKS_ENABLED` ne vaut pas `true`.
@@ -189,7 +189,7 @@ Depuis les paramètres, ouvrir **Performances depuis le démarrage du serveur** 
 
 ## Étape 9 — Journal du portefeuille
 
-Chaque achat constitue un lot distinct. Les positions antérieures sont conservées sans date supposée et avec zéro frais renseignés. Les deux tables supplémentaires `ledger` et `valuations` sont créées au démarrage via SQLAlchemy, sans réécriture des positions. Avant déploiement, conserver une sauvegarde complète. Le script de restauration accepte les sauvegardes de version 1 et 2.
+Chaque achat constitue un lot distinct. Les positions antérieures sont conservées sans date supposée et avec zéro frais renseignés. Les deux tables supplémentaires `ledger` et `valuations` sont créées au démarrage via SQLAlchemy, sans réécriture des positions. Avant déploiement, conserver une sauvegarde complète. Le script de restauration accepte les sauvegardes de versions 1, 2 et 3.
 
 - Saisir les frais dans la devise de cotation. Les frais d’achat se répartissent au prorata des titres vendus et détenus. Le gain réalisé correspond au produit des ventes après frais diminué du coût des titres vendus. Le gain latent est rapporté au coût restant, sauf si celui-ci est nul. Les dividendes sont affichés séparément après les frais saisis. Ces calculs par lot excluent la fiscalité et la performance de change.
 - Pour corriger une vente ou un dividende, le retirer du journal puis le ressaisir. La modification de l’achat initial est verrouillée tant qu’il existe des opérations. Supprimer un lot efface aussi son journal. Les valorisations passées sont conservées sauf suppression globale des positions ou des données personnelles.
@@ -200,7 +200,7 @@ date;symbol;quantity;price;currency;fees
 2025-01-02;AAPL;10;100;USD;10
 ```
 
-Dans le portefeuille, enregistrer manuellement une valorisation complète et récente par jour UTC et par devise. Elle mesure la valeur des titres hors espèces. Les variations incluent les achats et ventes. Aucun historique antérieur n’est reconstitué.
+La série des titres seuls inclut les achats et ventes. Aucun historique antérieur n’est reconstitué.
 
 ## Étape 10 — Recherche et comparaison
 
@@ -217,3 +217,11 @@ Références Euronext pour les ETF de Paris, vérifiées en décembre 2026 :
 [DCAM](https://live.euronext.com/fr/product/etfs/FR001400U5Q4-XPAR),
 [ESE](https://live.euronext.com/fr/product/etfs/FR0011550185-XPAR),
 [CAC](https://live.euronext.com/fr/product/etfs/FR0007052782-XPAR).
+
+## Étape 12 — Liquidités et valorisation quotidienne
+
+Dans Portefeuille → Liquidités, saisir le solde de début de journée UTC avant les opérations du jour, pour chaque devise à suivre. Un solde nul est accepté. Les achats datés à partir de cette date réduisent le solde. Les ventes et dividendes le créditent, frais déduits. Les achats sans date et les devises sans solde initial sont exclus du calcul des espèces. Les cotations en pence alimentent le solde en livres. Pour un change manuel, saisir un retrait et un dépôt dans les devises concernées. Les soldes négatifs sont signalés. Corriger une opération recalcule le solde actuel sans réécrire les jours passés.
+
+Avec les tâches GitHub activées sur main, POST /api/tasks/valuation est prévu chaque jour à 22 h 17 UTC. Chaque devise d’affichage (EUR et USD) est traitée séparément. Un cours ou taux manquant ou périmé empêche de remplacer le relevé concerné. Le bouton manuel actualise la devise affichée. Les relevés du même jour UTC sont remplacés, sans doublon. Vérifier le dernier passage dans Paramètres → Santé des traitements.
+
+La courbe avec liquidités commence au premier relevé qui en contient. Les versements et retraits modifient le total, qui ne mesure donc pas le rendement. Les nouveaux enregistrements utilisent les tables cash et cash_values, créées au démarrage et incluses dans la sauvegarde complète v3. Les sauvegardes v1 et v2 restent restaurables.
