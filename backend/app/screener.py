@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import select, update, insert
-from . import config, db, operations, quota, service
+from . import config, db, ledger, operations, quota, service
 from .errors import ProviderError
 from .universe import SECTORS, SYMBOLS
 
@@ -62,20 +62,26 @@ def listing(sector, region, preset, offset):
     # La sélection ne conserve que des capitalisations USD, comparables entre elles.
     items.sort(key=lambda d: (-d['marketCap'], d['symbol']))
     page = items[offset:offset + 50]
-    return {'items': page, 'total': len(items), 'next_offset': offset + 50 if offset + 50 < len(items) else None,
+    fresh = sum(bool(r['payload']) and r['updated_at'] is not None and
+                time.time() - r['updated_at'] < TTL for r in stored)
+    return {'fresh': fresh, 'items': page, 'total': len(items), 'next_offset': offset + 50 if offset + 50 < len(items) else None,
         'loaded': loaded, 'universe_size': len(SYMBOLS), 'failed': sum(bool(r['error']) for r in stored),
         'daily_calls': db.usage_get('screener'), 'daily_budget': DAILY_BUDGET,
         'sectors': [{'id': k, 'label': v[0]} for k, v in SECTORS.items()]}
 
 
 @operations.track("screener")
-def refresh():
+def refresh(*, automatic=False):
     if not _lock.acquire(blocking=False):
         return {'busy': True, 'updated': 0, 'warnings': []}
     try:
         existing = {r['symbol']: r for r in db.records(db.screener)}
         candidates = [s for s in SYMBOLS if not existing.get(s) or time.time() - existing[s]['attempted_at'] >= TTL]
         candidates.sort(key=lambda s: (existing.get(s, {}).get('attempted_at', 0), s))
+        # Deux places prioritaires, les trois autres suivent la rotation globale.
+        watched = set(db.list_favorites()) | {p['symbol'] for p in ledger.lots() if p['quantity'] > 0}
+        first = [s for s in candidates if s in watched][:2]
+        candidates = first + [s for s in candidates if s not in first]
         updated, warnings, consumed = 0, [], 0
         for symbol in candidates[:5]:
             # Au maximum quatre appels par titre : prix, profil, deux jeux de ratios.
@@ -133,4 +139,4 @@ def router(require_code):
 def cron_refresh(x_cron_secret: str | None = Header(default=None)):
     if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET.encode(), (x_cron_secret or '').encode('latin-1')):
         raise HTTPException(403, 'Secret de planification invalide.')
-    return refresh()
+    return refresh(automatic=True)

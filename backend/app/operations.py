@@ -24,15 +24,17 @@ def track(name):
                 if status:
                     try:
                         db.cache_set("task:" + name, json.dumps(status))
+                        if kwargs.get("automatic"):
+                            db.cache_set("task:auto:" + name, json.dumps(status))
                     except SQLAlchemyError:
                         logging.getLogger("uvicorn.error.xtb").warning("task_status_unavailable")
         return run
     return decorate
 
 
-def latest():
+def latest(prefix="task:"):
     tasks = {}
     for name in ("alerts", "screener"):
-        row = db.cache_get("task:" + name)
+        row = db.cache_get(prefix + name)
         tasks[name] = {"status": json.loads(row[0]), "at": row[1]} if row else None
     return tasks

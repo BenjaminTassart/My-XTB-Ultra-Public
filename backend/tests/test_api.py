@@ -636,3 +636,25 @@ def test_full_backup_restore_roundtrip_and_nonempty_refusal(client, tmp_path):
             c.execute(table.delete())
     restore(path)
     assert db.list_favorites() == ['AAPL'] and db.usage_get('fmp') == 9
+
+
+def test_scheduled_status_and_screener_coverage(client, monkeypatch):
+    from app import config, operations, screener
+    monkeypatch.setitem(config.LIMITS, 'fmp', 250)
+    monkeypatch.setattr(config, 'CRON_SECRET', 'test-cron')
+    db.add_favorite('XOM')
+    assert operations.latest('task:auto:')['screener'] is None
+    headers = {'X-Cron-Secret': 'test-cron'}
+    assert client.post('/api/tasks/refresh-screener', headers=headers).json()['updated'] == 5
+    status = operations.latest('task:auto:')['screener']
+    assert status['status'] == 'ok'
+    data = client.get('/api/screener', headers=H).json()
+    assert data['fresh'] == data['loaded'] == 5
+    assert 'XOM' in {row['symbol'] for row in data['items']}
+    with db.engine.begin() as c:
+        c.execute(db.screener.update().values(updated_at=time.time() - screener.TTL - 60))
+    assert client.get('/api/screener', headers=H).json()['fresh'] == 0
+    client.post('/api/screener/refresh', headers=H)
+    assert operations.latest('task:auto:')['screener'] == status
+    client.post('/api/tasks/check-alerts', headers=headers)
+    assert operations.latest('task:auto:')['alerts']['status'] == 'ok'

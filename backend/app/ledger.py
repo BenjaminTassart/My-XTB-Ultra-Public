@@ -63,6 +63,14 @@ def summarize(position, entries):
             'dividends': float(dividends), 'movements': [e for e in entries if e['kind'] != 'BUY']}
 
 
+def imported_purchases(c, symbols):
+    p, e = db.positions, db.ledger
+    query = select(p.c.id, p.c.symbol, p.c.quantity, p.c.entry_price, p.c.currency,
+                   e.c.day, e.c.fees).join(e, e.c.position_id == p.c.id).where(
+                       e.c.kind == 'BUY', p.c.symbol.in_(symbols))
+    return {tuple(row[1:]) for row in c.execute(query) if uuid.UUID(row.id).version == 5}
+
+
 def lots():
     with lock, db.engine.begin() as c:
         grouped = {}

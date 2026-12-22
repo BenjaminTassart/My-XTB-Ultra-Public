@@ -108,7 +108,7 @@ def auth_check():
 
 @app.get("/api/quota", dependencies=[Depends(require_code)])
 def get_quota():
-    return {"providers": quota.status(), "tasks": operations.latest(), "runtime": runtime.snapshot()}
+    return {"providers": quota.status(), "tasks": operations.latest(), "automated_tasks": operations.latest("task:auto:"), "runtime": runtime.snapshot()}
 
 
 @app.get("/api/catalog", dependencies=[Depends(require_code)])

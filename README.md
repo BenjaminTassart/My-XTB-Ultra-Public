@@ -95,8 +95,10 @@ sur main. Dans Paramètres, vérifier l’heure et le résultat du traitement.
 
 | Requête POST avec l’en-tête X-Cron-Secret | Fréquence prévue, du lundi au vendredi en UTC |
 | --- | --- |
-| `/api/tasks/check-alerts` | Aux minutes 07 et 37 de 13 h à 21 h incluses |
-| `/api/tasks/refresh-screener` | À 07 h 19 et 12 h 19 |
+| `/api/tasks/check-alerts` | Aux minutes 07 et 37 de 7 h à 21 h incluses |
+| `/api/tasks/refresh-screener` | À 15 h 19 et 18 h 19 |
+
+Les deux passages de recherche visent la séance américaine. Chaque lot de cinq titres réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Un traitement avec avertissements et sans aucune mise à jour du screener fait échouer le contrôle GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
 
 Ces horaires sont indicatifs. Ils ne suivent ni les jours fériés ni les changements d’heure.
 Ajuster la fréquence aux quotas. Une réponse HTTP 200 peut comporter des avertissements.
@@ -186,7 +188,7 @@ Chaque achat constitue un lot distinct. Les positions antérieures sont conserv�
 
 - Saisir les frais dans la devise de cotation. Les frais d’achat se répartissent au prorata des titres vendus et détenus. Le gain réalisé correspond au produit des ventes après frais diminué du coût des titres vendus. Le gain latent est rapporté au coût restant, sauf si celui-ci est nul. Les dividendes sont affichés séparément après les frais saisis. Ces calculs par lot excluent la fiscalité et la performance de change.
 - Pour corriger une vente ou un dividende, le retirer du journal puis le ressaisir. La modification de l’achat initial est verrouillée tant qu’il existe des opérations. Supprimer un lot efface aussi son journal. Les valorisations passées sont conservées sauf suppression globale des positions ou des données personnelles.
-- L’import CSV accepte jusqu’à 50 achats par fichier en devise de cotation, au format ci-dessous. Les achats identiques importés sont dédupliqués. Deux achats identiques réellement distincts doivent être saisis manuellement. Un import invalide n’ajoute aucun lot, mais la vérification des titres peut consommer du quota.
+- L’import CSV accepte jusqu’à 50 achats par fichier en devise de cotation, au format ci-dessous. Les achats identiques importés sont dédupliqués, y compris après correction dans le portefeuille et réimport des valeurs corrigées. Une correction faite uniquement dans le fichier CSV reste un nouvel achat. Deux achats identiques réellement distincts doivent être saisis manuellement. Un import invalide n’ajoute aucun lot, mais la vérification des titres peut consommer du quota.
 
 ```csv
 date;symbol;quantity;price;currency;fees
