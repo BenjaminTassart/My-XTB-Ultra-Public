@@ -1,7 +1,7 @@
 """Portefeuille et alertes : prix en cache, jamais de déclenchement sur cache périmé."""
 import hashlib
 from datetime import date
-from . import ledger
+from . import cash, ledger
 import json
 import secrets
 import threading
@@ -143,7 +143,10 @@ def load_quotes(symbols):
 
 def portfolio(currency):
     items, total, complete = [], 0, True
-    positions = ledger.lots()
+    with ledger.lock:
+        positions = ledger.lots()
+        entries = sorted(db.records(db.cash), key=lambda e: e['day'], reverse=True)
+    balances = cash.balances(entries, positions)
     quotes = load_quotes(p['symbol'] for p in positions if p['quantity'])
     for p in positions:
         row = {**p, 'value': None, 'stale': False}
@@ -170,7 +173,21 @@ def portfolio(currency):
             row['error'] = e.message
             complete = False
         items.append(row)
-    return {'items': items, 'total': total if complete else None, 'subtotal': total,
+    cash_total, cash_stale = 0, False
+    for unit, amount in balances.items():
+        if not amount:
+            continue
+        try:
+            value, stale, _ = converted(amount, unit, currency)
+        except ProviderError:
+            cash_total = None
+            break
+        cash_total += value
+        cash_stale |= stale
+    return {'cash': entries, 'balances': balances, 'cash_total': cash_total,
+            'cash_stale': cash_stale, 'today': db.today(),
+            'net_value': total + cash_total if complete and cash_total is not None else None,
+            'items': items, 'total': total if complete else None, 'subtotal': total,
             'complete': complete, 'currency': currency, 'stale': any(p['stale'] for p in items)}
 
 
@@ -291,23 +308,29 @@ def router(require_code, clean_symbol):
                 raise HTTPException(404, 'Opération introuvable.')
         return {'ok': True}
 
+    @r.post('/cash')
+    def add_cash(body: cash.Entry):
+        return cash.record(body)
+
+    @r.delete('/cash/{ident}')
+    def remove_cash(ident: uuid.UUID):
+        return cash.remove(str(ident))
+
     @r.get('/valuations')
     def history(currency: Literal['EUR', 'USD'] = 'EUR'):
-        rows = [v for v in db.records(db.valuations) if v['currency'] == currency]
+        with ledger.lock:
+            rows = [v for v in db.records(db.valuations) if v['currency'] == currency]
+            amounts = {v['day']: v['value'] for v in db.records(db.cash_values)
+                       if v['currency'] == currency}
+        for row in rows:
+            if row['day'] in amounts:
+                row['cash'] = amounts[row['day']]
+                row['net_value'] = row['value'] + row['cash']
         return {'items': sorted(rows, key=lambda v: v['day'], reverse=True)}
 
     @r.post('/valuations')
     def snapshot(currency: Literal['EUR', 'USD'] = 'EUR'):
-        with ledger.lock:
-            data = portfolio(currency)
-            if data['stale'] or not data['complete'] or not data['items']:
-                raise HTTPException(409, 'Valorisation vide, incomplète ou périmée.')
-            row = {'day': db.today(), 'currency': currency, 'value': data['total']}
-            stmt = db.upsert(db.valuations).values(**row)
-            with db.engine.begin() as c:
-                c.execute(stmt.on_conflict_do_update(index_elements=['day', 'currency'],
-                                                     set_={'value': row['value']}))
-            return row
+        return save_snapshot(currency)
 
     def save(table, body, ident=None):
         data = body.model_dump()
@@ -439,7 +462,51 @@ def router(require_code, clean_symbol):
     return r
 
 
-def cron_check(x_cron_secret: str | None = Header(default=None)):
+def save_snapshot(currency, automatic=False):
+    with ledger.lock:
+        day = db.today()
+        data = portfolio(currency)
+        if not data['items'] and not data['cash'] and automatic:
+            return None
+        if (not data['items'] and not data['cash'] or data['stale'] or data['cash_stale']
+                or data['net_value'] is None or day != db.today()):
+            raise HTTPException(409, 'Valorisation vide, incomplète ou périmée.')
+        key = dict(day=day, currency=currency)
+        with db.engine.begin() as c:
+            for table, value in [(db.valuations, data['total']), (db.cash_values, data['cash_total'])]:
+                if table is db.cash_values and not data['cash']:
+                    c.execute(delete(table).where(table.c.day == day, table.c.currency == currency))
+                    continue
+                stmt = db.upsert(table).values(**key, value=value)
+                c.execute(stmt.on_conflict_do_update(index_elements=['day', 'currency'],
+                                                     set_={'value': value}))
+        return dict(key, value=data['total'])
+
+
+@operations.track('valuation')
+def daily_snapshot(automatic=True):
+    result = {'updated': 0, 'warnings': []}
+    for currency in ('EUR', 'USD'):
+        try:
+            if save_snapshot(currency, automatic=automatic):
+                result['updated'] += 1
+        except HTTPException as error:
+            if error.status_code != 409:
+                raise
+            result['warnings'].append(currency)
+    return result
+
+
+def require_cron(x_cron_secret):
     if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET.encode(), (x_cron_secret or '').encode('latin-1')):
         raise HTTPException(403, 'Secret de planification invalide.')
+
+
+def cron_snapshot(x_cron_secret: str | None = Header(default=None)):
+    require_cron(x_cron_secret)
+    return daily_snapshot(automatic=True)
+
+
+def cron_check(x_cron_secret: str | None = Header(default=None)):
+    require_cron(x_cron_secret)
     return check_alerts(automatic=True)

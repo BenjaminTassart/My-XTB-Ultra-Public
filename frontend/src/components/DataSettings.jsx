@@ -4,9 +4,9 @@ import { api } from '../api.js'
 
 const options = {
   favorites: ['Les favoris', 'Les favoris seront supprimés sur tous tes appareils.'],
-  positions: ['Les positions', 'Les positions, leurs opérations et les valorisations seront supprimées. Les alertes seront conservées.'],
+  positions: ['Les positions', 'Les positions, leurs opérations, les liquidités et les valorisations seront supprimées. Les alertes seront conservées.'],
   alerts: ['Les alertes', 'Toutes les alertes et leur historique d’envoi seront supprimés.'],
-  personal: ['Toutes les données personnelles', 'Favoris, positions, opérations, valorisations, alertes, résumés IA et abonnements aux notifications seront supprimés sur tous tes appareils. Les quotas et les données de marché sont conservés.'],
+  personal: ['Toutes les données personnelles', 'Favoris, positions, opérations, liquidités, valorisations, alertes, résumés IA et abonnements aux notifications seront supprimés sur tous tes appareils. Les quotas et les données de marché sont conservés.'],
 }
 export default function DataSettings({ onDeleted }) {
   const [scope, setScope] = useState('favorites')
@@ -35,7 +35,7 @@ export default function DataSettings({ onDeleted }) {
     } catch (e) { setMessage(e.message) } finally { setBusy(false) }
   }
   return <div className="card pad">
-    <p>Exporter les favoris, positions, opérations, valorisations, alertes et résumés IA dans un fichier JSON, sans clé API ni code d’accès.</p>
+    <p>Exporter les favoris, positions, opérations, liquidités, valorisations, alertes et résumés IA dans un fichier JSON, sans clé API ni code d’accès.</p>
     <button className="btn" disabled={busy} onClick={exportData}>Exporter mes données</button>
     <p className="muted">Conserve le fichier en lieu sûr : il contient ton portefeuille. Cet export ne remplace pas une sauvegarde complète de la base. Il n’y a pas encore d’import automatique.</p>
     <button className="btn danger" disabled={busy} onClick={() => { setOpen(!open); setConfirm('') }}>Supprimer des données…</button>

@@ -21,7 +21,7 @@ def router(require_code):
         # Une lecture en transaction, sans appel fournisseur ni secrets de connexion.
         with db.engine.begin() as c:
             data = {name: [dict(row) for row in c.execute(select(table)).mappings()]
-                    for name, table in [('favorites', db.favorites), ('positions', db.positions), ('ledger', db.ledger), ('valuations', db.valuations), ('alerts', db.alerts)]}
+                    for name, table in [('favorites', db.favorites), ('positions', db.positions), ('ledger', db.ledger), ('cash', db.cash), ('cash_values', db.cash_values), ('valuations', db.valuations), ('alerts', db.alerts)]}
             summaries = c.execute(select(db.cache.c.key, db.cache.c.payload, db.cache.c.fetched_at)
                                   .where(db.cache.c.key.like('summary:%'))).mappings()
             data['summaries'] = [{'key': row['key'], 'value': json.loads(row['payload']),
@@ -39,6 +39,8 @@ def router(require_code):
                 if body.scope in ('favorites', 'personal'):
                     c.execute(delete(db.favorites))
                 if body.scope in ('positions', 'personal'):
+                    c.execute(delete(db.cash))
+                    c.execute(delete(db.cash_values))
                     c.execute(delete(db.ledger))
                     c.execute(delete(db.valuations))
                     c.execute(delete(db.positions))

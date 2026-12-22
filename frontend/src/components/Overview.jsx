@@ -9,7 +9,10 @@ function date(day, options = { dateStyle: 'medium' }) {
 export function Balance({ items, currency }) {
   const id = useId()
   const [selected, select] = useState(null)
-  const points = timeline(items)
+  const [titlesOnly, setTitlesOnly] = useState(false)
+  const totals = items.filter(i => i.net_value != null)
+  const net = !titlesOnly && totals.length > 0
+  const points = timeline(net ? totals.map(i => ({ ...i, value: i.net_value })) : items)
   const point = points.find(p => p.day === selected) || points.at(-1)
   if (!point) return <div className="intro">
     <strong>Suis la valeur de tes titres</strong>
@@ -17,8 +20,11 @@ export function Balance({ items, currency }) {
   </div>
   const path = points.map(p => p.x + ',' + p.y).join(' ')
   return <>
+    {totals.length > 0 && <button className="chip" onClick={() => setTitlesOnly(v => !v)}>
+      {net ? 'Afficher les titres seuls' : 'Inclure les liquidités suivies'}
+    </button>}
     <div className="price">{money(point.value, currency)}</div>
-    <div className="muted">Relevé du {date(point.day)} · hors espèces</div>
+    <div className="muted">Relevé du {date(point.day)} · {net ? 'avec liquidités suivies' : 'hors espèces'}</div>
     {points.length > 1 ? <>
       <svg className="balance" viewBox="0 0 500 126" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id={id} x2="0" y2="1">
@@ -36,7 +42,7 @@ export function Balance({ items, currency }) {
           {points.slice().reverse().map(p => <option key={p.day} value={p.day}>{date(p.day)}</option>)}
         </select>
       </label>
-      <small className="muted">Depuis le {date(points[0].day)} · achats et ventes inclus</small>
+      <small className="muted">Depuis le {date(points[0].day)} · {net ? 'versements et retraits inclus' : 'achats et ventes inclus'}</small>
     </> : <p className="muted">Le graphique apparaîtra au deuxième jour enregistré.</p>}
   </>
 }

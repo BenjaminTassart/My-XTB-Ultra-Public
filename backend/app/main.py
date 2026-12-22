@@ -17,7 +17,7 @@ from .errors import ProviderError
 
 
 logger = logging.getLogger("uvicorn.error.xtb")
-TASKS = {"/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
+TASKS = {"/api/tasks/valuation": "valuation", "/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
 
 
 @asynccontextmanager
@@ -159,6 +159,7 @@ def get_news():
 
 
 app.include_router(portfolio.router(require_code, clean_symbol))
+app.post('/api/tasks/valuation')(portfolio.cron_snapshot)
 app.post('/api/tasks/check-alerts')(portfolio.cron_check)
 
 
