@@ -26,6 +26,17 @@ def restore(source):
         for name, table in tables.items():
             if data['tables'][name]:
                 c.execute(insert(table), data['tables'][name])
+        # Vérifier avant validation de la transaction, indépendamment de l'ordre SQL.
+        for name, table in tables.items():
+            keys = tuple(table.primary_key.columns.keys())
+
+            def identity(row):
+                return tuple(row[k] for k in keys)
+
+            expected = {identity(row): row for row in data['tables'][name]}
+            actual = {identity(row): dict(row) for row in c.execute(select(table)).mappings()}
+            if actual != expected:
+                raise ValueError('Contenu restauré différent pour la table ' + name)
 
 
 if __name__ == '__main__':

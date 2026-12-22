@@ -36,6 +36,10 @@ def check(provider):
 _search = ContextVar('search_budget', default=None)
 
 
+def screening():
+    return _search.get() is not None
+
+
 @contextmanager
 def search_budget(reserve):
     budget = {'reserve': reserve, 'calls': 0}

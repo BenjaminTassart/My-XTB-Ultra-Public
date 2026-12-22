@@ -83,7 +83,10 @@ Dans les variables GitHub Actions, définir `XTB_BASE_URL` avec l’origine HTTP
 indique le même commit que GitHub via `RENDER_GIT_COMMIT`. Il contrôle aussi la réponse
 401 sans session et le chargement de la page principale. Il fonctionne sans code d’accès.
 La vérification peut aussi être lancée manuellement depuis Actions sur `main`.
-Sans URL configurée, elle est ignorée. Elle ne déclenche aucun déploiement.
+Sur le dépôt d’origine, le contrôle public utilise par défaut https://my-xtb-ultra.onrender.com.
+Sur les forks, il faut définir l’URL. Le contrôle ne déclenche aucun déploiement.
+Le job configuration signale les prérequis absents dans le résumé GitHub Actions.
+Il ne vérifie ni la validité des secrets ni la réception des notifications.
 
 ## Alertes et recherche planifiées
 
@@ -97,6 +100,8 @@ sur main. Dans Paramètres, vérifier l’heure et le résultat du traitement.
 | --- | --- |
 | `/api/tasks/check-alerts` | Aux minutes 07 et 37 de 7 h à 21 h incluses |
 | `/api/tasks/refresh-screener` | À 15 h 19 et 18 h 19 |
+
+La recherche abandonne les cours périmés et les capitalisations inutilisables avant de demander les ratios. Elle réserve le secours Twelve Data aux autres fonctionnalités.
 
 Les deux passages de recherche visent la séance américaine. Chaque lot de cinq titres réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Un traitement avec avertissements et sans aucune mise à jour du screener fait échouer le contrôle GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
 
@@ -148,7 +153,7 @@ Le compte AWS utilisé doit seulement pouvoir écrire sous le préfixe `xtb/`.
   Vérifier la présence de l’objet et tester une restauration depuis la copie distante.
 
 Chaque jour à 03 h 41 UTC, le workflow produit le JSON, teste sa restauration dans SQLite
-puis envoie la copie avec chiffrement côté serveur. Aucun fichier de sauvegarde n’est publié
+puis compare toutes les lignes avant validation et envoi de la copie avec chiffrement côté serveur. Aucun fichier de sauvegarde n’est publié
 dans les artefacts GitHub. Les copies temporaires sont supprimées à la fin de la tâche.
 
 ## Tests et maintenance
