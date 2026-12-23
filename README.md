@@ -116,7 +116,7 @@ Définir ensuite `XTB_TASKS_ENABLED` à `true`. Le workflow utilise alors l’en
 
 La recherche abandonne les cours périmés et les capitalisations inutilisables avant de demander les ratios. Elle réserve le secours Twelve Data aux autres fonctionnalités.
 
-Les deux passages de recherche visent la séance américaine. Chaque lot réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Un traitement avec avertissements et sans aucune mise à jour du screener fait échouer le contrôle GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
+Les deux passages de recherche visent la séance américaine. Chaque lot réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Quand il reste moins de quatre appels, la recherche privilégie les titres dont les données en cache permettent de terminer le traitement. Si aucun ne convient, le contrôle signale un report sans toucher aux titres. Un échec fournisseur sans mise à jour reste une erreur GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
 
 Ces horaires sont indicatifs. Ils ne suivent ni les jours fériés ni les changements d’heure.
 Ajuster la fréquence aux quotas. Une réponse HTTP 200 peut comporter des avertissements.

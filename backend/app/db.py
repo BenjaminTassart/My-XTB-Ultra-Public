@@ -122,17 +122,29 @@ def usage_set(provider, n):
             c.execute(insert(usage).values(provider=provider, day=today(), count=n))
 
 
-def increment(provider, n=1, limit=None):
+def increment(provider, n=1, limit=None, search_limit=None):
     """Réservation journalière en une seule écriture, y compris au premier appel."""
     if limit is not None and n > limit:
         return False
-    statement = upsert(usage).values(provider=provider, day=today(), count=n)
+    day = today()
+    statement = upsert(usage).values(provider=provider, day=day, count=n)
     statement = statement.on_conflict_do_update(
         index_elements=[usage.c.provider, usage.c.day],
         set_={'count': usage.c.count + n},
         where=usage.c.count + n <= limit if limit is not None else None)
     with engine.begin() as c:
-        return c.execute(statement.returning(usage.c.count)).scalar_one_or_none() is not None
+        # Une seule transaction réserve les deux compteurs, même entre processus.
+        if search_limit is not None:
+            search = upsert(usage).values(provider='screener', day=day, count=n)
+            search = search.on_conflict_do_update(
+                index_elements=[usage.c.provider, usage.c.day], set_={'count': usage.c.count + n},
+                where=usage.c.count + n <= search_limit)
+            if n > search_limit or c.execute(search.returning(usage.c.count)).scalar_one_or_none() is None:
+                return False
+        if c.execute(statement.returning(usage.c.count)).scalar_one_or_none() is None:
+            c.rollback()
+            return False
+        return True
 
 
 def usage_add(provider, n=1):

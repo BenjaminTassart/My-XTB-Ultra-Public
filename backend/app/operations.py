@@ -40,7 +40,9 @@ def track(name):
                     status = None
                 else:
                     status = "warning" if result.get("warnings") else "ok"
-                    counts = {k: result[k] for k in ("updated", "attempted", "denied", "calls", "triggered", "sent", "deferred")
+                    if result.get("budget_deferred"):
+                        status = "deferred"
+                    counts = {k: result[k] for k in ("updated", "attempted", "denied", "calls", "remaining", "triggered", "sent", "deferred")
                               if type(result.get(k)) is int}
                 return result
             finally:

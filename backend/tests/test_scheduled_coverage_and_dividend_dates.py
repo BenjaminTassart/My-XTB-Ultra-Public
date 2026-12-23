@@ -24,7 +24,7 @@ def test_replace_four_denials_within_budget(client, monkeypatch):
     assert result['updated'] == 4 and result['calls'] == 20
     state = operations.latest('task:auto:')['screener']
     assert state['status'] == 'warning'
-    assert state['counts'] == dict(updated=4, attempted=8, denied=4, calls=20)
+    assert state['counts'] == dict(updated=4, attempted=8, denied=4, calls=20, remaining=20)
     assert screener.refresh()['calls'] == 20
     assert db.usage_get('screener') == 40
 

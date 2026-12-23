@@ -36,7 +36,7 @@ export default function Settings({ onLogout, onDataChanged }) {
         {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche', valuation: 'Valorisation quotidienne' }).map(([id, label]) => {
           const task = tasks[id]
           const auto = automated[id]
-          const state = { ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
+          const state = { deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
           return <p key={id}><strong>{label}</strong><br />{task
             ? state[task.status] + ' · ' + new Date(task.at * 1000).toLocaleString('fr-FR')
             : 'Aucune exécution enregistrée'}<br />
@@ -44,7 +44,7 @@ export default function Settings({ onLogout, onDataChanged }) {
               ? state[auto.status] + ' · ' + new Date(auto.at * 1000).toLocaleString('fr-FR')
               : 'Aucun appel enregistré'}</small>
             {auto?.overdue && <><br /><strong className="down">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).</strong></>}
-            {auto?.counts?.attempted != null && <><br /><small>{auto.counts.updated} titre(s) actualisé(s) sur {auto.counts.attempted} · {auto.counts.denied} refus · {auto.counts.calls} appel(s) FMP</small></>}
+            {auto?.counts?.attempted != null && <><br /><small>{auto.counts.updated} titre(s) actualisé(s) sur {auto.counts.attempted} · {auto.counts.denied} refus · {auto.counts.calls} appel(s) FMP{auto.counts.remaining != null && ' · ' + auto.counts.remaining + ' restant(s) après ce passage'}</small></>}
           </p>
         })}
       </div>
