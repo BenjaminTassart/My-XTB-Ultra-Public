@@ -17,12 +17,22 @@ export default function App() {
   const [auth, setAuth] = useState('checking') // checking | needcode | ok | down
   const [tab, setTab] = useState(currentTab)
   const [intent, setIntent] = useState(null)
+  function openSheet(value) {
+    // Une entrée transitoire permet de fermer la fiche sans quitter la liste.
+    if (!history.state?.stockSheet) history.pushState({ stockSheet: true }, '')
+    setSymbol(value)
+  }
+  function closeSheet() {
+    if (history.state?.stockSheet) history.back()
+    else setSymbol(null)
+  }
   function go(next, target = null) {
     if (next !== tab) {
       const url = new URL(location.href)
       if (next === 'home') url.searchParams.delete('tab')
       else url.searchParams.set('tab', next)
-      history.pushState(null, '', url)
+      if (history.state?.stockSheet) history.replaceState(null, '', url)
+      else history.pushState(null, '', url)
     }
     setIntent(target)
     setSymbol(null)
@@ -89,12 +99,12 @@ export default function App() {
       <Nav tab={tab} onChange={go} />
       <main className={tab === 'home' ? 'main wide' : 'main'}>
         {quotaMsg && <div className="banner" role="alert">{quotaMsg}</div>}
-        {tab === 'home' && <Home version={favVersion} onOpen={setSymbol} go={go} />}
-        {tab === 'search' && <Search onOpen={setSymbol} />}
+        {tab === 'home' && <Home version={favVersion} onOpen={openSheet} go={go} />}
+        {tab === 'search' && <Search onOpen={openSheet} />}
         {tab === 'portfolio' && <Portfolio intent={intent} />}
         {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setSymbol(null); setIntent(null); setLoginError(''); setAuth('needcode') }} />}
       </main>
-      {symbol && <StockSheet symbol={symbol} onStart={(kind, currency) => go('portfolio', { symbol, kind, currency })} onClose={() => setSymbol(null)} onFavoritesChanged={refreshFavs} />}
+      {symbol && <StockSheet symbol={symbol} onStart={(kind, currency) => go('portfolio', { symbol, kind, currency })} onClose={closeSheet} onFavoritesChanged={refreshFavs} />}
     </div>
   )
 }

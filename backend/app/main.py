@@ -1,4 +1,5 @@
 """API My XTB Ultra (FastAPI). Sert aussi l'interface compilee en production."""
+from datetime import date
 import logging
 import os
 import re
@@ -14,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from . import catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
 from .errors import ProviderError
+from .tasks import router as tasks_router
 
 
 logger = logging.getLogger("uvicorn.error.xtb")
@@ -31,6 +33,7 @@ async def lifespan(_):
 app = FastAPI(title="My XTB Ultra", lifespan=lifespan)
 
 app.include_router(auth_router)
+app.include_router(tasks_router)
 
 
 @app.middleware("http")
@@ -146,10 +149,14 @@ def get_history(symbol: str):
 
 
 @app.get("/api/fx", dependencies=[Depends(require_code)])
-def get_fx(frm: str = Query(alias="from"), to: str = Query()):
+def get_fx(frm: str = Query(alias="from"), to: str = Query(), day: date | None = None):
     frm, to = frm.strip().upper(), to.strip().upper()
     if not (CURRENCY_RE.match(frm) and CURRENCY_RE.match(to)):
         raise HTTPException(status_code=400, detail=error_body("invalide", "Devise invalide.")["detail"])
+    if day is not None:
+        if not date(1999, 1, 4) <= day <= date.fromisoformat(db.today()):
+            raise HTTPException(422, 'Date de change hors limites.')
+        return service.historical_fx(frm, to, day)
     return service.get_fx(frm, to)
 
 
@@ -159,14 +166,11 @@ def get_news():
 
 
 app.include_router(portfolio.router(require_code, clean_symbol))
-app.post('/api/tasks/valuation')(portfolio.cron_snapshot)
-app.post('/api/tasks/check-alerts')(portfolio.cron_check)
 
 
 app.include_router(results.router(require_code, clean_symbol))
 
 app.include_router(screener.router(require_code))
-app.post('/api/tasks/refresh-screener')(screener.cron_refresh)
 
 app.include_router(data_management.router(require_code))
 

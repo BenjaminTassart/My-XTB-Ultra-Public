@@ -40,3 +40,21 @@ test('le change et le mouvement du titre se compensent', () => {
   assert.equal(attribution(p, 0), null)
   assert.equal(attribution({ ...p, stale: true }, 0.9), null)
 })
+test('conversion des apports et retraits étrangers sans créer de gain', () => {
+  const d = data(entry('DEPOSIT', end, 100, 'USD'), entry('WITHDRAW', end, 20, 'USD'))
+  const key = 'USD:' + end
+  assert.equal(performance(rows(1072), d).missing, key)
+  const r = performance(rows(1072), d, { [key]: { rate: 0.9 } })
+  near(r.twr, 0)
+  near(r.xirr, 0)
+  near(r.gain, 0)
+})
+test('une correction du journal coupe la période sans fausser les relevés suivants', () => {
+  const values = rows(1100)
+  values[1].verified = false
+  assert.ok(performance(values, data()).reason)
+  values.push({ day: '2027-01-01', net_value: 1210, verified: true })
+  const r = performance(values, data())
+  assert.equal(r.start, end)
+  near(r.twr, 0.1)
+})

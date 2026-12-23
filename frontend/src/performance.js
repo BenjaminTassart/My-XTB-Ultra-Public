@@ -19,7 +19,7 @@ function annualReturn(flows) {
   return Math.abs(high) < 1e-12 ? 0 : high
 }
 
-export function performance(items, data) {
+export function performance(items, data, rates = {}) {
   const openings = data.cash.filter(e => e.kind === 'OPEN')
   const units = new Set(openings.map(e => e.currency))
   if (!units.size || data.items.some(p => !units.has(p.currency === 'GBX' ? 'GBP' : p.currency)))
@@ -27,7 +27,11 @@ export function performance(items, data) {
   if (data.items.some(p => !p.purchase_date))
     return { reason: 'Renseigne la date de chaque achat pour calculer la performance.' }
   const since = openings.map(e => e.day).sort().at(-1)
-  const rows = items.filter(i => i.day >= since).sort((a, b) => a.day.localeCompare(b.day))
+  const ordered = items.filter(i => i.day >= since).sort((a, b) => a.day.localeCompare(b.day))
+  const lastInvalid = ordered.findLastIndex(i => i.verified === false || i.verified === null)
+  const rows = ordered.slice(lastInvalid + 1)
+  if (lastInvalid >= 0 && rows.length < 2)
+    return { reason: 'Deux relevés vérifiés sont nécessaires après une correction ou un ancien relevé non vérifiable.' }
   if (rows.length < 2 || rows.some(i => !Number.isFinite(i.net_value)))
     return { reason: 'Il faut au moins deux relevés avec liquidités depuis le dernier solde initial.' }
   const first = rows[0], last = rows.at(-1)
@@ -36,13 +40,15 @@ export function performance(items, data) {
   const dates = new Map(rows.map(r => [r.day, { incoming: 0, outgoing: 0 }]))
   for (const e of data.cash) {
     if (e.kind === 'OPEN' || e.day <= first.day || e.day > last.day) continue
-    if (e.currency !== data.currency)
-      return { reason: 'Un flux en devise étrangère nécessite son taux historique.' }
+    const key = e.currency + ':' + e.day
+    const rate = e.currency === data.currency ? 1 : rates[key]?.rate
+    if (!Number.isFinite(rate) || rate <= 0)
+      return { reason: 'Taux historique requis pour le ' + e.day + ' (' + e.currency + ').', missing: key }
     if (!dates.has(e.day))
       return { reason: 'Un relevé manque le jour d’un dépôt ou d’un retrait.' }
     const daily = dates.get(e.day)
-    if (e.kind === 'DEPOSIT') daily.incoming += Number(e.amount)
-    else daily.outgoing += Number(e.amount)
+    if (e.kind === 'DEPOSIT') daily.incoming += Number(e.amount) * rate
+    else daily.outgoing += Number(e.amount) * rate
   }
   let factor = 1, net = 0
   const flows = new Map([[first.day, -first.net_value]])

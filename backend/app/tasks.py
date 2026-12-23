@@ -1,0 +1,73 @@
+"""Authentification réservée aux trois traitements automatiques."""
+import os
+import re
+import secrets
+
+import jwt
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+
+from . import config, portfolio, screener
+
+HOST = "my-xtb-ultra.onrender.com"
+ISSUER = "https://token.actions.githubusercontent.com"
+REPO = "BenjaminTassart/My-XTB-Ultra-Public"
+REF = "refs/heads/main"
+WORKFLOW = f"{REPO}/.github/workflows/tasks.yml@{REF}"
+KEYS = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks", timeout=5)
+
+
+def github_task(token: str, path: str) -> bool:
+    # Une copie de l'application sur un autre service ne doit pas faire confiance à ce dépôt.
+    revision = os.getenv("RENDER_GIT_COMMIT", "")
+    if os.getenv("RENDER_EXTERNAL_HOSTNAME") != HOST or not re.fullmatch("[a-f0-9]{40}", revision):
+        return False
+    if not token or len(token) > 8192:
+        return False
+    try:
+        # Seul le jeu de clés de GitHub est utilisé, avec le cache et le délai de rotation de PyJWT.
+        key = KEYS.get_signing_key_from_jwt(token)
+        claims = jwt.decode(
+            token, key.key, algorithms=["RS256"], issuer=ISSUER, audience=f"https://{HOST}{path}",
+            options={"require": ["exp", "nbf", "iat", "sub"], "strict_aud": True},
+        )
+    except (jwt.PyJWTError, ValueError, TypeError, RecursionError):
+        return False
+    return (
+        claims.get("repository_id") == "1440292021"
+        and claims.get("repository_owner_id") == "189707154"
+        and claims.get("repository") == REPO
+        and claims.get("ref") == REF
+        and claims.get("sha") == revision
+        and claims.get("workflow_ref") == WORKFLOW
+        and claims.get("job_workflow_ref", WORKFLOW) == WORKFLOW
+        and claims.get("event_name") in ("schedule", "workflow_dispatch", "push")
+    )
+
+
+def require_task(request: Request, x_cron_secret: str | None = Header(default=None)):
+    if config.CRON_SECRET and x_cron_secret and secrets.compare_digest(
+        config.CRON_SECRET.encode(), x_cron_secret.encode("latin-1")
+    ):
+        return
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and github_task(token, request.url.path):
+        return
+    raise HTTPException(403, "Accès au traitement refusé.")
+
+
+router = APIRouter(prefix="/api/tasks", dependencies=[Depends(require_task)])
+
+
+@router.post("/valuation")
+def cron_snapshot():
+    return portfolio.daily_snapshot(automatic=True)
+
+
+@router.post("/check-alerts")
+def cron_check():
+    return portfolio.check_alerts(automatic=True)
+
+
+@router.post("/refresh-screener")
+def cron_refresh():
+    return screener.refresh(automatic=True)

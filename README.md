@@ -58,7 +58,7 @@ Sans clé, les fonctions correspondantes restent indisponibles. Ne jamais publie
 | `SEC_USER_AGENT` | Nom de l’application et adresse de contact pour les comptes SEC |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_LIMIT` | Résumés à la demande, 10 appels par défaut. Choisir un modèle accessible au compte |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Paire de clés Web Push et contact de type mailto |
-| `CRON_SECRET` | Secret aléatoire distinct du code d’accès, identique sur Render et le planificateur |
+| `CRON_SECRET` | Facultatif pour GitHub OIDC. Pour les autres planificateurs, secret aléatoire distinct du code d’accès, identique sur Render et le planificateur |
 | `SCREENER_EXTRA_SYMBOLS` | Symboles américains supplémentaires séparés par des virgules, par exemple AMD,INTC |
 
 Le navigateur reçoit un cookie HttpOnly, SameSite Strict et Secure en production, valable
@@ -90,16 +90,29 @@ Il ne vérifie ni la validité des secrets ni la réception des notifications.
 
 ## Tâches planifiées
 
-Le serveur peut dormir entre deux requêtes. Le workflow `tasks.yml` reste désactivé
-tant que la variable GitHub Actions `XTB_TASKS_ENABLED` ne vaut pas `true`.
-Configurer d’abord la variable `XTB_BASE_URL` avec l’origine HTTPS sans chemin
-et le secret GitHub Actions `CRON_SECRET`. Utiliser l’onglet Actions pour lancer un essai
-sur main. Dans Paramètres, vérifier l’heure et le résultat du traitement.
+Sur le dépôt d’origine, les tâches sont actives par défaut sur `main`. Pour les suspendre,
+définir la variable GitHub Actions `XTB_TASKS_ENABLED` à `false`. Le workflow attend que
+`my-xtb-ultra.onrender.com` serve le commit attendu avant de demander un jeton GitHub
+OIDC à durée limitée, propre à chaque route. Le serveur vérifie la signature, le dépôt,
+son propriétaire, le workflow `tasks.yml`, la branche et le commit déployé. Ce mode est
+limité à cette adresse Render et ne requiert aucun secret dans GitHub.
 
-| Requête POST avec l’en-tête X-Cron-Secret | Fréquence prévue, du lundi au vendredi en UTC |
+Dans Actions → Tâches planifiées, choisir `main` et le traitement à lancer. Pour vérifier
+les trois traitements ensemble après une modification de `tasks.yml` sur le dépôt
+d’origine, inclure `[run-tasks]` dans le message du commit qui arrive sur `main`.
+Ces exécutions sont réelles et utilisent les quotas habituels. Consulter **Paramètres →
+Santé des traitements** pour vérifier l’heure et le résultat de chaque passage.
+
+Sur une copie du dépôt, définir `XTB_BASE_URL` avec l’origine HTTPS sans chemin, puis
+configurer le même `CRON_SECRET` sur le serveur et dans les secrets GitHub Actions.
+Définir ensuite `XTB_TASKS_ENABLED` à `true`. Le workflow utilise alors l’en-tête
+`X-Cron-Secret`.
+
+| Requête POST | Fréquence prévue en UTC |
 | --- | --- |
-| `/api/tasks/check-alerts` | Aux minutes 07 et 37 de 7 h à 21 h incluses |
-| `/api/tasks/refresh-screener` | À 15 h 19 et 18 h 19 |
+| `/api/tasks/check-alerts` | Du lundi au vendredi, aux minutes 07 et 37 de 7 h à 21 h incluses |
+| `/api/tasks/refresh-screener` | Du lundi au vendredi à 15 h 19 et 18 h 19 |
+| `/api/tasks/valuation` | Tous les jours à 22 h 17 |
 
 La recherche abandonne les cours périmés et les capitalisations inutilisables avant de demander les ratios. Elle réserve le secours Twelve Data aux autres fonctionnalités.
 
@@ -228,6 +241,6 @@ La courbe avec liquidités commence au premier relevé qui en contient. Les vers
 
 ## Étape 13 — Première version des rendements
 
-Dans l’historique, le calcul commence au premier relevé complet depuis la dernière initialisation d’une devise. Les montants des relevés doivent intégrer toutes les opérations de leur journée. Après une correction rétroactive, les anciens relevés restent inchangés et les résultats peuvent être faussés. Les flux du premier jour sont déjà compris dans le capital de départ. Le TWR enchaîne les rapports (valeur finale + retraits) / (valeur initiale + dépôts). Le XIRR utilise les jours réels sur une base de 365 jours. Il est masqué pour les flux à plusieurs changements de signe ou en dehors de la plage de résolution.
+Dans l’historique, le calcul commence au premier relevé complet depuis la dernière initialisation d’une devise. Les montants des relevés doivent intégrer toutes les opérations de leur journée. Chaque nouveau relevé conserve une empreinte du journal à sa date. Après une correction rétroactive, les relevés concernés restent visibles et sont signalés. Les rendements reprennent après le dernier relevé modifié ou non vérifiable. Les anciens cours ne sont pas reconstruits. Les flux du premier jour sont déjà compris dans le capital de départ. Le TWR enchaîne les rapports (valeur finale + retraits) / (valeur initiale + dépôts). Le XIRR utilise les jours réels sur une base de 365 jours. Il est masqué pour les flux à plusieurs changements de signe ou en dehors de la plage de résolution.
 
-La simulation par lot demande le taux d’achat exprimé dans la devise affichée. Elle compare la valeur actuelle à la même position au taux d’achat. Ce taux est temporaire. La conversion historique automatique des dépôts et retraits étrangers reste à implémenter.
+La simulation par lot demande le taux d’achat exprimé dans la devise affichée. Elle compare la valeur actuelle à la même position au taux d’achat. Ce taux est temporaire. À l’ouverture de l’historique, les dépôts et retraits étrangers sont convertis avec les taux historiques de référence Frankfurter. Le dernier taux disponible à la date du flux est accepté dans une limite de sept jours. Toute donnée absente ou périmée bloque le calcul. Le taux de référence d’un achat daté peut aussi être chargé et remplacé par le taux réel du courtier.

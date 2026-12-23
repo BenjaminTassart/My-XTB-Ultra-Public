@@ -279,9 +279,10 @@ def fmp_history(symbol):
 
 
 # ------------------------------------------------------------------ taux de change (Frankfurter / BCE)
-def fx_rate(frm, to):
+def fx_rate(frm, to, day=None):
+    url = FX_URL if day is None else FX_URL.rsplit('/', 1)[0] + '/' + day.isoformat()
     try:
-        r = runtime.request('fx', network.get, FX_URL, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
+        r = runtime.request('fx', network.get, url, params={"base": frm, "symbols": to}, timeout=TIMEOUT)
     except requests.RequestException as e:
         raise ProviderError("reseau", "fx", "Taux de change indisponible pour le moment.") from e
     if r.status_code in (404, 422):

@@ -69,6 +69,22 @@ def get_history(symbol):
     return {"symbol": symbol, **data, "points": points, "stale": stale}
 
 
+def historical_fx(frm, to, day):
+    if frm == to:
+        return dict(rate=1.0, date=day.isoformat(), stale=False, to=to, **{'from': frm})
+
+    def checked(data):
+        result = validation.check_fx(data, frm, to)
+        if not 0 <= (day - validation.day(result['date'])).days <= 7:
+            raise ProviderError('reseau', 'fx', 'Date du taux historique incompatible.')
+        return result
+
+    key = f'fx:history:{frm}:{to}:{day.isoformat()}'
+    ttl = TTL_FX if day == validation.today() else 30 * 86400
+    data, stale = cached(key, ttl, lambda: checked(providers.fx_rate(frm, to, day)))
+    return {**checked(data), 'stale': stale}
+
+
 def get_fx(frm, to):
     if frm == to:
         return {"from": frm, "to": to, "rate": 1.0, "date": None}

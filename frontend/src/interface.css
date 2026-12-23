@@ -3,7 +3,7 @@
 html { scroll-padding-block: 20px 104px; }
 .main.wide { max-width: 1160px; }
 .nav-brand svg { color: var(--accent); margin-right: 10px; vertical-align: middle; }
-.nav-item.active, .seg button.active { background: var(--tint); border-color: transparent; color: var(--accent); font-weight: 600; }
+.nav-item.active, .seg button.active { background: var(--tint); border-color: var(--outline); color: var(--accent); font-weight: 600; }
 .nav-item:hover { color: var(--accent); }
 .btn.primary { background: #f0bf79; border-color: #f0bf79; color: #281906; }
 .btn, .chip, .nav-item { transition: background-color .15s, color .15s; }
@@ -70,7 +70,6 @@ button:disabled { cursor: default; opacity: .55; }
   .dashboard .link { font-size: 13px; min-height: 44px; }
   .wide h1 { font-size: 26px; }
   .watch .logo { width: 36px; height: 36px; }
-  .nav-item.active { box-shadow: inset 0 2px var(--accent); }
   .dashboard .head-row { gap: 8px; }
   .dashboard .head-row h2 { font-size: 16px; }
 }
@@ -82,4 +81,28 @@ button:disabled { cursor: default; opacity: .55; }
 @media (max-width: 360px) {
   .watch .row .logo { display: none; }
   .watch .head-row { gap: 5px; }
+}
+
+/* Laisser au prix sa largeur naturelle avant de tronquer le nom. */
+.watch .row-end { max-width: 62%; overflow-wrap: anywhere; }
+.watch .row-title { overflow-wrap: anywhere; }
+
+/* Les tablettes avec souris doivent aussi rester utilisables au toucher. */
+button, select, summary, input:not([type=checkbox], [type=radio]), input::file-selector-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.seg { gap: 8px; }
+
+/* Sur petit écran, réserver la largeur nécessaire aux nombres et libellés. */
+.sheet .grid { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.sheet .stat { min-width: 0; overflow-wrap: anywhere; }
+.chart .axis { font-size: 12px; }
+.chart-info { min-height: 2.6em; overflow-wrap: anywhere; }
+.row-title, .row-main small { overflow-wrap: anywhere; }
+@media (max-width: 400px) {
+  .catalog-filters { grid-template-columns: 1fr; }
+  .main > .row { flex-wrap: wrap; }
+  .main > .row .row-main { flex: 1 1 7em; }
+  .main > .row .row-end { margin-left: auto; max-width: 100%; }
 }
