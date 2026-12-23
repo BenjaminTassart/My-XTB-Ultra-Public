@@ -315,3 +315,9 @@ Dans Portefeuille → Créer une alerte, choisir « Variation journalière », l
 Le contrôle utilise les règles de fraîcheur habituelles. Une variation absente ou invalide suspend le contrôle. En mode récurrent, le réarmement nécessite une nouvelle observation qui ne satisfait plus la condition. Le changement de date seul ne réarme pas l’alerte. L’historique conserve le cours et la variation observée. Le mode économique ne compare pas une variation à un prix et vérifie ces alertes à chaque passage, avec le cache habituel.
 
 Les anciennes alertes restent à seuil fixe. Le format de sauvegarde v6 ajoute daily et daily_change aux alertes et à leur historique. Les versions antérieures sont restaurées avec des seuils fixes.
+
+## Étape 19.1 — Classement des lots par portefeuille
+
+Les lots existants et les nouveaux achats sont classés dans « Principal ». Dans Positions, ouvrir « Portefeuille » pour attribuer un lot à un nom existant ou en créer un. Le filtre affiche les lots du portefeuille choisi et la valeur de ses titres hors liquidités. Un portefeuille sans lot disparaît de la liste. Une valorisation manquante rend le sous-total indisponible.
+
+Le classement est partagé entre appareils et figure dans les exports et sauvegardes v7. Il ne modifie ni les mouvements ni les valorisations historiques. Les soldes, prévisions, alertes et tableaux de bord restent communs à tous les lots.

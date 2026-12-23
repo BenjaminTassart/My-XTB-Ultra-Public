@@ -363,6 +363,13 @@ def dashboard(browser, width):
     page.get_by_text("Cours observé 642,125 EUR", exact=False).wait_for()
     page.get_by_text("MC.PA ≥ 640 EUR", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.route("**/api/positions/0/portfolio", lambda route: route.fulfill(json={"portfolio_name": route.request.post_data_json["name"]}))
+    page.get_by_text("Portefeuille · Principal", exact=True).first.click()
+    page.get_by_label("Portefeuille existant ou nouveau").first.fill("PEA")
+    page.get_by_role("button", name="Déplacer ce lot").click()
+    page.get_by_text("Valeur des titres · 600,00", exact=False).wait_for()
+    assert page.get_by_role("button", name="Alerte en % sur RUI.PA").count() == 0
+    page.get_by_role("combobox", name="Filtrer les positions").select_option("")
     page.get_by_role("button", name="Alerte en % sur MC.PA").click()
     page.locator(".portfolio-form").get_by_role("button", name="10 %", exact=True).click()
     page.get_by_text("Seuil fixe 540 EUR").wait_for()

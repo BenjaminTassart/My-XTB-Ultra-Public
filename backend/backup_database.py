@@ -17,7 +17,7 @@ def backup(destination):
         with conn.begin():
             tables = {table.name: [dict(r) for r in conn.execute(select(table)).mappings()]
                       for table in db.metadata.sorted_tables}
-    payload = json.dumps({'format': 'my-xtb-ultra-full-backup', 'version': 6,
+    payload = json.dumps({'format': 'my-xtb-ultra-full-backup', 'version': 7,
                           'created_at': datetime.now(timezone.utc).isoformat(), 'tables': tables},
                          ensure_ascii=False, indent=2)
     with output.open('x', encoding='utf-8') as f:

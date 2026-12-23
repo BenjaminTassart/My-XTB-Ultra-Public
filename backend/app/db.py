@@ -48,6 +48,8 @@ def ping():
 def init():
     with engine.begin() as conn:
         metadata.create_all(conn)
+        if 'portfolio_name' not in {col['name'] for col in inspect(conn).get_columns('positions')}:
+            conn.exec_driver_sql("ALTER TABLE positions ADD COLUMN portfolio_name VARCHAR(48) NOT NULL DEFAULT 'Principal'")
         columns = {col['name'] for col in inspect(conn).get_columns('alerts')}
         # Les alertes antérieures restent à usage unique, même si déjà déclenchées.
         if 'recurring' not in columns:
@@ -152,6 +154,7 @@ def usage_add(provider, n=1):
 
 # Étape 3 : données personnelles persistantes.
 positions = Table('positions', metadata,
+    Column('portfolio_name', String(48), nullable=False, server_default='Principal'),
     Column('id', String(36), primary_key=True), Column('symbol', String(32), nullable=False),
     Column('quantity', Float, nullable=False), Column('entry_price', Float, nullable=False),
     Column('currency', String(3), nullable=False))
