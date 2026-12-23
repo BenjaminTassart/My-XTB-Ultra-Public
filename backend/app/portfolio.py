@@ -46,6 +46,14 @@ class PurchaseBatch(BaseModel):
 
 
 class AlertIn(BaseModel):
+    daily: bool = Field(default=False, strict=True)
+
+    @model_validator(mode='after')
+    def validate_drop(self):
+        if self.daily and self.direction == 'below' and self.threshold >= 100:
+            raise ValueError('La baisse doit être inférieure à 100 %.')
+        return self
+
     recurring: bool = Field(default=False, strict=True)
     symbol: str = Field(max_length=15)
     threshold: float = Field(gt=0, le=1e12, allow_inf_nan=False)
@@ -202,6 +210,9 @@ def send_notification(subscription, payload):
 
 def defer_remote_check(alert):
     """Ne reporte jamais la lecture d’un prix frais déjà en cache."""
+    if alert.get('daily'):
+        # La distance entre un prix et un pourcentage ne permet pas de reporter le contrôle.
+        return False
     record = db.cache_get('quote:' + alert['symbol'])
     if not record:
         return False
@@ -236,6 +247,7 @@ def record_trigger(conn, alert, quote, when):
     conn.execute(insert(events).values(
         id=str(uuid.uuid4()), alert_id=alert['id'], triggered_at=when,
         symbol=alert['symbol'], direction=alert['direction'], threshold=alert['threshold'],
+        daily=alert.get('daily', False), daily_change=quote.get('changePercent') if alert.get('daily') else None,
         currency=alert['currency'], price=quote['price'], market_time=quote['market_time']))
     older = event_query(alert['id']).with_only_columns(events.c.id).offset(50)
     conn.execute(delete(events).where(events.c.id.in_(older)))
@@ -267,7 +279,15 @@ def check_alerts(automatic=False):
                 result['warnings'].append(a['symbol'] + ' : devise incohérente, vérification reportée.')
                 continue
             price = q['price']
-            reached = price >= a['threshold'] if a['direction'] == 'above' else price <= a['threshold']
+            change = None
+            if a.get('daily'):
+                change = validation.number(q.get('changePercent'))
+                if change is None or change <= -100:
+                    result['warnings'].append(symbol + ' : variation journalière indisponible.')
+                    continue
+                reached = change >= a['threshold'] if a['direction'] == 'above' else change <= -a['threshold']
+            else:
+                reached = price >= a['threshold'] if a['direction'] == 'above' else price <= a['threshold']
             if a['recurring']:
                 # Un même cours ou une cotation plus ancienne ne peut pas ouvrir un nouveau cycle.
                 stamp = datetime.fromisoformat(q['market_time'])
@@ -277,7 +297,7 @@ def check_alerts(automatic=False):
                 was_active = a['triggered_at'] is not None
                 values = dict(observed_at=observed)
                 if reached != was_active:
-                    values.update(triggered_at=time.time() if reached else None, price=price if reached else None)
+                    values.update(triggered_at=time.time() if reached else None, price=price if reached else None, daily_change=change if reached else None)
                 with db.engine.begin() as c:
                     changed = c.execute(update(db.alerts).where(
                         db.alerts.c.id == a['id'], db.alerts.c.recurring.is_(True),
@@ -292,7 +312,7 @@ def check_alerts(automatic=False):
                 with db.engine.begin() as c:
                     when = time.time()
                     r = c.execute(update(db.alerts).where(db.alerts.c.id == a['id'],
-                        db.alerts.c.triggered_at.is_(None)).values(triggered_at=when, price=price))
+                        db.alerts.c.triggered_at.is_(None)).values(triggered_at=when, price=price, daily_change=change))
                     if r.rowcount:
                         record_trigger(c, a, q, when)
                     result['triggered'] += r.rowcount
@@ -310,8 +330,12 @@ def check_alerts(automatic=False):
                 if key in sent:
                     continue
                 try:
+                    body = f"Seuil atteint : {a['price']:g} {a['currency']} (seuil {a['threshold']:g})."
+                    if a.get('daily'):
+                        sign = '+' if a['direction'] == 'above' else '-'
+                        body = f"Variation du jour {a['daily_change']:+g} % (seuil {sign}{a['threshold']:g} %)."
                     send_notification(sub, {'title': 'Alerte ' + a['symbol'], 'tag': a['id'],
-                        'body': f"Seuil atteint : {a['price']:g} {a['currency']} (seuil {a['threshold']:g})."})
+                        'body': body})
                     with db.engine.begin() as c:
                         c.execute(insert(db.deliveries).values(id=key, sent_at=time.time()))
                     result['sent'] += 1
@@ -394,7 +418,7 @@ def router(require_code, clean_symbol):
             if ident:
                 values = {**data}
                 if table is db.alerts:
-                    values.update(triggered_at=None, price=None, observed_at=None)
+                    values.update(triggered_at=None, price=None, observed_at=None, daily_change=None)
                     c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(ident + ':%')))
                 result = c.execute(update(table).where(table.c.id == ident).values(**values))
                 if not result.rowcount:

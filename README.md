@@ -307,3 +307,11 @@ Au démarrage, la base ajoute les colonnes recurring et observed_at à la table 
 Dans Portefeuille → Alertes de prix, ouvrir « Historique des déclenchements » sous une alerte. Les 50 derniers déclenchements par alerte sont classés du plus récent au plus ancien. Chaque ligne conserve le symbole, la condition, le seuil, le prix observé, la devise et les dates du contrôle et de la cotation. Les données commencent à la mise en service de cette fonction. Une notification réessayée ne crée aucune ligne supplémentaire.
 
 Une modification ou un réarmement conserve les événements. Supprimer une alerte supprime son historique. L’export personnel et la sauvegarde complète v5 incluent la table alert_events. Les sauvegardes antérieures restent restaurables avec un historique vide.
+
+### Étape 18.4 — Variations journalières
+
+Dans Portefeuille → Créer une alerte, choisir « Variation journalière », le sens et une amplitude positive. Une baisse de 3 % correspond à une variation inférieure ou égale à −3 %. Une hausse de 3 % correspond à une variation supérieure ou égale à +3 %. Le pourcentage vient du champ changePercent du fournisseur de cotation. Il est indépendant du prix d’achat du lot.
+
+Le contrôle utilise les règles de fraîcheur habituelles. Une variation absente ou invalide suspend le contrôle. En mode récurrent, le réarmement nécessite une nouvelle observation qui ne satisfait plus la condition. Le changement de date seul ne réarme pas l’alerte. L’historique conserve le cours et la variation observée. Le mode économique ne compare pas une variation à un prix et vérifie ces alertes à chaque passage, avec le cache habituel.
+
+Les anciennes alertes restent à seuil fixe. Le format de sauvegarde v6 ajoute daily et daily_change aux alertes et à leur historique. Les versions antérieures sont restaurées avec des seuils fixes.

@@ -1,4 +1,4 @@
-import { alertPrice, percentageAlert } from '../percentageAlert.js'
+import { alertCondition, alertPrice, percentageAlert } from '../percentageAlert.js'
 import DividendForecast from '../components/DividendForecast.jsx'
 import XtbImport from '../components/XtbImport.jsx'
 import { Exchange } from '../components/Performance.jsx'
@@ -13,7 +13,7 @@ import CurrencyToggle from '../components/CurrencyToggle.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import { money, quantity } from '../format.js'
 
-const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', recurring: false, direction: 'above' }
+const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', daily: false, recurring: false, direction: 'above' }
 
 function TriggerHistory({ id }) {
   const [rows, setRows] = useState(null)
@@ -34,7 +34,8 @@ function TriggerHistory({ id }) {
     {error && <p role="alert">{error} <button type="button" className="chip" onClick={load}>Réessayer</button></p>}
     {rows?.length === 0 && <p>Aucun déclenchement enregistré depuis la mise en place de l’historique.</p>}
     {rows?.map(row => <p key={row.id}>
-      <strong>{row.symbol} {row.direction === 'above' ? '≥' : '≤'} {alertPrice(row.threshold, row.currency)}</strong>
+      <strong>{row.symbol} {alertCondition(row)}</strong>
+      {row.daily && <><br />Variation observée {alertPrice(row.daily_change, '%')}</>}
       <br />Cours observé {alertPrice(row.price, row.currency)}
       <br /><small>Déclenchée le {new Date(row.triggered_at * 1000).toLocaleString('fr-FR')}</small>
       <br /><small className="muted">Cotation du {row.market_time.length === 10
@@ -93,7 +94,7 @@ export default function Portfolio({ intent }) {
       else {
         const threshold = form.basis != null ? target : Number(form.threshold)
         if (!threshold) throw new Error('Choisis une variation qui donne un seuil valide.')
-        Object.assign(body, { threshold, direction: form.direction, recurring: form.recurring ?? false })
+        Object.assign(body, { daily: form.daily, threshold, direction: form.direction, recurring: form.recurring ?? false })
       }
       const saved = await api.request('/' + form.kind + (form.id ? '/' + form.id : ''), { method: form.id ? 'PUT' : 'POST', body })
       if (saved.conversion) setMessage(saved.conversion)
@@ -151,6 +152,15 @@ export default function Portfolio({ intent }) {
         </details>
         <p className="muted">Le prix est enregistré dans la devise de cotation. Si elle diffère de ta saisie, conversion au dernier taux valide : pour un achat passé, saisis le taux réellement appliqué. Le nombre d’actions est conservé.</p>
       </> : <>
+        {form.basis == null && <label>Type de seuil<select className="input" value={form.daily ? 'daily' : 'price'}
+          onChange={e => setForm({ ...form, daily: e.target.value === 'daily', threshold: '' })}>
+          <option value="price">Prix fixe</option><option value="daily">Variation journalière</option>
+        </select></label>}
+        {form.daily ? <>
+          <label>Sens de variation<select className="input" {...field('direction')}><option value="above">Hausse</option><option value="below">Baisse</option></select></label>
+          <label>Variation minimale en %<input className="input" type="number" step="any" min="0.00000001" max={form.direction === 'below' ? 99.99999999 : 1e12} required {...field('threshold')} /></label>
+          <p className="muted">Saisis un nombre positif. Une baisse de 3 % déclenche l’alerte dès que la variation du jour fournie avec le cours atteint −3 % ou moins. Sans variation disponible, le contrôle est reporté.</p>
+        </> : <>
         <label>Déclencher lorsque le cours est<select className="input" {...field('direction')}><option value="above">Supérieur ou égal au seuil</option><option value="below">Inférieur ou égal au seuil</option></select></label>
         {form.basis != null ? <>
           <label>{form.direction === 'above' ? 'Hausse' : 'Baisse'} en % du prix d’achat<input className="input" type="number" step="any" min="0" required {...field('percent')} /></label>
@@ -158,15 +168,16 @@ export default function Portfolio({ intent }) {
           <p aria-live="polite">{target ? <strong>Seuil fixe {alertPrice(target, form.currency)}</strong> : 'Saisis une variation positive donnant un prix valide. Une baisse doit rester sous 100 %.'}</p>
           <p className="muted">Seul le prix est enregistré. Il reste fixe même si tu modifies ou vends ce lot.</p>
         </> : <label>Seuil<input className="input" type="number" min="0.00000001" step="any" required {...field('threshold')} /></label>}
+        </>}
         <label>Fréquence<select className="input" value={form.recurring ? 'repeat' : 'once'}
           onChange={e => setForm({ ...form, recurring: e.target.value === 'repeat' })}>
           <option value="once">Une seule fois</option><option value="repeat">À chaque franchissement</option>
         </select></label>
         <p className="muted">{form.recurring
-          ? 'Après déclenchement, un cours plus récent doit repasser strictement de l’autre côté du seuil pour réarmer l’alerte.'
+          ? 'Après déclenchement, une nouvelle observation doit repasser strictement de l’autre côté du seuil pour réarmer l’alerte.'
           : 'Modifier une alerte la réarme.'} Un seuil déjà atteint se déclenche à la prochaine vérification.</p>
       </>}
-      {form.kind === 'alerts' && <p className="muted">Seuil dans la devise de cotation : USD pour AAPL, EUR pour MC.PA.</p>}
+      {form.kind === 'alerts' && !form.daily && <p className="muted">Seuil dans la devise de cotation : USD pour AAPL, EUR pour MC.PA.</p>}
       <div className="chips"><button className="btn primary" disabled={busy || (form.basis != null && !target)}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setForm(null)}>Annuler</button></div>
     </form>}
     {data?.items.length > 0 && <Calendar items={data.items} />}
@@ -202,7 +213,8 @@ export default function Portfolio({ intent }) {
     <NotificationSettings />
     {alerts?.length === 0 && <div className="card empty">Aucune alerte.</div>}
     {alerts?.map(a => <div className="card pad portfolio-item" key={a.id}>
-      <strong>{a.symbol} {a.direction === 'above' ? '≥' : '≤'} {alertPrice(a.threshold, a.currency)}</strong>
+      <strong>{a.symbol} {alertCondition(a)}</strong>
+      {a.daily && a.daily_change != null && <p>Variation observée {alertPrice(a.daily_change, '%')}</p>}
       {a.recurring && <p className="muted">{a.triggered_at ? 'Récurrente · En attente du retour de l’autre côté du seuil' : 'Récurrente · Armée'}</p>}
       <p className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? `Déclenchée le ${new Date(a.triggered_at * 1000).toLocaleString('fr-FR')} · ${money(a.price, a.currency)}` : 'En attente du seuil'}</p>
       <TriggerHistory key={revision} id={a.id} />

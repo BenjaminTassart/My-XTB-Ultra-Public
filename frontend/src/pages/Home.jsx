@@ -1,4 +1,4 @@
-import { alertPrice } from '../percentageAlert.js'
+import { alertCondition } from '../percentageAlert.js'
 import { Balance } from '../components/Overview.jsx'
 import { orderKey } from '../dashboard.js'
 import QuoteInfo from '../components/QuoteInfo.jsx'
@@ -112,7 +112,7 @@ export default function Home({ version, onOpen, go }) {
           </div>
           {!items.length && <p className="muted">Choisis un seuil sur la fiche d’un titre pour créer ta première alerte.</p>}
           {items.slice(0, 3).map(a => <button className="detail" key={a.id} onClick={() => onOpen(a.symbol)}>
-            <b>{a.symbol}</b><span>{a.direction === 'above' ? '≥' : '≤'} {alertPrice(a.threshold, a.currency)}</span>
+            <b>{a.symbol}</b><span>{alertCondition(a)}</span>
             <small className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? 'Atteint' : 'En attente'}</small>
           </button>)}
         </>}</Panel>
