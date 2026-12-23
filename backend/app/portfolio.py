@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import insert, update, delete
+from sqlalchemy import insert, update, delete, select
 
 from . import config, db, operations, service, providers, validation, runtime
 from .errors import ProviderError
@@ -321,8 +321,15 @@ def router(require_code, clean_symbol):
             rows = [v for v in db.records(db.valuations) if v['currency'] == currency]
             amounts = {v['day']: v['value'] for v in db.records(db.cash_values)
                        if v['currency'] == currency}
+            prefix = f'journal:{currency}:'
+            with db.engine.begin() as c:
+                stored = dict(c.execute(select(db.cache.c.key, db.cache.c.payload)
+                              .where(db.cache.c.key.like(prefix + '%'))).all())
+                checks = journal_checks(c, amounts) if amounts else {}
         for row in rows:
             if row['day'] in amounts:
+                previous = stored.get(prefix + row['day'])
+                row['verified'] = previous == checks[row['day']] if previous else None
                 row['cash'] = amounts[row['day']]
                 row['net_value'] = row['value'] + row['cash']
         return {'items': sorted(rows, key=lambda v: v['day'], reverse=True)}
@@ -461,6 +468,30 @@ def router(require_code, clean_symbol):
     return r
 
 
+def journal_checks(c, days):
+    # Une seule lecture du journal pour toutes les dates, sans appel de marché.
+    events = []
+    for table in (db.positions, db.ledger, db.cash):
+        records = list(c.execute(select(table)).mappings())
+        if table is db.ledger:
+            starts = {e['position_id']: e['day'] for e in records if e['kind'] == 'BUY'}
+        if table is db.positions:
+            positions = records
+            continue
+        for row in records:
+            events.append((row['day'] or '', table.name, row['id'], dict(row)))
+    for row in positions:
+        events.append((starts.get(row['id']) or '', 'positions', row['id'], dict(row)))
+    events.sort(reverse=True)
+    digest = hashlib.sha256()
+    checks = {}
+    for day in sorted(days):
+        while events and events[-1][0] <= day:
+            digest.update(json.dumps(events.pop(), sort_keys=True).encode())
+        checks[day] = digest.hexdigest()
+    return checks
+
+
 def save_snapshot(currency, automatic=False):
     with ledger.lock:
         day = db.today()
@@ -472,6 +503,10 @@ def save_snapshot(currency, automatic=False):
             raise HTTPException(409, 'Valorisation vide, incomplète ou périmée.')
         key = dict(day=day, currency=currency)
         with db.engine.begin() as c:
+            marker = f'journal:{currency}:{day}'
+            values = dict(payload=journal_checks(c, [day])[day], fetched_at=time.time())
+            stmt = db.upsert(db.cache).values(key=marker, **values)
+            c.execute(stmt.on_conflict_do_update(index_elements=['key'], set_=values))
             for table, value in [(db.valuations, data['total']), (db.cash_values, data['cash_total'])]:
                 if table is db.cash_values and not data['cash']:
                     c.execute(delete(table).where(table.c.day == day, table.c.currency == currency))

@@ -39,6 +39,7 @@ def router(require_code):
                 if body.scope in ('favorites', 'personal'):
                     c.execute(delete(db.favorites))
                 if body.scope in ('positions', 'personal'):
+                    c.execute(delete(db.cache).where(db.cache.c.key.like('journal:%')))
                     c.execute(delete(db.cash))
                     c.execute(delete(db.cash_values))
                     c.execute(delete(db.ledger))
