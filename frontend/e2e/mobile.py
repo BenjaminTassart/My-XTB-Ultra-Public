@@ -328,6 +328,11 @@ def dashboard(browser, width):
     page.locator(".ring").wait_for()
     page.get_by_text("Total avec liquidités", exact=False).wait_for()
     assert "790" in page.get_by_text("Total avec liquidités", exact=False).inner_text()
+    page.locator("summary").filter(has_text="Concentration").click()
+    shock = page.get_by_role("slider", name="Baisse simulée", exact=False)
+    shock.press("ArrowRight")
+    assert shock.input_value() == "15"
+    assert "90,00" in page.locator(".risk").first.inner_text()
     page.locator("summary").filter(has_text="Liquidités").click()
     assert page.get_by_label("Devise du solde").input_value() == "EUR"
     assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
@@ -369,6 +374,8 @@ def benchmark(browser, width):
     page.route("**/api/**", fixture)
     page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
     page.get_by_text("Historique de valorisation", exact=False).click()
+    page.locator("summary").filter(has_text="Risques").click()
+    page.get_by_text("Aucune baisse", exact=False).wait_for()
     page.get_by_text("Comparer à un indice", exact=False).click()
     assert not calls
     page.get_by_text("Comparer les rendements").click()

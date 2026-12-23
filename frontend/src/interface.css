@@ -106,3 +106,11 @@ button, select, summary, input:not([type=checkbox], [type=radio]), input::file-s
   .main > .row .row-main { flex: 1 1 7em; }
   .main > .row .row-end { margin-left: auto; max-width: 100%; }
 }
+
+.risk { margin: 14px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.risk > summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+.risk > svg { color: var(--down, #d66b55); display: block; }
+.risk input[type=range] { width: 100%; margin: 0; display: block; }
+.risk-unit { display: grid; grid-template-columns: minmax(3em, auto) 1fr auto; align-items: center; gap: 12px; padding: 5px 0; }
+.risk-unit div { height: 7px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+.risk-unit i { display: block; height: 100%; background: var(--text); }

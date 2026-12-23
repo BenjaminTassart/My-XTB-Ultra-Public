@@ -269,3 +269,11 @@ Dans Portefeuille → Importer un relevé XTB, choisir la devise du compte (EUR 
 - Dans la feuille de trésorerie, les colonnes ID, Time, Type et Amount permettent de sélectionner les dépôts positifs et retraits négatifs. Initialiser le solde de la devise avant ces flux. Les achats et ventes de cette feuille sont exclus pour éviter les doublons.
 - Pour un dividende, fournir aussi Symbol. Une retenue négative unique du même jour sur le même titre est déduite dans le champ des frais. Vérifier le net, en particulier si le prélèvement est décalé. Le journal doit contenir un seul lot compatible à cette date, en devise du compte. Les autres cas nécessitent une saisie manuelle.
 - Un réimport identique est ignoré. Une incohérence côté serveur annule toute la sélection. Vérifier les écritures anciennes saisies à la main. Les essais portent sur des relevés fictifs et ne couvrent pas toutes les variantes de xStation.
+
+## Étape 16 — Risques et concentration
+
+Dans Portefeuille → Répartition par titre, le bloc Concentration regroupe les lots identiques, hors liquidités. Le nombre équivalent de titres de même poids est l’inverse de la somme des poids au carré. La simulation applique la baisse choisie au premier titre uniquement. Les devises sont celles des cotations, sans décomposition des ETF. Aucun indicateur de concentration n’est calculé sur une valorisation incomplète ou périmée.
+
+Dans Historique de valorisation → Risques, la baisse maximale utilise la courbe de rendement TWR, corrigée des apports et retraits. Chaque point est comparé au plus haut observé jusque-là. Les relevés manquants peuvent masquer des baisses. Les dates indiquent le sommet, le creux et le premier retour au niveau du sommet lorsqu’il existe.
+
+La volatilité et le ratio de Sharpe utilisent la dernière série ininterrompue d’au moins 30 variations quotidiennes UTC, week-ends compris. La volatilité correspond à l’écart-type d’échantillon des rendements simples multiplié par la racine de 365. Le ratio prend la moyenne des rendements moins le taux journalier équivalent au taux annuel saisi, divisée par l’écart-type quotidien, puis multipliée par la racine de 365. Il reste indéfini si la volatilité est nulle. Le taux de 0 % par défaut est une hypothèse modifiable et non enregistrée. L’annualisation est une estimation, sensible à la durée et à l’autocorrélation des rendements.

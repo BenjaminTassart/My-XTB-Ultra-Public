@@ -1,3 +1,4 @@
+import { Concentration } from './Risk.jsx'
 import React, { useId, useState } from 'react'
 import { allocation, dividends, timeline } from '../dashboard.js'
 import { money, pct } from '../format.js'
@@ -68,6 +69,7 @@ export function Allocation({ data }) {
         <span>{money(row.value, data.currency)}</span>{pct(row.weight, 1)}
       </div>)}</div>
     </div>
+    <Concentration data={data} />
   </section>
 }
 
