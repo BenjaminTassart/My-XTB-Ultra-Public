@@ -114,3 +114,10 @@ button, select, summary, input:not([type=checkbox], [type=radio]), input::file-s
 .risk-unit { display: grid; grid-template-columns: minmax(3em, auto) 1fr auto; align-items: center; gap: 12px; padding: 5px 0; }
 .risk-unit div { height: 7px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
 .risk-unit i { display: block; height: 100%; background: var(--text); }
+
+.forecast { overflow-wrap: anywhere; }
+.forecast summary { cursor: pointer; padding: 14px 0; border-top: 1px solid var(--border); font-weight: 600; }
+.forecast .chip[aria-pressed=true] { background: var(--tint); color: var(--accent); border-color: var(--accent); }
+.forecast-month { padding: 8px 0; }
+.forecast-month .meter { margin: 6px 0; }
+.forecast-month .meter i { display: block; height: 100%; background: var(--accent); }

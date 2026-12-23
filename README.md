@@ -277,3 +277,11 @@ Dans Portefeuille → Répartition par titre, le bloc Concentration regroupe les
 Dans Historique de valorisation → Risques, la baisse maximale utilise la courbe de rendement TWR, corrigée des apports et retraits. Chaque point est comparé au plus haut observé jusque-là. Les relevés manquants peuvent masquer des baisses. Les dates indiquent le sommet, le creux et le premier retour au niveau du sommet lorsqu’il existe.
 
 La volatilité et le ratio de Sharpe utilisent la dernière série ininterrompue d’au moins 30 variations quotidiennes UTC, week-ends compris. La volatilité correspond à l’écart-type d’échantillon des rendements simples multiplié par la racine de 365. Le ratio prend la moyenne des rendements moins le taux journalier équivalent au taux annuel saisi, divisée par l’écart-type quotidien, puis multipliée par la racine de 365. Il reste indéfini si la volatilité est nulle. Le taux de 0 % par défaut est une hypothèse modifiable et non enregistrée. L’annualisation est une estimation, sensible à la durée et à l’autocorrélation des rendements.
+
+## Étape 17 — Dividendes prévisionnels
+
+La carte du portefeuille présente les douze prochains mois par devise. Elle reprend chaque versement du journal des douze derniers mois, mois en cours inclus, en le décalant d’un an. Le dernier mois projeté repose donc sur un mois incomplet. Les versements exceptionnels et les changements de calendrier peuvent fausser les estimations. Les montants ne sont pas des annonces des sociétés.
+
+Pour chaque lot encore ouvert, le montant après frais et retenues saisis est multiplié par le rapport entre le nombre actuel de titres et la quantité détenue le jour du paiement. Un achat non daté ou une vente ce même jour rend la projection correspondante incertaine et l’exclut. Le calendrier indique les lots couverts. Le rendement sur coût rapporte la projection aux coûts restants des lots couverts, frais d’achat inclus. Les devises restent séparées.
+
+La variation annuelle des encaissements compare les montants nets du journal pour deux années civiles terminées consécutives, y compris les lots clôturés. Une année absente ou une base nulle ne donne pas de taux. Le calcul ne modifie ni le solde ni l’historique et ne consomme aucun quota fournisseur.

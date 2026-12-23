@@ -1,3 +1,4 @@
+import DividendForecast from '../components/DividendForecast.jsx'
 import XtbImport from '../components/XtbImport.jsx'
 import { Exchange } from '../components/Performance.jsx'
 import Cash from '../components/Cash.jsx'
@@ -122,6 +123,7 @@ export default function Portfolio({ intent }) {
       <div className="chips"><button className="btn primary" disabled={busy}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setForm(null)}>Annuler</button></div>
     </form>}
     {data?.items.length > 0 && <Calendar items={data.items} />}
+    {data?.items.length > 0 && <DividendForecast items={data.items} today={data.today || new Date().toISOString().slice(0, 10)} />}
     <h2>Positions</h2>
     {data?.items.length === 0 && <div className="card empty">Aucune position. Ajoute ton premier titre.</div>}
     {data?.items.map(p => <div className="card pad portfolio-item" key={p.id}>
