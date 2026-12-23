@@ -51,6 +51,7 @@ export function performance(items, data, rates = {}) {
     else daily.outgoing += Number(e.amount) * rate
   }
   let factor = 1, net = 0
+  const curve = [{ day: first.day, value: 100 }]
   const flows = new Map([[first.day, -first.net_value]])
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i]
@@ -58,11 +59,12 @@ export function performance(items, data, rates = {}) {
     const capital = rows[i - 1].net_value + incoming
     if (capital <= 0) return { reason: 'Capital nul sur une partie de la période.' }
     factor *= (row.net_value + outgoing) / capital
+    curve.push({ day: row.day, value: factor * 100 })
     net += incoming - outgoing
     flows.set(row.day, outgoing - incoming)
   }
   flows.set(last.day, flows.get(last.day) + last.net_value)
-  return { start: first.day, end: last.day, gain: last.net_value - first.net_value - net,
+  return { curve, start: first.day, end: last.day, gain: last.net_value - first.net_value - net,
     twr: Number.isFinite(factor) ? factor - 1 : null, xirr: annualReturn(flows) }
 }
 

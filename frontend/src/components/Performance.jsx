@@ -1,3 +1,4 @@
+import Benchmark from './Benchmark.jsx'
 import { api } from '../api.js'
 import React, { useEffect, useState } from 'react'
 import { money, pct } from '../format.js'
@@ -35,6 +36,7 @@ export function Performance({ items, data }) {
     <p>Gain hors apports nets · <strong>{money(result.gain, data.currency)}</strong></p>
     <p>Rendement cumulé (TWR) · <strong>{pct(result.twr)}</strong></p>
     <p>Rendement annualisé (XIRR) · <strong>{pct(result.xirr)}</strong></p>
+    <Benchmark key={currency} curve={result.curve} currency={currency} />
     {result.xirr == null && <small>Pas de taux unique vérifié dans la plage calculée.</small>}
     {Object.keys(rates).length > 0 && <details>
       <summary>Taux de référence des flux</summary>
