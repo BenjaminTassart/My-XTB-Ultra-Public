@@ -11,28 +11,74 @@ on:
         type: choice
         options: [check-alerts, refresh-screener, valuation]
         required: true
+  push:
+    branches: [main]
+    paths: [.github/workflows/tasks.yml]
 permissions: {}
 jobs:
   trigger:
-    if: github.ref == 'refs/heads/main' && vars.XTB_TASKS_ENABLED == 'true'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (vars.XTB_TASKS_ENABLED == 'true' || (github.repository_id == '1440292021' && vars.XTB_TASKS_ENABLED == '')) &&
+      (github.event_name != 'push' || (github.repository_id == '1440292021' && contains(github.event.head_commit.message, '[run-tasks]')))
+    permissions:
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        task: >-
+          ${{ fromJSON(github.event_name == 'push' && '["check-alerts","valuation","refresh-screener"]' ||
+          format('["{0}"]', inputs.task || (github.event.schedule == '17 22 * * *' && 'valuation') ||
+          (github.event.schedule == '19 15,18 * * 1-5' && 'refresh-screener' || 'check-alerts'))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     env:
-      BASE: ${{ vars.XTB_BASE_URL }}
-      SECRET: ${{ secrets.CRON_SECRET }}
-      TASK: ${{ inputs.task || (github.event.schedule == '17 22 * * *' && 'valuation') || (github.event.schedule == '19 15,18 * * 1-5' && 'refresh-screener' || 'check-alerts') }}
+      OIDC: ${{ github.repository_id == '1440292021' }}
+      BASE: ${{ github.repository_id == '1440292021' && 'https://my-xtb-ultra.onrender.com' || vars.XTB_BASE_URL }}
+      TASK: ${{ matrix.task }}
     steps:
-      - name: Appeler la tâche sans exposer la réponse
+      - name: Attendre la révision de main avant de demander le jeton
+        if: env.OIDC == 'true'
+        timeout-minutes: 8
         run: |
-          set -eu
-          [[ "$BASE" =~ ^https://[a-zA-Z0-9.-]+/?$ && -n "$SECRET" ]]
+          set -euo pipefail
+          for i in {1..22}; do
+            if curl -fsS --max-time 40 -H 'Cache-Control: no-cache' "$BASE/api/health" |
+               jq -e --arg sha "$GITHUB_SHA" '.ok == true and .revision == $sha' >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::La révision attendue est indisponible."
+          exit 1
+      - name: Appeler la tâche sans exposer la réponse
+        env:
+          SECRET: ${{ github.repository_id != '1440292021' && secrets.CRON_SECRET || '' }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE" =~ ^https://[a-zA-Z0-9.-]+/?$ ]]
           [[ "$TASK" == check-alerts || "$TASK" == valuation || "$TASK" == refresh-screener ]]
+          target="${BASE%/}/api/tasks/$TASK"
+          if [[ "$OIDC" == true ]]; then
+            token=$(curl -fsS --max-time 20 -G --data-urlencode "audience=$target" \
+              -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" |
+              jq -er '.value | select(type == "string" and length > 0)')
+            echo "::add-mask::$token"
+            auth="Authorization: Bearer $token"
+          else
+            [[ -n "$SECRET" ]]
+            auth="X-Cron-Secret: $SECRET"
+          fi
           response=$(mktemp)
           trap 'rm -f "$response"' EXIT
           status=$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
-            --max-time 510 --request POST --header "X-Cron-Secret: $SECRET" "${BASE%/}/api/tasks/$TASK")
-          test "$status" = 200
-          jq -e '(.busy != true) and (.warnings | type == "array")' "$response" >/dev/null
+            --max-time 510 --request POST --header "$auth" "$target")
+          if [[ "$status" != 200 ]]; then
+            echo "::error::Échec du traitement (HTTP $status)."
+            exit 1
+          fi
+          jq -e '(.busy != true) and (.warnings | type == "array")' "$response" >/dev/null 2>&1
           if jq -e '.warnings | length > 0' "$response" >/dev/null; then
             echo "::warning::Traitement incomplet. Consulter les paramètres de l’application."
             if [[ "$TASK" != check-alerts ]] && jq -e '.updated == 0' "$response" >/dev/null; then
