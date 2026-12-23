@@ -1,3 +1,4 @@
+import XtbImport from '../components/XtbImport.jsx'
 import { Exchange } from '../components/Performance.jsx'
 import Cash from '../components/Cash.jsx'
 import { Allocation, Calendar } from '../components/Overview.jsx'
@@ -94,6 +95,7 @@ export default function Portfolio({ intent }) {
     {data && <Cash data={data} busy={busy} action={action} reload={reload} />}
     <History key={currency} currency={currency} data={data} busy={busy} action={action} />
     <ImportPurchases busy={busy} action={action} reload={reload} notify={setMessage} />
+    <XtbImport busy={busy} action={action} reload={reload} notify={setMessage} />
     {form && <form ref={formRef} className="card pad portfolio-form" onSubmit={save}>
       <h2>{form.id ? 'Modifier' : 'Ajouter'} {form.kind === 'positions' ? 'une position' : 'une alerte'}</h2>
       <label>Symbole<input className="input" required maxLength={15} placeholder="AAPL" {...field('symbol')} /></label>

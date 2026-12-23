@@ -258,3 +258,12 @@ date;close;currency
 ```
 
 La courbe du portefeuille enchaîne les rendements avant de retenir les dates communes. Un apport pendant une fermeture du marché reste donc pris en compte. Les fenêtres sont en jours calendaires depuis la dernière date commune. Chaque série démarre à 100 à la première date commune retenue. L’écart est exprimé en points de pourcentage. Le fichier reste en mémoire dans le navigateur.
+
+## Étape 15 — Import XTB, première version
+
+Dans Portefeuille → Importer un relevé XTB, choisir la devise du compte (EUR ou USD) puis un historique xStation au format .xlsx de 3 Mo maximum. La lecture se fait dans le navigateur. Vérifier les lignes proposées, cocher jusqu’à 50 lots et confirmer. Seules les données des lots sélectionnés sont transmises à l’API. Le serveur dérive une clé stable de la référence de position sans stocker la référence brute. Utiliser un seul compte XTB par portefeuille.
+
+- Les feuilles de positions ouvertes et fermées sont reconnues par leur nom. Les colonnes attendues sont Position, Symbol, Type, Volume, Open time, Open price et Commission, plus Close time et Close price pour les clôtures. Plusieurs libellés français sont acceptés. Les dates conservent le jour du relevé. Les suffixes US, FR, DE, NL, IT et ES sont convertis en symboles du portefeuille.
+- Ne sélectionner que les actions et ETF au comptant. Un achat de CFD sans swap peut ressembler à un achat de titres. La commission totale est imputée à l’achat. Si les frais ne sont pas nuls, la devise de compte doit correspondre à la devise de cotation. Les opérations de trésorerie, dont les dividendes, sont seulement consultables.
+- Un réimport identique est ignoré. Une position ouverte peut recevoir sa clôture intégrale sur un relevé ultérieur. Les références répétées dans un fichier sont écartées. Les ventes partielles et les changements de quantité ne sont pas gérés. En cas de conflit, aucune position du lot soumis n’est inscrite. Vérifier les doublons potentiels avec les anciennes saisies manuelles ou CSV.
+- Tests avec un classeur fictif. La compatibilité avec les variantes de relevés réels reste à vérifier.

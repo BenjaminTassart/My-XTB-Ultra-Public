@@ -1,7 +1,7 @@
 """Portefeuille et alertes : prix en cache, jamais de déclenchement sur cache périmé."""
 import hashlib
 from datetime import date
-from . import cash, ledger
+from . import cash, ledger, xtb
 import json
 import threading
 import time
@@ -364,6 +364,10 @@ def router(require_code, clean_symbol):
             if table is db.positions:
                 ledger.opening(c, ident, data, body.purchase_date, body.fees)
         return {'id': ident, 'conversion': conversion}
+
+    @r.post('/positions/import-xtb')
+    def import_xtb(body: xtb.Batch):
+        return xtb.save(body, native_currency)
 
     @r.post('/positions/import')
     def import_positions(body: PurchaseBatch):
