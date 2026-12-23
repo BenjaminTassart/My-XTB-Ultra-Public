@@ -258,3 +258,14 @@ date;close;currency
 ```
 
 La courbe du portefeuille enchaîne les rendements avant de retenir les dates communes. Un apport pendant une fermeture du marché reste donc pris en compte. Les fenêtres sont en jours calendaires depuis la dernière date commune. Chaque série démarre à 100 à la première date commune retenue. L’écart est exprimé en points de pourcentage. Le fichier reste en mémoire dans le navigateur.
+
+## Étape 15 — Import du relevé XTB
+
+Dans Portefeuille → Importer un relevé XTB, choisir la devise du compte (EUR ou USD) puis un historique xStation au format .xlsx de 3 Mo maximum. La lecture se fait dans le navigateur. Vérifier les lignes proposées, cocher jusqu’à 50 lots ou mouvements et confirmer. Seules les données sélectionnées sont transmises à l’API. Le serveur dérive des clés stables des références sans conserver les identifiants bruts. Utiliser un seul compte XTB par portefeuille.
+
+- Les colonnes des positions sont Position, Symbol, Type, Volume, Open time, Open price et Commission, plus Close time et Close price pour les clôtures. Plusieurs libellés français sont acceptés. Les dates conservent le jour du relevé. Les suffixes US, FR, DE, NL, IT et ES sont convertis en symboles du portefeuille.
+- Ne sélectionner que les actions et ETF au comptant. Un CFD sans swap peut ressembler à un achat de titres. La commission totale est imputée à l’achat. Si les frais ne sont pas nuls, la devise du compte doit correspondre à celle du titre.
+- Pour les ventes partielles, exporter la période complète avec le reliquat ouvert. Les volumes partageant une référence, un symbole, une date et un cours d’achat sont additionnés uniquement sans commission et avec au plus une ligne ouverte. Les ventes identiques ambiguës et les références incohérentes sont exclues. Vérifier le volume initial reconstitué.
+- Dans la feuille de trésorerie, les colonnes ID, Time, Type et Amount permettent de sélectionner les dépôts positifs et retraits négatifs. Initialiser le solde de la devise avant ces flux. Les achats et ventes de cette feuille sont exclus pour éviter les doublons.
+- Pour un dividende, fournir aussi Symbol. Une retenue négative unique du même jour sur le même titre est déduite dans le champ des frais. Vérifier le net, en particulier si le prélèvement est décalé. Le journal doit contenir un seul lot compatible à cette date, en devise du compte. Les autres cas nécessitent une saisie manuelle.
+- Un réimport identique est ignoré. Une incohérence côté serveur annule toute la sélection. Vérifier les écritures anciennes saisies à la main. Les essais portent sur des relevés fictifs et ne couvrent pas toutes les variantes de xStation.

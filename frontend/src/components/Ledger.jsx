@@ -26,7 +26,7 @@ export function Ledger({ p, action, reload, busy }) {
     {p.movements?.length > 0 && <details>
       <summary>Opérations ({p.movements.length})</summary>
       {p.movements.map(m => <p key={m.id}>{m.day} · {m.kind === 'SELL' ? 'Vente de ' + quantity(m.quantity) + ' à ' : 'Dividende de '}
-        {money(m.price, p.currency)} · frais {money(m.fees, p.currency)}{' '}
+        {money(m.price, p.currency)} · {m.kind === 'DIVIDEND' ? 'frais et retenues' : 'frais'} {money(m.fees, p.currency)}{' '}
         <button className="chip" disabled={busy} onClick={() => {
           if (window.confirm('Retirer cette opération du journal et recalculer la position ?')) {
             action(async () => { await api.request(path + '/' + m.id, { method: 'DELETE' }); reload() })
