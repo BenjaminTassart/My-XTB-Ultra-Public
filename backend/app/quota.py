@@ -41,7 +41,7 @@ def screening():
 
 
 @contextmanager
-def search_budget(reserve, daily_limit, remaining):
+def search_budget(reserve, daily_limit=40, remaining=20):
     budget = {'reserve': reserve, 'calls': 0, 'daily': daily_limit, 'remaining': remaining}
     token = _search.set(budget)
     try:
