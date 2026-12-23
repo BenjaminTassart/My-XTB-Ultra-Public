@@ -1,3 +1,4 @@
+import { InfoTip } from './UI.jsx'
 import { Concentration } from './Risk.jsx'
 import React, { useId, useState } from 'react'
 import { allocation, dividends, timeline } from '../dashboard.js'
@@ -43,12 +44,15 @@ export function Balance({ items, currency }) {
           {points.slice().reverse().map(p => <option key={p.day} value={p.day}>{date(p.day)}</option>)}
         </select>
       </label>
-      <small className="muted">Depuis le {date(points[0].day)} · {net ? 'versements et retraits inclus' : 'achats et ventes inclus'}</small>
+      <InfoTip title="Lire la valorisation">
+        <p>Les relevés commencent le {date(points[0].day)}. Les {net ? 'versements et retraits' : 'achats et ventes'} sont inclus.</p>
+        <p>Retrouve les rendements dans l’onglet Activité du portefeuille.</p>
+      </InfoTip>
     </> : <p className="muted">Le graphique apparaîtra au deuxième jour enregistré.</p>}
   </>
 }
 
-const colors = ['#e9b468', '#66c4ae', '#9d9af4', '#e78879', '#77b4ef', '#b6c980']
+const colors = ['var(--text)', '#8299bc', '#a999cc', '#748586', '#aa91a0', '#7481aa']
 export function Allocation({ data }) {
   const rows = allocation(data)
   if (!rows.length) return null

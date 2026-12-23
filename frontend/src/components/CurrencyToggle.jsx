@@ -1,14 +1,9 @@
 import React from 'react'
 import { useDisplayCurrency } from '../currency.js'
+import { SegmentedControl } from './UI.jsx'
 
 export default function CurrencyToggle() {
-  const [current, set] = useDisplayCurrency()
-  return (
-    <div className="seg" role="group" aria-label="Devise d'affichage">
-      {[['EUR', '€ Euro'], ['USD', '$ Dollar']].map(([code, label]) => (
-        <button key={code} className={current === code ? 'active' : ''} aria-pressed={current === code}
-                onClick={() => set(code)}>{label}</button>
-      ))}
-    </div>
-  )
+  const [currency, setCurrency] = useDisplayCurrency()
+  return <SegmentedControl label="Devise d'affichage" className="currency" value={currency} onChange={setCurrency}
+    options={[['EUR', <>€<span> Euro</span></>], ['USD', <>$<span> Dollar</span></>]]} />
 }

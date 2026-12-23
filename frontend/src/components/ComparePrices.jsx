@@ -3,7 +3,7 @@ import { api } from '../api.js'
 import { relativePrices } from '../catalog.js'
 import { signedPct, num } from '../format.js'
 
-const colors = ['#368bdf', '#c78521', '#9d71e7', '#299b77']
+const colors = ['#368bdf', '#a18da0', '#9d71e7', '#708fa0']
 const dashes = ['none', '8 3', '3 3', '12 3 3 3']
 
 export default function ComparePrices({ rows }) {

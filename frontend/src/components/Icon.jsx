@@ -1,6 +1,15 @@
 import React from 'react'
 
 const PATHS = {
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18ZM12 11v5m0-9v.5',
+  arrow: 'm9 6 6 6-6 6',
+  plus: 'M12 5v14M5 12h14',
+  refresh: 'M20 5v6h-6M4 19v-6h6M5 9a7.5 7.5 0 0 1 13-2l2 4M4 13l2 4a7.5 7.5 0 0 0 13-2',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 6 2 8H4c0-2 2-2 2-8ZM10 20q2 2 4 0',
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 16h7',
+  chart: 'M3 19V5m0 14h18M7 15l4-5 3 2 6-7',
+  filter: 'M3 7h5m5 0h8M3 17h9m5 0h4M8 5h5v4H8zM12 15h5v4h-5z',
+  compare: 'M3 7h17l-4-4M21 17H4l4 4',
   home: 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4',
   briefcase: 'M4 8h16v11H4V8ZM9 8V5.5h6V8M4 13h16',

@@ -1,3 +1,4 @@
+import { Section, ListRow, Skeleton } from '../components/UI.jsx'
 import { alertCondition } from '../percentageAlert.js'
 import { Balance } from '../components/Overview.jsx'
 import { orderKey } from '../dashboard.js'
@@ -12,22 +13,14 @@ import CurrencyToggle from '../components/CurrencyToggle.jsx'
 function FavRow({ f, onOpen }) {
   const fx = useRate(f.currency)
   const { rate, currency } = fx
-  return (
-    <button className="row" onClick={() => onOpen(f.symbol)}>
-      <Logo src={f.logo} label={f.symbol} />
-      <div className="row-main">
-        <div className="row-title">{f.symbol}</div>
-        <div className="row-sub">{f.error ? f.error.message : f.name}</div>
-        {!f.error && <QuoteInfo data={f} fx={fx} />}
-      </div>
-      {!f.error && (
-        <div className="row-end">
-          <div className="big">{money(f.price == null ? null : f.price * rate, currency)}</div>
-          <div className={trend(f.change)}>{signedPct(f.changePercent)}</div>
-        </div>
-      )}
-    </button>
-  )
+  return <ListRow onClick={() => onOpen(f.symbol)} icon={<Logo src={f.logo} label={f.symbol} />}
+    title={f.symbol} subtitle={f.error ? f.error.message : f.name}
+    end={!f.error && <>
+      <span className="big">{money(f.price == null ? null : f.price * rate, currency)}</span>
+      <small className={trend(f.change)}>{signedPct(f.changePercent)}</small>
+    </>}>
+    {!f.error && <QuoteInfo compact data={f} fx={fx} />}
+  </ListRow>
 }
 
 function Panel({ path, children }) {
@@ -44,7 +37,7 @@ function Panel({ path, children }) {
   if (error) return <div role="alert" className="banner error">{error}
     <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>
   </div>
-  if (!items) return <div className="skeleton" role="status">Chargement…</div>
+  if (!items) return <Skeleton />
   return children(items)
 }
 
@@ -99,12 +92,10 @@ export default function Home({ version, onOpen, go }) {
       <CurrencyToggle />
     </header>
     <div className="dashboard">
-      <section className="card pad hero">
-        <div className="head-row"><h2>Valorisation</h2><button className="link" onClick={() => go('portfolio')}>Portefeuille</button></div>
+      <Section className="hero" title="Valorisation" actions={<button className="link" onClick={() => go('portfolio')}>Portefeuille</button>}>
         <Panel key={currency} path={'/valuations?currency=' + currency}>{items => <Balance items={items} currency={currency}/>}</Panel>
-      </section>
-      <section className="card pad">
-        <div className="head-row"><h2>Alertes de prix</h2><button className="link" onClick={() => go('portfolio', 'alerts')}>Gérer</button></div>
+      </Section>
+      <Section title="Alertes de prix" actions={<button className="link" onClick={() => go('portfolio', 'alerts')}>Gérer</button>}>
         <Panel path="/alerts">{items => <>
           <div className="counts">
             <div><strong>{items.filter(a => !a.triggered_at).length}</strong>En attente</div>
@@ -113,21 +104,20 @@ export default function Home({ version, onOpen, go }) {
           {!items.length && <p className="muted">Choisis un seuil sur la fiche d’un titre pour créer ta première alerte.</p>}
           {items.slice(0, 3).map(a => <button className="detail" key={a.id} onClick={() => onOpen(a.symbol)}>
             <b>{a.symbol}</b><span>{alertCondition(a)}</span>
-            <small className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? 'Atteint' : 'En attente'}</small>
+            <small className={a.triggered_at ? '' : 'muted'}>{a.triggered_at ? 'Atteint' : 'En attente'}</small>
           </button>)}
         </>}</Panel>
-      </section>
-      <section className="card pad watch">
+      </Section>
+      <Section className="watch">
         <Panel key={version} path="/favorites">{items => <Favorites items={items} onOpen={onOpen} search={() => go('search')} />}</Panel>
-      </section>
-      <section className="card pad news">
-        <div className="head-row"><h2>Actualités</h2></div>
+      </Section>
+      <Section className="news" title="Actualités">
         <Panel path="/news">{items => items.length ? items.map(n =>
           <a key={n.link} href={n.link} target="_blank" rel="noopener noreferrer">
             <div className="news-title">{n.title}</div>
             <div className="news-meta">{[n.source, timeAgo(n.ts)].filter(Boolean).join(' · ')}</div>
           </a>) : <p className="muted">Aucune actualité pour le moment.</p>}</Panel>
-      </section>
+      </Section>
     </div>
   </>
 }
