@@ -69,6 +69,20 @@ def listing(sector, region, preset, offset):
         'sectors': [{'id': k, 'label': v[0]} for k, v in SECTORS.items()]}
 
 
+def estimate_calls(symbols):
+    # Une lecture groupée suffit. La limite réelle reste vérifiée avant chaque requête.
+    parts = [('quote', service.TTL_QUOTE, 1), ('profile', service.TTL_PROFILE, 1),
+             ('metrics', service.TTL_METRICS, 2)]
+    keys = [f'{part}:{symbol}' for symbol in symbols for part, _, _ in parts]
+    with db.engine.connect() as conn:
+        stamps = dict(conn.execute(select(db.cache.c.key, db.cache.c.fetched_at)
+                                  .where(db.cache.c.key.in_(keys))).all())
+    now = time.time()
+    return {symbol: sum(cost for part, ttl, cost in parts
+                        if not 0 <= now - stamps.get(f'{part}:{symbol}', 0) < ttl)
+            for symbol in symbols}
+
+
 @operations.track("screener")
 def refresh(*, automatic=False):
     if not _lock.acquire(blocking=False):
@@ -83,21 +97,30 @@ def refresh(*, automatic=False):
         candidates = first + [s for s in candidates if s not in first]
         updated, warnings, consumed = 0, [], 0
         attempted = denied = 0
-        for symbol in candidates[:10]:
-            if updated >= 5 or consumed + 4 > 20:
+        available = DAILY_BUDGET - db.usage_get('screener')
+        cached_cost = None
+        deferred = False
+        for symbol in candidates:
+            remaining = min(20, available) - consumed
+            if updated >= 5 or attempted >= 10 or consumed >= 20:
                 break
-            # Au maximum quatre appels par titre : prix, profil, deux jeux de ratios.
-            if db.usage_get('screener') + 4 > DAILY_BUDGET:
-                warnings.append('Budget quotidien de la recherche atteint. Reprise à la prochaine journée UTC.')
+            if remaining <= 0:
+                deferred = True
                 break
-            if config.LIMITS['fmp'] - db.usage_get('fmp') < RESERVE + 4 or quota.blocked('fmp'):
+            if remaining < 4:
+                if cached_cost is None:
+                    cached_cost = estimate_calls(candidates)
+                if cached_cost[symbol] > remaining:
+                    deferred = True
+                    continue
+            if config.LIMITS['fmp'] - db.usage_get('fmp') < RESERVE + min(4, remaining) or quota.blocked('fmp'):
                 warnings.append('Quota FMP insuffisant : 50 appels sont réservés aux autres fonctions.')
                 break
             attempted += 1
             stop = False
             values = {'attempted_at': time.time(), 'error': None}
             try:
-                with quota.search_budget(RESERVE) as budget:
+                with quota.search_budget(RESERVE, DAILY_BUDGET, remaining) as budget:
                     data = service.stock(symbol)
                 if data['stale'] or data['warnings']:
                     raise ProviderError('reseau', 'fmp', 'Données incomplètes ou périmées ; ancienne version conservée. ' + ' '.join(w['message'] for w in data['warnings']))
@@ -115,7 +138,6 @@ def refresh(*, automatic=False):
                 warnings.append(symbol + ' : ' + e.message)
             finally:
                 cost = budget['calls']
-                db.usage_add('screener', cost)
                 consumed += cost
             with db.engine.begin() as c:
                 result = c.execute(update(db.screener).where(db.screener.c.symbol == symbol).values(**values))
@@ -123,7 +145,11 @@ def refresh(*, automatic=False):
                     c.execute(insert(db.screener).values(symbol=symbol, **values))
             if stop:
                 break
-        return {'busy': False, 'attempted': attempted, 'denied': denied, 'updated': updated, 'calls': consumed, 'warnings': warnings}
+        left = max(0, DAILY_BUDGET - db.usage_get('screener'))
+        postponed = deferred and not attempted and not warnings
+        if postponed:
+            warnings.append(f'Budget restant de {left} appel(s) insuffisant pour les titres à traiter. Reprise après minuit UTC.')
+        return {'busy': False, 'budget_deferred': postponed, 'remaining': left, 'attempted': attempted, 'denied': denied, 'updated': updated, 'calls': consumed, 'warnings': warnings}
     finally:
         _lock.release()
 
