@@ -31,6 +31,14 @@ def api(route):
             {"name": "LVMH", "symbol": "MC.PA", "kind": "Action", "place": "Paris"},
             {"name": "iShares MSCI World", "symbol": "WPEA.PA", "kind": "ETF",
              "place": "Paris", "isin": "IE0002XZSHO1"}]})
+    if path.startswith("/api/portfolio/holding/"):
+        symbol = path.split("/")[-1]
+        return route.fulfill(json={
+            "symbol": symbol, "lots": [{"portfolio": "Principal", "quantity": 1}],
+            "alerts": [dict(currency="EUR", threshold=650, direction="above")] if symbol == "MC.PA" else []})
+    if path == "/api/results/MC.PA":
+        return route.fulfill(json={"source": "FMP", "earnings": [], "rows": [dict(
+            period="T3", date="2026-09-30", revenue=9000000, currency="EUR")]})
     if path == "/api/stock/RUI.PA":
         return route.fulfill(json={"symbol": "RUI.PA", "currency": "EUR", "price": 24, "indicators": []})
     if path == "/api/history/RUI.PA":
@@ -84,12 +92,23 @@ def check(browser, width):
     load.wait_for()
     assert not history
     load.click()
+    page.get_by_label("Source et période du graphique").click()
     page.get_by_text("2 séances ·", exact=False).wait_for()
+    page.keyboard.press("Escape")
     chart = page.get_by_role("slider", name="Graphique du cours de MC.PA")
     chart.press("Home")
     assert chart.get_attribute("aria-valuenow") == "1"
     chart.press("ArrowRight")
     assert chart.get_attribute("aria-valuenow") == "2"
+    page.get_by_text("Options du graphique").click()
+    page.get_by_role("button", name="Chandeliers").click()
+    page.get_by_text("Options du graphique").click()
+    page.get_by_role("button", name="Résultats", exact=True).click()
+    page.get_by_text("Chiffre d’affaires", exact=True).wait_for()
+    page.get_by_role("button", name="Indicateurs", exact=True).click()
+    page.get_by_text("Aucun indicateur", exact=False).wait_for()
+    page.get_by_role("button", name="Aperçu", exact=True).click()
+    assert chart.is_visible()
     assert len(history) == 1
     assert page.get_by_role("button", name="5A", exact=True).count() == 0
     assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
@@ -187,7 +206,15 @@ def references(browser, width, height, theme):
     visual(page, "accueil", theme)
     page.locator(".watch").get_by_text("MC.PA", exact=True).click()
     page.get_by_text("Charger le graphique").click()
-    page.get_by_role("slider").wait_for()
+    chart = page.get_by_role("slider")
+    chart.wait_for()
+    sheet = page.locator(".stock-sheet")
+    page.get_by_text("Alerte ≥ 650 EUR").wait_for()
+    assert sheet.evaluate("node => node.scrollTop") == 0
+    assert sheet.locator(".price").bounding_box()["y"] < chart.bounding_box()["y"]
+    assert chart.bounding_box()["y"] + chart.bounding_box()["height"] <= height
+    assert sheet.locator(".periods").bounding_box()["y"] >= chart.bounding_box()["y"] + chart.bounding_box()["height"] - 1
+    assert width < 1000 or sheet.bounding_box()["width"] == 720
     visual(page, "fiche", theme)
     page.keyboard.press("Escape")
     for tab, screen in [("Recherche", "recherche"), ("Portefeuille", "portefeuille"),

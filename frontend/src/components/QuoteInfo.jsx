@@ -16,7 +16,7 @@ export default function QuoteInfo({ data, fx, compact = false }) {
 
   const stamp = data.market_time
   const daily = stamp?.length === 10
-  const expired = !stamp || (daily
+  const expired = !stamp || data.freshness === 'unknown' || data.freshness === 'old' || (daily
     ? stamp !== new Date(now).toISOString().slice(0, 10)
     : now - Date.parse(stamp) > 1800000)
   const stale = expired || (data.quote_stale ?? data.stale)

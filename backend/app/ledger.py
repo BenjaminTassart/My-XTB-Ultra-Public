@@ -71,12 +71,18 @@ def imported_purchases(c, symbols):
     return {tuple(row[1:]) for row in c.execute(query) if uuid.UUID(row.id).version == 5}
 
 
-def lots():
+def lots(symbol=None):
+    positions = select(db.positions)
+    entries = select(db.ledger).order_by(db.ledger.c.day, db.ledger.c.id)
+    if symbol is not None:
+        positions = positions.where(db.positions.c.symbol == symbol)
+        entries = entries.where(db.ledger.c.position_id.in_(
+            select(db.positions.c.id).where(db.positions.c.symbol == symbol)))
     with lock, db.engine.begin() as c:
         grouped = {}
-        for e in c.execute(select(db.ledger).order_by(db.ledger.c.day, db.ledger.c.id)).mappings():
+        for e in c.execute(entries).mappings():
             grouped.setdefault(e['position_id'], []).append(dict(e))
-        return [summarize(p, grouped.get(p['id'], [])) for p in c.execute(select(db.positions)).mappings()]
+        return [summarize(p, grouped.get(p['id'], [])) for p in c.execute(positions).mappings()]
 
 
 def opening(c, ident, position, day, fees):

@@ -1,16 +1,18 @@
 import QuoteInfo from './QuoteInfo.jsx'
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { compact, indicatorValue, money, num, signedPct, trend } from '../format.js'
+import { compact, indicatorValue, money, num, signedPct, trend, quantity } from '../format.js'
 import Icon from './Icon.jsx'
 import Results from './Results.jsx'
 import PriceChart from './PriceChart.jsx'
 import CurrencyToggle from './CurrencyToggle.jsx'
+import { InfoTip, SegmentedControl, Sheet, Skeleton } from './UI.jsx'
+import { alertCondition } from '../percentageAlert.js'
 import { useRate } from '../currency.js'
 
 function Logo({ src, label }) {
   const [broken, setBroken] = useState(false)
-  if (!src || broken) return <div className="logo">{(label || '?').slice(0, 2)}</div>
+  if (!src || broken) return <span className="logo" aria-hidden="true">{(label || '?').slice(0, 2)}</span>
   return <img className="logo" src={src} alt="" onError={() => setBroken(true)} />
 }
 
@@ -30,19 +32,12 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
     return () => { alive = false }
   }, [symbol, attempt])
 
-  const dialog = useRef(null)
-  useLayoutEffect(() => {
-    const node = dialog.current
-    const previous = document.activeElement
-    const overflow = document.body.style.overflow
-    node.showModal()
-    document.body.style.overflow = 'hidden'
-    return () => {
-      node.close()
-      document.body.style.overflow = overflow
-      if (previous?.isConnected) previous.focus({ preventScroll: true })
-    }
-  }, [])
+  const [tab, setTab] = useState('overview')
+  const [requested, requestResults] = useState(false)
+  function changeTab(next) {
+    setTab(next)
+    if (next === 'results') requestResults(true)
+  }
 
   async function toggleFavorite() {
     if (!data || busy) return
@@ -64,123 +59,140 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
   const cv = (v) => (v == null ? null : v * rate)
   const t = trend(data?.change)
 
-  return (
-    <dialog ref={dialog} className="backdrop" aria-label={`Fiche ${symbol}`}
-            onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="sheet">
-        <div className="sheet-top">
-          <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
-          {data && (
-            <button className={'icon-btn' + (data.favorite ? ' on' : '')} onClick={toggleFavorite} disabled={busy}
-                    aria-label={data.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
-              <Icon name="star" filled={data.favorite} />
-            </button>
-          )}
+  const canTrack = ['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'JPY'].includes(data?.currency) && !symbol.endsWith('.L')
+  const etf = data?.instrument?.kind === 'ETF'
+  const title = data ? <span className="sheet-head">
+    <Logo src={data.logo} label={symbol} />
+    <span>{data.name || symbol}<small className="muted">{[symbol, data.exchange, data.instrument?.kind].filter(Boolean).join(' · ')}</small></span>
+  </span> : symbol
+  return <Sheet title={title} label={'Fiche ' + symbol} className="stock-sheet" onClose={onClose}
+    actions={data && <button className={'icon-btn' + (data.favorite ? ' on' : '')} onClick={toggleFavorite}
+      disabled={busy} aria-label={data.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
+      <Icon name="star" filled={data.favorite} />
+    </button>}>
+    {!data && !error && <Skeleton />}
+    {error && <div role="alert" className="banner">{error.message}
+      {!data && <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>}
+    </div>}
+    {data && <>
+      <div className="price-row">
+        <div>
+          <div className="price">{money(cv(data.price), shown)}</div>
+          {(data.change != null || data.changePercent != null) && <div className={t}>
+            {data.change != null && (data.change > 0 ? '+' : '') + num(cv(data.change))}
+            {data.changePercent != null && ' ' + signedPct(data.changePercent)}
+          </div>}
         </div>
-
-        {!data && !error && <div className="spinner" role="status">Chargement…</div>}
-        {error && !data && (
-          <div role="alert" className={'banner' + (error.code === 'quota' || error.code === 'payant' ? '' : ' error')}>
-            {error.message}
-            <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>
-          </div>
-        )}
-
-        {data && (
-          <>
-            <div className="sheet-head">
-              <Logo src={data.logo} label={data.symbol} />
-              <div>
-                <div className="sheet-name">{data.name}</div>
-                <div className="muted">{data.symbol}{data.exchange ? ' · ' + data.exchange : ''}</div>
-              </div>
-            </div>
-
-            {(data.quote_stale ?? data.stale) && (
-              <div className="banner" style={{ marginTop: 16 }}>
-                Cours ancien ou date incertaine. Les alertes attendent une cotation valide.
-              </div>
-            )}
-            {error && <div className="banner error" style={{ marginTop: 16 }}>{error.message}</div>}
-
-            <div className="price-row">
-              <div>
-                <div className="price">{money(cv(data.price), shown)}</div>
-                <div className={t}>
-                  {data.change != null && (data.change > 0 ? '+' : '') + num(cv(data.change))} ({signedPct(data.changePercent)})
-                </div>
-              </div>
-              {data.currency && <CurrencyToggle />}
-            </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-              <QuoteInfo data={data} fx={fx} />
-              {!data.currency && 'Devise inconnue · conversion indisponible'}
-            </div>
-
-            {['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'JPY'].includes(data.currency) && <div className="quick">
-              <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>
-              <button className="btn" onClick={() => onStart('positions', data.currency)}>Ajouter une position</button>
-            </div>}
-            <h2>Graphique</h2>
-            {shown && shown !== data.currency && <p className="muted">Taux constant sur tout le graphique. La variation exclut l’effet du change historique.</p>}
-            {data.quote_source === 'alphavantage' && historyRequested !== symbol ? (
-              <>
-                <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si le graphique n’est pas en cache.</p>
-                <button className="btn" onClick={() => setHistoryRequested(symbol)}>Charger le graphique</button>
-              </>
-            ) : <PriceChart key={`chart-${symbol}`} symbol={symbol} factor={rate} />}
-            {data.instrument?.kind === 'ETF' ? <p className="muted">ETF · {data.instrument.name} {data.instrument.isin} · Les ratios d’entreprise ne s’appliquent pas à cette fiche.</p> : <Results key={`results-${symbol}`} symbol={symbol} />}
-
-
-            {data.indicators.some(i => i.value != null) || data.marketCap != null || data.indicators_note ? (
-              <>
-                <h2>Indicateurs</h2>
-                <p className="muted">Source : {data.indicators_source || 'FMP'}. « Non disponible » indique une donnée absente, pas une valeur nulle.</p>
-                {data.indicators_note && <p className="muted">{data.indicators_note}</p>}
-                {data.indicators_url && <p><a href={data.indicators_url} target="_blank" rel="noopener noreferrer">Consulter le dépôt SEC utilisé</a></p>}
-                {data.indicators_stale && <p className="muted">Dernières valeurs enregistrées : actualisation indisponible, indicateurs à vérifier.</p>}
-                <div className="grid">
-                  {data.indicators.map((i) => (
-                    <div className="stat" key={i.key}>
-                      <div className="stat-label">{i.label}</div>
-                      <div className="stat-value">{i.value == null ? 'Non disponible' : indicatorValue(i)}</div>
-                      {i.source && <small className="muted">{i.source}</small>}
-                      {i.reason && <p className="muted" style={{ fontSize: 12 }}>{i.reason}</p>}
-                    </div>
-                  ))}
-                  <div className="stat">
-                    <div className="stat-label">{data.marketCapLabel || 'Capitalisation'}</div>
-                    <div className="stat-value">{compact(cv(data.marketCap))}{data.marketCap != null && shown ? ' ' + shown : ''}</div>
-                  </div>
-                </div>
-              </>
-            ) : null}
-
-            <h2>Séance et 52 semaines</h2>
-            <div className="grid">
-              <div className="stat"><div className="stat-label">Plus bas du jour</div><div className="stat-value">{num(cv(data.dayLow))}</div></div>
-              <div className="stat"><div className="stat-label">Plus haut du jour</div><div className="stat-value">{num(cv(data.dayHigh))}</div></div>
-              <div className="stat"><div className="stat-label">Plus bas 52 sem.</div><div className="stat-value">{num(cv(data.yearLow))}</div></div>
-              <div className="stat"><div className="stat-label">Plus haut 52 sem.</div><div className="stat-value">{num(cv(data.yearHigh))}</div></div>
-            </div>
-
-            {(data.sector || data.description) && (
-              <>
-                <h2>À propos</h2>
-                {data.sector && <p className="muted">{[data.sector, data.industry, data.country].filter(Boolean).join(' · ')}</p>}
-                {data.description && <p className="desc">{data.description.slice(0, 420)}{data.description.length > 420 ? '…' : ''}</p>}
-              </>
-            )}
-            {data.warnings?.some(w => w.section === 'profile') && <p className="muted">Profil de l’entreprise indisponible.</p>}
-            {data.warnings?.some(w => w.section) && <details className="muted">
-              <summary>Détails des données indisponibles</summary>
-              {data.warnings.filter(w => w.section).map((w, i) => <p key={i}>
-                {w.section === 'profile' ? 'Profil' : 'Indicateurs'} : {w.message}
-              </p>)}
-            </details>}
-          </>
-        )}
+        {data.currency && <CurrencyToggle />}
       </div>
-    </dialog>
-  )
+      <div className="quote-details">
+        <div>
+          <QuoteInfo data={data} fx={fx} compact />
+          {!data.currency && <small className="warning">Devise inconnue · conversion indisponible</small>}
+        </div>
+        <InfoTip title="Source et date du cours">
+          <QuoteInfo data={data} fx={fx} />
+          <p>Les alertes attendent une cotation valide. Les cours peuvent être différés.</p>
+          {shown !== data.currency && <p>La courbe est convertie à taux constant. Sa variation exclut l’effet du change historique.</p>}
+        </InfoTip>
+      </div>
+      <SegmentedControl label="Rubriques de la fiche" className="tabs" value={tab} onChange={changeTab}
+        options={[['overview', 'Aperçu'], ['results', 'Résultats'], ['indicators', 'Indicateurs']]} />
+      <div hidden={tab !== 'overview'}>
+        {data.quote_source === 'alphavantage' && historyRequested !== symbol ?
+          <div className="empty">
+            <button className="btn" onClick={() => setHistoryRequested(symbol)}><Icon name="chart" />Charger le graphique</button>
+            <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si nécessaire.</p>
+          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} />}
+        <Holding symbol={symbol} />
+        {canTrack && <div className="quick">
+          <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>
+          <button className="btn" onClick={() => onStart('positions', data.currency)}>Ajouter une position</button>
+        </div>}
+        {symbol.endsWith('.L') && <p className="warning">Unité de cotation incertaine à Londres. Ajout de position et d’alerte désactivé.</p>}
+        <h2>Chiffres clés</h2>
+        <div className="grid">
+          {data.marketCap != null && <Stat label={data.marketCapLabel || 'Capitalisation'} value={compact(cv(data.marketCap)) + (shown ? ' ' + shown : '')} />}
+          {data.volume != null && <Stat label="Volume" value={compact(data.volume)} />}
+          {[['dayLow', 'Plus bas du jour'], ['dayHigh', 'Plus haut du jour'], ['yearLow', 'Plus bas 52 sem.'], ['yearHigh', 'Plus haut 52 sem.']].map(([key, label]) =>
+            <Stat key={key} label={label} value={num(cv(data[key]))} />)}
+        </div>
+        {!etf && <button className="row results-link" onClick={e => {
+          changeTab('results')
+          e.currentTarget.closest('.sheet').scrollTop = 0
+        }}>Résultats financiers <Icon name="arrow" /></button>}
+        {(etf || data.sector || data.description || data.industry || data.country) && <>
+          <h2>À propos</h2>
+          {etf && <p>{data.instrument.name} · {data.instrument.isin || symbol}</p>}
+          <p className="muted">{[data.sector, data.industry, data.country].filter(Boolean).join(' · ')}</p>
+          {data.description && <p className="desc">{data.description}</p>}
+        </>}
+        {data.warnings?.some(w => w.section === 'profile') && <p className="muted">Profil de l’entreprise indisponible.</p>}
+        {data.warnings?.some(w => w.section) && <details>
+          <summary>Détails des données indisponibles</summary>
+          {data.warnings.filter(w => w.section).map((w, i) => <p key={i}>
+            {w.section === 'profile' ? 'Profil' : 'Indicateurs'} · {w.message}
+          </p>)}
+        </details>}
+      </div>
+      <div hidden={tab !== 'results'}>
+        {requested && (etf ? <p>Les résultats d’entreprise ne s’appliquent pas à cet ETF.</p> : <Results symbol={symbol} />)}
+      </div>
+      {tab === 'indicators' && (etf ? <p>Les ratios d’entreprise ne s’appliquent pas à cet ETF.</p> :
+        <Indicators data={data} capital={data.marketCap == null ? null : compact(cv(data.marketCap)) + (shown ? ' ' + shown : '')} />)}
+    </>}
+  </Sheet>
+}
+
+function Stat({ label, value }) {
+  return <div className="stat"><div className="stat-label">{label}</div><div className="stat-value">{value}</div></div>
+}
+
+function Indicators({ data, capital }) {
+  return <>
+    <div className="head-row">
+      <h2>Indicateurs</h2>
+      <InfoTip title="Sources et méthodes de calcul">
+        <p>Source · {data.indicators_source || 'FMP'}. Un tiret indique une valeur indisponible.</p>
+        {data.indicators_note && <p>{data.indicators_note}</p>}
+        {data.indicators_url && <a className="link" href={data.indicators_url} target="_blank" rel="noopener noreferrer">Consulter le dépôt SEC</a>}
+      </InfoTip>
+    </div>
+    {data.indicators_stale && <p className="warning">Dernières valeurs enregistrées. Les indicateurs sont à vérifier.</p>}
+    {!data.indicators?.length && !capital && <p className="muted">Aucun indicateur disponible pour ce titre.</p>}
+    {capital && <div className="setting"><span>{data.marketCapLabel || 'Capitalisation'}</span><b>{capital}</b></div>}
+    {data.indicators?.map(i => <div className="setting" key={i.key}>
+      <span>{i.label}{i.source && <small className="muted">{i.source}</small>}
+        {i.reason && <small className="muted">{i.reason}</small>}</span>
+      <b>{indicatorValue(i)}</b>
+    </div>)}
+  </>
+}
+
+function Holding({ symbol }) {
+  const [holding, setHolding] = useState(null)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    let active = true
+    setHolding(null)
+    api.request('/portfolio/holding/' + encodeURIComponent(symbol)).then(d => {
+      if (active) setHolding(d)
+    }).catch(e => { if (active) setHolding({ error: e.message }) })
+    return () => { active = false }
+  }, [symbol, attempt])
+  if (!holding) return <Skeleton label="Chargement des positions et alertes…" />
+  if (holding.error || holding.symbol !== symbol) return <p className="warning">
+    Positions et alertes indisponibles. <button className="link" onClick={() => retry(n => n + 1)}>Réessayer</button>
+  </p>
+  return <div className="holding">
+    <h2>Mon portefeuille</h2>
+    {!holding.lots.length && !holding.alerts.length && <small className="muted">Aucune position ouverte ni alerte sur ce titre.</small>}
+    {holding.lots.map((lot, i) => <div className="setting" key={i}>
+      <span>{lot.portfolio}</span><strong>{quantity(lot.quantity)} {lot.quantity > 1 ? 'titres' : 'titre'}</strong>
+    </div>)}
+    {holding.alerts.map((alert, i) => <div className="setting" key={i}>
+      <span>{alert.daily ? 'Variation' : 'Alerte'} {alertCondition(alert)}</span>
+      <small className="muted">{alert.triggered_at ? 'Déclenchée' : 'En attente'}{alert.recurring && ' · Récurrente'}</small>
+    </div>)}
+  </div>
 }

@@ -371,6 +371,19 @@ def router(require_code, clean_symbol):
     def get_portfolio(currency: Literal['EUR', 'USD'] = 'EUR'):
         return portfolio(currency)
 
+    @r.get('/portfolio/holding/{symbol}')
+    def holding(symbol: str):
+        """Contexte de la fiche sans lancer la valorisation des autres titres."""
+        code = clean_symbol(symbol)
+        lots = [{'portfolio': p.get('portfolio_name') or 'Principal', 'quantity': p['quantity']}
+                for p in ledger.lots(code) if p['quantity'] > 0]
+        a = db.alerts.c
+        query = select(a.threshold, a.direction, a.currency, a.daily, a.recurring,
+                       a.triggered_at).where(a.symbol == code).order_by(a.threshold, a.id)
+        with db.engine.connect() as conn:
+            alerts = [dict(row) for row in conn.execute(query).mappings()]
+        return {'symbol': code, 'lots': lots, 'alerts': alerts}
+
     @r.post('/positions/{ident}/movements')
     def record_movement(ident: uuid.UUID, body: ledger.Movement):
         return ledger.record(str(ident), body)

@@ -28,7 +28,7 @@ export function SegmentedControl({ label, options, value, onChange, className = 
   </div>
 }
 
-export function Sheet({ title, children, onClose, actions, className = '', busy = false }) {
+export function Sheet({ title, label, children, onClose, actions, className = '', busy = false }) {
   const ref = useRef(null)
   const id = useId()
   useLayoutEffect(() => {
@@ -40,8 +40,8 @@ export function Sheet({ title, children, onClose, actions, className = '', busy 
       if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
   }, [])
-  return createPortal(<dialog className="backdrop" ref={ref} aria-labelledby={id}
-    onCancel={event => { event.preventDefault(); if (!busy) onClose() }}
+  return createPortal(<dialog className="backdrop" ref={ref} aria-label={label} aria-labelledby={label ? undefined : id}
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) onClose() }}
     onClick={event => { if (!busy && event.currentTarget === event.target) onClose() }}>
     <div className={'sheet ' + className}>
       <div className="sheet-top">
