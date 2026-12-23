@@ -383,7 +383,16 @@ def dashboard(browser, width):
     page.route("**/api/alerts", submit)
     page.locator(".portfolio-form").get_by_text("Enregistrer").click()
     page.locator(".portfolio-form").wait_for(state="hidden")
-    assert sent == [dict(symbol="MC.PA", currency="EUR", threshold=660, direction="above", recurring=True)]
+    assert sent == [dict(symbol="MC.PA", currency="EUR", threshold=660, direction="above", recurring=True, daily=False)]
+    page.get_by_role("button", name="Créer une alerte", exact=True).click()
+    page.get_by_label("Symbole", exact=True).fill("MC.PA")
+    page.get_by_role("combobox", name="Type de seuil").select_option("daily")
+    page.get_by_role("combobox", name="Sens de variation").select_option("below")
+    page.get_by_label("Variation minimale en %").fill("3")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.locator(".portfolio-form").get_by_text("Enregistrer").click()
+    page.locator(".portfolio-form").wait_for(state="hidden")
+    assert sent[-1] == dict(symbol="MC.PA", currency="EUR", threshold=3, direction="below", recurring=False, daily=True)
     page.go_back()
     page.locator(".watch").wait_for()
     assert not errors, errors

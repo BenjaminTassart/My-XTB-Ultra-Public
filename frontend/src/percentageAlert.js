@@ -12,3 +12,9 @@ export function percentageAlert(entry, percent, direction) {
 export function alertPrice(price, currency) {
   return price.toLocaleString('fr-FR', { maximumFractionDigits: 8 }) + ' ' + currency
 }
+
+export function alertCondition(a) {
+  const above = a.direction === 'above'
+  const value = a.daily ? alertPrice(above ? a.threshold : -a.threshold, '%') : alertPrice(a.threshold, a.currency)
+  return (a.daily ? 'Jour ' : '') + (above ? '≥ ' : '≤ ') + value
+}

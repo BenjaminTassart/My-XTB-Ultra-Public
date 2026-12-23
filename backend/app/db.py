@@ -56,6 +56,14 @@ def init():
             conn.exec_driver_sql("ALTER TABLE alerts ADD COLUMN observed_at DOUBLE PRECISION")
 
 
+        for name in ('alerts', 'alert_events'):
+            fields = {col['name'] for col in inspect(conn).get_columns(name)}
+            if 'daily' not in fields:
+                conn.exec_driver_sql(f"ALTER TABLE {name} ADD COLUMN daily BOOLEAN NOT NULL DEFAULT FALSE")
+            if 'daily_change' not in fields:
+                conn.exec_driver_sql(f"ALTER TABLE {name} ADD COLUMN daily_change DOUBLE PRECISION")
+
+
 def today():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
@@ -140,9 +148,11 @@ alerts = Table('alerts', metadata,
     Column('threshold', Float, nullable=False), Column('direction', String(8), nullable=False),
     Column('currency', String(3), nullable=False), Column('triggered_at', Float), Column('price', Float),
     Column('recurring', Boolean, nullable=False, server_default=false()),
+    Column('daily', Boolean, nullable=False, server_default=false()), Column('daily_change', Float),
     Column('observed_at', Float))
 alert_events = Table('alert_events', metadata,
     Column('id', String(36), primary_key=True),
+    Column('daily', Boolean, nullable=False, server_default=false()), Column('daily_change', Float),
     Column('alert_id', String(36), nullable=False, index=True),
     Column('symbol', String(32), nullable=False), Column('direction', String(8), nullable=False),
     Column('threshold', Float, nullable=False), Column('price', Float, nullable=False),
