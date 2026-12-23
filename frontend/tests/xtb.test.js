@@ -24,3 +24,37 @@ test('le journal de trésorerie ne génère pas un achat supplémentaire', () =>
   assert.equal(result.cash[0].amount, 3.25)
   assert.equal(result.cash.length, 2)
 })
+test('ventes partielles et reliquat regroupés sans compter deux achats', () => {
+  const sold = [...row], remaining = [...row]
+  sold[6] = remaining[6] = 0
+  sold[3] = 0.1
+  remaining[3] = 0.2
+  const { lots } = preview([sheet('Closed positions', sold), sheet('Open positions', remaining)], 'EUR')
+  assert.equal(lots.length, 1)
+  assert.equal(lots[0].quantity, 0.3)
+  assert.deepEqual(lots[0].sales, [{ day: '2025-02-04', price: 60, quantity: 0.1 }])
+  remaining[5] = 999
+  assert.equal(preview([sheet('Closed positions', sold), sheet('Open positions', remaining)], 'EUR').lots.length, 0)
+})
+
+const treasury = (...rows) => ({ sheet: 'Cash operation history', data: [
+  ['ID', 'Time', 'Type', 'Amount', 'Symbol'], ...rows.map(([id, kind, value]) => [id, '2025-01-05', kind, value, 'TTE.FR'])
+] })
+test('dépôt, retrait et retenue rapprochée sans doublon de transaction', () => {
+  const { flows } = preview([treasury([1, 'Deposit', 100], [2, 'Withdrawal', -10],
+    [3, 'Dividende', 12], [4, 'Withholding tax', -3], [5, 'Stock purchase', -20])], 'EUR')
+  assert.deepEqual(flows.map(f => f.kind), ['DEPOSIT', 'WITHDRAW', 'DIVIDEND'])
+  assert.equal(flows[1].amount, 10)
+  assert.equal(flows[2].tax, 3)
+  assert.equal(flows[2].symbol, 'TTE.PA')
+})
+test('exclusion des références répétées, mauvaises devises et retenues ambiguës', () => {
+  const sheet = treasury([1, 'Deposit', 5], [1, 'Deposit', 5], [2, 'Withdrawal', 10],
+    [3, 'Dividend', 12], [4, 'Withholding tax', -3], [5, 'Withholding tax', -2])
+  assert.deepEqual(preview([sheet], 'EUR').flows, [])
+  assert.deepEqual(preview([treasury([3, 'Dividend', 12])], 'USD').flows, [])
+})
+test('une retenue illisible ne produit pas un faux dividende net', () => {
+  const result = preview([treasury([1, 'Deposit', 15], [2, 'Dividend', 12], [3, 'Withholding tax', '?'])], 'EUR')
+  assert.deepEqual(result.flows.map(f => f.kind), ['DEPOSIT'])
+})

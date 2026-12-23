@@ -20,19 +20,23 @@ export default function XtbImport({ busy, action, reload, notify }) {
       setResult(preview(sheets, account))
     } catch (e) { setError(e.message) } finally { setReading(false) }
   }
+  function toggle(key) {
+    setSelected(old => old.includes(key) ? old.filter(k => k !== key) : [...old, key])
+  }
   function save() {
     const rows = result.lots.filter(l => selected.includes(l.reference))
-    if (!window.confirm('Importer ' + rows.length + ' lot(s) et leurs éventuelles ventes ? Vérifie les commissions et les doublons.')) return
+    const flows = result.flows.filter(f => selected.includes('flow-' + f.reference))
+    if (!window.confirm('Importer ' + rows.length + ' lot(s) avec leurs ventes et ' + flows.length + ' mouvement(s) ? Vérifie les frais, les montants et les doublons.')) return
     action(async () => {
-      const r = await api.request('/positions/import-xtb', { method: 'POST', body: { rows } })
+      const r = await api.request('/positions/import-xtb', { method: 'POST', body: { rows, flows } })
       setResult(null); setSelected([])
-      notify(r.created + ' achat(s) · ' + r.sold + ' vente(s) · ' + r.skipped + ' lot(s) déjà présents.')
+      notify(r.created + ' achat(s) · ' + r.sold + ' vente(s) · ' + (r.flows || 0) + ' mouvement(s) · ' + r.skipped + ' élément(s) déjà présents.')
       reload()
     })
   }
   return <details className="card pad" style={{ overflowWrap: 'anywhere' }}>
     <summary>Importer un relevé XTB (.xlsx)</summary>
-    <p>Choisis la devise du compte puis l’historique Excel xStation. Le fichier reste sur cet appareil. Seuls les lots cochés et leurs références seront transmis après confirmation.</p>
+    <p>Choisis la devise du compte puis l’historique Excel xStation. Le fichier reste sur cet appareil. Seuls les éléments cochés et leurs références seront transmis après confirmation.</p>
     <label>Devise du compte XTB<select className="input" value={account} disabled={reading || busy}
       onChange={e => { setAccount(e.target.value); setResult(null); setSelected([]) }}>
       <option>EUR</option><option>USD</option>
@@ -42,24 +46,41 @@ export default function XtbImport({ busy, action, reload, notify }) {
     {reading && <p role="status">Lecture du classeur…</p>}
     {error && <p role="alert">{error}</p>}
     {result && <>
-      <p>{result.lots.length} lot(s) proposé(s) · {result.cash.length} écriture(s) de trésorerie en lecture seule.</p>
-      <p className="muted">Coche uniquement les actions et ETF au comptant. Exclure les CFD, ventes partielles et achats déjà saisis. La commission totale est imputée à l’achat. Vérifie la devise des frais et les dates avant validation.</p>
+      <p>{result.lots.length} lot(s) proposé(s) · {result.cash.length} écriture(s) de trésorerie dont {result.flows.length} sélectionnable(s).</p>
+      <p className="muted">Coche uniquement les actions et ETF au comptant. Exclus les CFD et les achats déjà saisis. Pour les ventes partielles, vérifie que le relevé inclut toutes les ventes et le solde restant. La commission totale est imputée à l’achat. Vérifie la devise des frais et les dates avant validation.</p>
       {!!result.ignored.length && <details><summary>Éléments exclus ({result.ignored.length})</summary>
         {result.ignored.map((message, i) => <p key={i}>{message}</p>)}</details>}
-      {!!result.cash.length && <details><summary>Trésorerie · non importée</summary>
+      {!!result.cash.length && !result.flows.length && <p className="muted">Aucun mouvement sélectionnable. Vérifie les identifiants, les signes des montants et la devise du compte. Les achats et ventes de la feuille de trésorerie sont exclus pour éviter les doublons.</p>}
+      {!!result.cash.length && <details><summary>Toutes les écritures du relevé · lecture seule</summary>
         {result.cash.map((e, i) => <p key={i}>{e.day} · {e.kind} {e.symbol} · {money(e.amount, account)}</p>)}</details>}
+      {!!result.flows.length && <>
+        <h3>Mouvements à importer</h3>
+        <p className="muted">Les dépôts et retraits nécessitent un solde initial antérieur ou du même jour. Le dividende nécessite un seul lot compatible, existant ou coché. La retenue est déduite avec les frais du dividende. Vérifie le montant et la date avant import. Si une ligne est incompatible, la sélection entière est annulée.</p>
+        {result.flows.map(f => {
+          const key = 'flow-' + f.reference
+          const checked = selected.includes(key)
+          const label = { DEPOSIT: 'Dépôt', WITHDRAW: 'Retrait', DIVIDEND: 'Dividende brut' }[f.kind]
+          return <p key={key}><label>
+            <input type="checkbox" checked={checked} disabled={busy || (!checked && selected.length >= 50)}
+              onChange={() => toggle(key)} />
+            {' '}{f.day} · {label} {f.symbol} · {quantity(f.amount)} {account} · réf. {f.reference}
+            {f.kind === 'DIVIDEND' && <><br />Retenue · {quantity(f.tax)} {account} · net {money(f.amount - f.tax, account)}</>}
+          </label></p>
+        })}
+      </>}
       {result.lots.map(l => {
         const unit = l.symbol.includes('.') ? 'EUR' : 'USD'
         const checked = selected.includes(l.reference)
         return <p key={l.reference}><label>
           <input type="checkbox" checked={checked} disabled={busy || (!checked && selected.length >= 50)}
-            onChange={() => setSelected(checked ? selected.filter(id => id !== l.reference) : [...selected, l.reference])} />
+            onChange={() => toggle(l.reference)} />
           {' '}{l.symbol} · {quantity(l.quantity)} titre(s) · réf. {l.reference}<br />
           Achat le {l.purchase_date} à {quantity(l.entry_price)} {unit} · frais {quantity(l.fees)} {unit}
+          {l.sales?.map((sale, i) => <span key={i}><br />Vente le {sale.day} · {quantity(sale.quantity)} à {quantity(sale.price)} {unit}</span>)}
           {l.close_date && <><br />Vente le {l.close_date} à {quantity(l.close_price)} {unit}</>}
         </label></p>
       })}
-      {!!result.lots.length && <button className="btn primary" disabled={!selected.length || busy} onClick={save}>Importer la sélection ({selected.length}/50)</button>}
+      {(result.lots.length + result.flows.length > 0) && <button className="btn primary" disabled={!selected.length || busy} onClick={save}>Importer la sélection ({selected.length}/50)</button>}
     </>}
   </details>
 }

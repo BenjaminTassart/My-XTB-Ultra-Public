@@ -2,6 +2,7 @@ const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 const aliases = {
+  id: ['id', 'operation id', 'transaction id', 'identifiant', 'numero d operation'],
   ref: ['position', 'position id', 'position number', 'numero de position', 'n de position'],
   symbol: ['symbol', 'symbole', 'instrument'],
   kind: ['type', 'direction'],
@@ -32,16 +33,20 @@ function amount(value) {
   return Number(raw)
 }
 
+function ticker(value) {
+  const match = String(value).trim().toUpperCase().match(/^([A-Z0-9-]{1,10})\.(US|FR|DE|NL|IT|ES)$/)
+  if (!match) throw Error('Place ou symbole non reconnu')
+  const suffix = { US: '', FR: '.PA', DE: '.DE', NL: '.AS', IT: '.MI', ES: '.MC' }[match[2]]
+  return match[1] + suffix
+}
+
 function position(cell, closed, account) {
   const reference = String(cell('ref') ?? '').trim()
   if (!/^\d{1,24}$/.test(reference) || (typeof cell('ref') === 'number' && !Number.isSafeInteger(cell('ref'))))
     throw Error('Identifiant de position invalide')
   if (!['buy', 'achat'].includes(normalize(cell('kind')))) throw Error('Seules les positions acheteuses sont prises en charge')
-  const match = String(cell('symbol')).trim().toUpperCase().match(/^([A-Z0-9-]{1,10})\.(US|FR|DE|NL|IT|ES)$/)
-  if (!match) throw Error('Place ou symbole non reconnu')
-  const suffix = { US: '', FR: '.PA', DE: '.DE', NL: '.AS', IT: '.MI', ES: '.MC' }[match[2]]
-  const symbol = match[1] + suffix
-  const currency = suffix ? 'EUR' : 'USD'
+  const symbol = ticker(cell('symbol'))
+  const currency = symbol.includes('.') ? 'EUR' : 'USD'
   if (cell('swap') != null && amount(cell('swap')) !== 0) throw Error('Swap non nul')
   const fees = Math.abs(amount(cell('fee')))
   if (fees && account !== currency) throw Error('Commission à convertir dans la devise du titre')
@@ -58,6 +63,8 @@ function position(cell, closed, account) {
 
 export function preview(sheets, account) {
   const lots = [], ignored = [], cash = []
+  const invalid = new Set()
+  let uncertainTax = false
   for (const { sheet, data } of sheets) {
     const name = normalize(sheet)
     const closed = /closed positions?|positions? (cloturees?|fermees?)/.test(name)
@@ -79,16 +86,78 @@ export function preview(sheets, account) {
       const cell = field => row[columns[field]]
       try {
         if (treasury) {
-          cash.push({ day: dateOf(cell('time')), kind: String(cell('kind') ?? ''), symbol: String(cell('symbol') ?? ''), amount: amount(cell('amount')) })
+          const id = cell('id')
+          const reference = typeof id === 'number' && !Number.isSafeInteger(id) ? '' : String(id ?? '').trim()
+          cash.push({ reference, day: dateOf(cell('time')), kind: String(cell('kind') ?? ''), symbol: String(cell('symbol') ?? ''), amount: amount(cell('amount')) })
         } else lots.push(position(cell, closed, account))
-      } catch (e) { ignored.push(sheet + ' · ligne ' + (index + i + 2) + ' · ' + e.message) }
+      } catch (e) {
+        if (treasury && kinds.get(normalize(cell('kind'))) === 'TAX') uncertainTax = true
+        if (!treasury) invalid.add(String(cell('ref') ?? '').trim())
+        ignored.push(sheet + ' · ligne ' + (index + i + 2) + ' · ' + e.message)
+      }
     })
   }
-  const seen = new Set(), repeated = new Set()
-  for (const lot of lots) {
-    if (seen.has(lot.reference)) repeated.add(lot.reference)
-    seen.add(lot.reference)
+  const accepted = []
+  for (const [ref, group] of groups(lots, l => l.reference)) {
+    const lot = groupedLot(group)
+    if (!lot || invalid.has(ref)) ignored.push('Position ' + ref + ' · ventilation ambiguë ou ligne invalide')
+    else accepted.push(lot)
   }
-  if (repeated.size) ignored.push('Références multiples ou clôtures partielles exclues : ' + repeated.size)
-  return { lots: lots.filter(l => !repeated.has(l.reference)), ignored, cash }
+  const flows = movements(cash, account)
+  if (uncertainTax) ignored.push('Dividendes exclus car une retenue est illisible.')
+  return { lots: accepted, ignored, cash, flows: uncertainTax ? flows.filter(f => f.kind !== 'DIVIDEND') : flows }
+}
+
+function groups(rows, key) {
+  const result = new Map()
+  for (const row of rows) {
+    const id = key(row)
+    if (!result.has(id)) result.set(id, [])
+    result.get(id).push(row)
+  }
+  return result
+}
+
+function groupedLot(group) {
+  if (group.length === 1) return group[0]
+  const first = group[0]
+  if (group.some(r => r.symbol !== first.symbol || r.entry_price !== first.entry_price ||
+    r.purchase_date !== first.purchase_date || r.fees !== 0)) return null
+  const sales = group.filter(r => r.close_date).map(r =>
+    ({ day: r.close_date, price: r.close_price, quantity: r.quantity }))
+  if (group.length - sales.length > 1 || new Set(sales.map(s => JSON.stringify(s))).size !== sales.length) return null
+  const qty = group.reduce((sum, r) => sum + r.quantity, 0)
+  return { reference: first.reference, symbol: first.symbol, purchase_date: first.purchase_date,
+    entry_price: first.entry_price, quantity: Number(qty.toPrecision(15)), fees: 0, sales }
+}
+
+const kinds = new Map([
+  ['deposit', 'DEPOSIT'], ['depot', 'DEPOSIT'], ['versement', 'DEPOSIT'],
+  ['withdrawal', 'WITHDRAW'], ['withdraw', 'WITHDRAW'], ['retrait', 'WITHDRAW'],
+  ['dividend', 'DIVIDEND'], ['dividende', 'DIVIDEND'],
+  ['withholding tax', 'TAX'], ['retenue a la source', 'TAX']
+])
+
+function movements(cash, currency) {
+  const byId = groups(cash, r => r.reference)
+  const byDay = groups(cash, r => r.day + ':' + r.symbol.trim().toUpperCase())
+  const flows = []
+  for (const entry of cash) {
+    const { reference, day, amount, symbol } = entry
+    const kind = kinds.get(normalize(entry.kind))
+    if (!kind || kind === 'TAX' || !/^[0-9]{1,24}$/.test(reference) || byId.get(reference).length !== 1) continue
+    if (kind === 'WITHDRAW' ? amount >= 0 : amount <= 0) continue
+    const row = { reference, day, amount: Math.abs(amount), currency, kind }
+    if (kind === 'DIVIDEND') {
+      try { row.symbol = ticker(symbol) } catch { continue }
+      if (currency !== (row.symbol.includes('.') ? 'EUR' : 'USD')) continue
+      const same = byDay.get(day + ':' + symbol.trim().toUpperCase())
+      const taxes = same.filter(e => kinds.get(normalize(e.kind)) === 'TAX')
+      if (same.filter(e => kinds.get(normalize(e.kind)) === 'DIVIDEND').length !== 1 ||
+        taxes.length > 1 || taxes.some(e => e.amount > 0 || -e.amount > amount)) continue
+      row.tax = Math.abs(taxes[0]?.amount || 0)
+    }
+    flows.push(row)
+  }
+  return flows
 }
