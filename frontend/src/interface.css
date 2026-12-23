@@ -83,3 +83,7 @@ button:disabled { cursor: default; opacity: .55; }
   .watch .row .logo { display: none; }
   .watch .head-row { gap: 5px; }
 }
+
+/* Laisser au prix sa largeur naturelle avant de tronquer le nom. */
+.watch .row-end { max-width: 62%; overflow-wrap: anywhere; }
+.watch .row-title { overflow-wrap: anywhere; }
