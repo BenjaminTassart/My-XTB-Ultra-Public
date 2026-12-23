@@ -3,7 +3,7 @@
 html { scroll-padding-block: 20px 104px; }
 .main.wide { max-width: 1160px; }
 .nav-brand svg { color: var(--accent); margin-right: 10px; vertical-align: middle; }
-.nav-item.active, .seg button.active { background: var(--tint); border-color: transparent; color: var(--accent); font-weight: 600; }
+.nav-item.active, .seg button.active { background: var(--tint); border-color: var(--outline); color: var(--accent); font-weight: 600; }
 .nav-item:hover { color: var(--accent); }
 .btn.primary { background: #f0bf79; border-color: #f0bf79; color: #281906; }
 .btn, .chip, .nav-item { transition: background-color .15s, color .15s; }
@@ -70,7 +70,6 @@ button:disabled { cursor: default; opacity: .55; }
   .dashboard .link { font-size: 13px; min-height: 44px; }
   .wide h1 { font-size: 26px; }
   .watch .logo { width: 36px; height: 36px; }
-  .nav-item.active { box-shadow: inset 0 2px var(--accent); }
   .dashboard .head-row { gap: 8px; }
   .dashboard .head-row h2 { font-size: 16px; }
 }
