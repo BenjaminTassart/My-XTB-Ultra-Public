@@ -285,6 +285,9 @@ def dashboard_fixture(page, visual_mode=False):
             values = [500, 525, 512, 565, 536, 550, 645, 641, 690] if "EUR" in route.request.url else []
             return route.fulfill(json={"items": [dict(day=f"2026-01-0{i+1}", value=v, currency="EUR")
                                                  for i, v in enumerate(values)]})
+        if path == "/api/alerts/1/history":
+            return route.fulfill(json={"items": [dict(id="event", symbol="MC.PA", threshold=640,
+                price=642.125, currency="EUR", direction="above", triggered_at=1700000000, market_time="2023-11-14")]})
         if path == "/api/alerts":
             return route.fulfill(json={"items": [dict(id=1, symbol="MC.PA", threshold=650,
                                                       currency="EUR", direction="above")]})
@@ -355,6 +358,10 @@ def dashboard(browser, width):
     page.get_by_label("Mois précédent").click()
     page.get_by_text("Aucun dividende", exact=False).wait_for()
     page.get_by_label("Mois suivant").click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.get_by_text("Historique des déclenchements", exact=True).click()
+    page.get_by_text("Cours observé 642,125 EUR", exact=False).wait_for()
+    page.get_by_text("MC.PA ≥ 640 EUR", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     page.get_by_role("button", name="Alerte en % sur MC.PA").click()
     page.locator(".portfolio-form").get_by_role("button", name="10 %", exact=True).click()

@@ -10,12 +10,14 @@ from app import db
 def restore(source):
     data = json.loads(Path(source).read_text(encoding='utf-8'))
     tables = {t.name: t for t in db.metadata.sorted_tables}
+    if data.get('version') in (1, 2, 3, 4) and isinstance(data.get('tables'), dict):
+        data['tables'].setdefault('alert_events', [])
     if data.get('version') in (1, 2) and isinstance(data.get('tables'), dict):
         data['tables'].setdefault('cash', [])
         data['tables'].setdefault('cash_values', [])
     if data.get('version') == 1 and set(data.get('tables', {})) == set(tables) - {'ledger', 'valuations'}:
         data['tables'].update(ledger=[], valuations=[])
-    if data.get('format') != 'my-xtb-ultra-full-backup' or data.get('version') not in (1, 2, 3, 4) or set(data.get('tables', {})) != set(tables):
+    if data.get('format') != 'my-xtb-ultra-full-backup' or data.get('version') not in (1, 2, 3, 4, 5) or set(data.get('tables', {})) != set(tables):
         raise ValueError('Format ou version de sauvegarde incompatible.')
     for name, table in tables.items():
         rows = data['tables'][name]

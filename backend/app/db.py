@@ -141,6 +141,13 @@ alerts = Table('alerts', metadata,
     Column('currency', String(3), nullable=False), Column('triggered_at', Float), Column('price', Float),
     Column('recurring', Boolean, nullable=False, server_default=false()),
     Column('observed_at', Float))
+alert_events = Table('alert_events', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('alert_id', String(36), nullable=False, index=True),
+    Column('symbol', String(32), nullable=False), Column('direction', String(8), nullable=False),
+    Column('threshold', Float, nullable=False), Column('price', Float, nullable=False),
+    Column('currency', String(3), nullable=False), Column('triggered_at', Float, nullable=False),
+    Column('market_time', String(64), nullable=False))
 subscriptions = Table('push_subscriptions', metadata,
     Column('id', String(64), primary_key=True), Column('payload', Text, nullable=False))
 deliveries = Table('push_deliveries', metadata,

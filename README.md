@@ -301,3 +301,9 @@ Le réglage « Une seule fois » reste le choix par défaut. Avec « À chaque f
 Un cours périmé, non daté, de devise incompatible ou déjà examiné ne fait pas évoluer le cycle. Pour les cours journaliers, une même date ne compte qu’une fois. Un mouvement entre deux contrôles peut passer inaperçu. Le réarmement clôt les tentatives de notification du cycle précédent. Modifier l’alerte la réarme manuellement.
 
 Au démarrage, la base ajoute les colonnes recurring et observed_at à la table alerts si nécessaire. Les anciennes alertes restent à usage unique et conservent leur état. Les sauvegardes complètes utilisent le format 4. La restauration accepte aussi les versions 1 à 3.
+
+### Étape 18.3 — Historique des déclenchements
+
+Dans Portefeuille → Alertes de prix, ouvrir « Historique des déclenchements » sous une alerte. Les 50 derniers déclenchements par alerte sont classés du plus récent au plus ancien. Chaque ligne conserve le symbole, la condition, le seuil, le prix observé, la devise et les dates du contrôle et de la cotation. Les données commencent à la mise en service de cette fonction. Une notification réessayée ne crée aucune ligne supplémentaire.
+
+Une modification ou un réarmement conserve les événements. Supprimer une alerte supprime son historique. L’export personnel et la sauvegarde complète v5 incluent la table alert_events. Les sauvegardes antérieures restent restaurables avec un historique vide.
