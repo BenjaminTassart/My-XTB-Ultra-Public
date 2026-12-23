@@ -188,6 +188,72 @@ def references(browser, width, height, theme):
     page.close()
 
 
+def interactions(browser):
+    """Régressions reproduites à 320 px avec la fiche et le portefeuille dépliés."""
+    page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True,
+                            service_workers="block", reduced_motion="reduce")
+    page.set_default_timeout(5000)
+    page.route("**/api/**", dashboard_fixture(page, visual_mode=True))
+    page.route("**/api/fx?*", lambda r: r.fulfill(json={"rate": 1.15, "date": "2026-01-03"}))
+    calls = []
+
+    def history(route):
+        calls.append(route.request.url)
+        levels = [12345678.89, 13456789.12] if len(calls) == 1 else [0.000012, 0.000016]
+        points = [[f"2026-01-0{i}", value, value, value, value, 100]
+                  for i, value in enumerate(levels, 1)]
+        route.fulfill(json={"source": "fmp", "points": points})
+
+    page.route("**/api/history/RUI.PA", history)
+    page.route("**/api/stock/RUI.PA", lambda r: r.fulfill(json={
+        "symbol": "RUI.PA", "currency": "EUR", "price": 12345678.89, "indicators": [],
+        "dayLow": 1234567.89, "dayHigh": 12345678.89,
+    }))
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.locator("nav").get_by_text("Recherche").click()
+    trigger = page.get_by_label("Symbole boursier")
+    trigger.fill("RUI.PA")
+    dialog = page.get_by_role("dialog")
+    chart = dialog.get_by_role("slider")
+    for attempt in (1, 2):
+        page.get_by_role("button", name="Voir", exact=True).click()
+        chart.wait_for()
+        if attempt == 1:
+            dialog.get_by_label("Ajouter aux favoris").click()
+            dialog.get_by_label("Retirer des favoris").wait_for()
+            dialog.get_by_text("$ Dollar").click()
+            dialog.get_by_text("Change EUR/USD", exact=False).wait_for()
+            dialog.get_by_text("€ Euro").click()
+            chart.tap(position={"x": 20, "y": 45})
+            assert chart.get_attribute("aria-valuenow") == "1"
+        assert chart.count() == 1 and len(calls) == attempt
+        labels = chart.locator("text").all_text_contents()[:4]
+        assert len(set(labels)) == 4, labels
+        assert chart.evaluate("""svg => [...svg.querySelectorAll('text')].every(e => {
+            const rect = e.getBoundingClientRect(), box = svg.getBoundingClientRect()
+            return rect.left >= box.left - 1 && rect.right <= box.right + 1
+        })""")
+        assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
+        page.go_back()
+        dialog.wait_for(state="detached")
+        assert trigger.input_value() == "RUI.PA"
+
+    page.locator("nav").get_by_text("Portefeuille").click()
+    page.get_by_text("Importer des achats CSV").click()
+    upload = page.get_by_label("Fichier CSV")
+    upload.scroll_into_view_if_needed()
+    upload.set_input_files({"name": "incomplet.csv", "mimeType": "text/csv",
+                            "buffer": b"date;symbol;quantity;price;currency;fees\n2026-01-01;ABC"})
+    error = page.get_by_role("alert")
+    error.wait_for()
+    assert "Ligne incomplète 2" in error.inner_text()
+    page.wait_for_function("""() => {
+        const rect = document.querySelector('[role=alert]').getBoundingClientRect()
+        return rect.top >= 0 && rect.bottom <= document.querySelector('nav').getBoundingClientRect().top
+    }""")
+    page.close()
+
+
 def dashboard_fixture(page, visual_mode=False):
     today = page.evaluate("new Date().toISOString().slice(0,10)")
     stocks = [
@@ -283,6 +349,7 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        interactions(browser)
         for width in (320, 390, 1280):
             check(browser, width)
             dashboard(browser, width)
