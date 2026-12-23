@@ -3,7 +3,6 @@ import hashlib
 from datetime import date
 from . import cash, ledger
 import json
-import secrets
 import threading
 import time
 import uuid
@@ -11,7 +10,7 @@ import math
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import insert, update, delete
 
@@ -495,18 +494,3 @@ def daily_snapshot(automatic=True):
                 raise
             result['warnings'].append(currency)
     return result
-
-
-def require_cron(x_cron_secret):
-    if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET.encode(), (x_cron_secret or '').encode('latin-1')):
-        raise HTTPException(403, 'Secret de planification invalide.')
-
-
-def cron_snapshot(x_cron_secret: str | None = Header(default=None)):
-    require_cron(x_cron_secret)
-    return daily_snapshot(automatic=True)
-
-
-def cron_check(x_cron_secret: str | None = Header(default=None)):
-    require_cron(x_cron_secret)
-    return check_alerts(automatic=True)

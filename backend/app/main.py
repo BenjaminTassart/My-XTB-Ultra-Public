@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from . import catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
 from .errors import ProviderError
+from .tasks import router as tasks_router
 
 
 logger = logging.getLogger("uvicorn.error.xtb")
@@ -31,6 +32,7 @@ async def lifespan(_):
 app = FastAPI(title="My XTB Ultra", lifespan=lifespan)
 
 app.include_router(auth_router)
+app.include_router(tasks_router)
 
 
 @app.middleware("http")
@@ -159,14 +161,11 @@ def get_news():
 
 
 app.include_router(portfolio.router(require_code, clean_symbol))
-app.post('/api/tasks/valuation')(portfolio.cron_snapshot)
-app.post('/api/tasks/check-alerts')(portfolio.cron_check)
 
 
 app.include_router(results.router(require_code, clean_symbol))
 
 app.include_router(screener.router(require_code))
-app.post('/api/tasks/refresh-screener')(screener.cron_refresh)
 
 app.include_router(data_management.router(require_code))
 

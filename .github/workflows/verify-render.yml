@@ -16,7 +16,8 @@ jobs:
     steps:
       - name: Vérifier les prérequis sans afficher leurs valeurs
         env:
-          TASKS: ${{ vars.XTB_TASKS_ENABLED == 'true' }}
+          OIDC: ${{ github.repository_id == '1440292021' }}
+          TASKS: ${{ vars.XTB_TASKS_ENABLED == 'true' || (github.repository_id == '1440292021' && vars.XTB_TASKS_ENABLED == '') }}
           BASE: ${{ vars.XTB_BASE_URL != '' }}
           CRON: ${{ secrets.CRON_SECRET != '' }}
           BACKUP: ${{ vars.XTB_BACKUP_ENABLED == 'true' }}
@@ -31,12 +32,16 @@ jobs:
             fi
           }
           check "$TASKS" "Tâches désactivées (XTB_TASKS_ENABLED)."
-          check "$BASE" "XTB_BASE_URL manque pour les tâches."
-          check "$CRON" "CRON_SECRET manque pour les tâches."
+          if [[ "$OIDC" == true ]]; then
+            echo "- Les tâches du dépôt d’origine utilisent l’identité GitHub Actions (OIDC)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            check "$BASE" "XTB_BASE_URL manque pour les tâches."
+            check "$CRON" "CRON_SECRET manque pour les tâches."
+            if [[ "$TASKS" == true && ("$BASE" != true || "$CRON" != true) ]]; then exit 1; fi
+          fi
           check "$BACKUP" "Sauvegarde désactivée (XTB_BACKUP_ENABLED)."
           check "$STORAGE" "Variables de stockage incomplètes."
           check "$CREDENTIALS" "Secrets de sauvegarde incomplets."
-          if [[ "$TASKS" == true && ("$BASE" != true || "$CRON" != true) ]]; then exit 1; fi
           if [[ "$BACKUP" == true && ("$STORAGE" != true || "$CREDENTIALS" != true) ]]; then exit 1; fi
   verify:
     if: github.ref == 'refs/heads/main' && (vars.XTB_BASE_URL != '' || github.repository == 'BenjaminTassart/My-XTB-Ultra-Public')

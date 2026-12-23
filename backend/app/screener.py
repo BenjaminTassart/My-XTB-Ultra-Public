@@ -1,12 +1,11 @@
 """Recherche locale uniquement ; enrichissement FMP borné et séparé de la consultation."""
 import json
 import math
-import secrets
 import threading
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update, insert
 from . import config, db, ledger, operations, quota, service
 from .errors import ProviderError
@@ -134,9 +133,3 @@ def router(require_code):
     def refresh_screener():
         return refresh()
     return r
-
-
-def cron_refresh(x_cron_secret: str | None = Header(default=None)):
-    if not config.CRON_SECRET or not secrets.compare_digest(config.CRON_SECRET.encode(), (x_cron_secret or '').encode('latin-1')):
-        raise HTTPException(403, 'Secret de planification invalide.')
-    return refresh(automatic=True)
