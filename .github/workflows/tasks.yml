@@ -80,8 +80,11 @@ jobs:
           fi
           jq -e '(.busy != true) and (.warnings | type == "array")' "$response" >/dev/null 2>&1
           if jq -e '.warnings | length > 0' "$response" >/dev/null; then
+            echo "### $TASK — Traitement incomplet" >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::Traitement incomplet. Consulter les paramètres de l’application."
             if [[ "$TASK" != check-alerts ]] && jq -e '.updated == 0' "$response" >/dev/null; then
               exit 1
             fi
+          else
+            echo "### $TASK — Terminé sans avertissement" >> "$GITHUB_STEP_SUMMARY"
           fi
