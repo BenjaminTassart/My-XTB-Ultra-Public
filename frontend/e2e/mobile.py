@@ -259,6 +259,7 @@ def dashboard_fixture(page, visual_mode=False):
     stocks = [
         dict(symbol=s, name=n, price=v, currency="EUR", market_time=today, quote_source="fmp",
              changePercent=i-1, change=i-1, value=v, quantity=1, initial_quantity=1, id=i,
+             purchase_date="2025-01-01", remaining_cost=v,
              movements=[dict(kind="DIVIDEND", day=today, price=4, fees=1, id=i)])
         for i, (s, n, v) in enumerate([("MC.PA", "LVMH", 600), ("RUI.PA", "Rubis", 30),
                                        ("TTE.PA", "TotalEnergies", 60)])
@@ -278,7 +279,7 @@ def dashboard_fixture(page, visual_mode=False):
             return route.fulfill(json=dict(items=stocks, total=690, currency="EUR", complete=True,
                                            cash=[dict(id="1", kind="OPEN", day="2026-01-01",
                                                       currency="EUR", amount="100")],
-                                           balances={"EUR": 100}, today="2026-01-09",
+                                           balances={"EUR": 100}, today=today,
                                            cash_total=100, net_value=790))
         if path == "/api/valuations":
             values = [500, 525, 512, 565, 536, 550, 645, 641, 690] if "EUR" in route.request.url else []
@@ -338,6 +339,12 @@ def dashboard(browser, width):
     assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
     assert page.get_by_role("combobox", name="Devise de cotation").input_value() == "EUR"
     assert page.locator(".calendar .detail").count() == 3
+    assert "9,00" in page.locator(".forecast .price").inner_text()
+    page.get_by_text("Calendrier estimé sur 12 mois").click()
+    assert page.locator(".forecast-month").count() == 12
+    page.get_by_text("Rendement estimé sur coût d’achat").click()
+    assert "0,50" in page.locator(".forecast").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     page.get_by_label("Mois précédent").click()
     page.get_by_text("Aucun dividende", exact=False).wait_for()
     page.get_by_label("Mois suivant").click()
