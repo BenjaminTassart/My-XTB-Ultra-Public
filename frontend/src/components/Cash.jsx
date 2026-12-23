@@ -1,3 +1,4 @@
+import { InfoTip } from './UI.jsx'
 import React, { useState } from 'react'
 import { api } from '../api.js'
 import { money } from '../format.js'
@@ -23,13 +24,12 @@ export default function Cash({ data, action, busy, reload }) {
       reload()
     })
   }
-  return <details className="card pad">
-    <summary>Liquidités · {rows.length ? money(data.cash_total, data.currency) : 'Renseigner un solde'}</summary>
+  return <div className="stack">
     {rows.map(([code, value]) => <p key={code} className={value < 0 ? 'down' : ''}>
       {code} · <strong>{money(value, code)}</strong>{value < 0 && ' · Vérifie les opérations et les dépôts.'}
     </p>)}
-    <p className="muted">Indique le solde au début du jour choisi, avant toute opération. Seules les devises initialisées sont suivies. Les achats datés sont déduits, les ventes et dividendes ajoutés, frais compris, dès ce jour. Les achats sans date sont exclus du calcul des espèces.</p>
-    <form onSubmit={submit}>
+    <div className="head-row"><strong>Calcul du solde</strong><InfoTip title="Comment suivre le solde ?"><p>Indique le solde au début du jour choisi, avant toute opération. Seules les devises initialisées sont suivies. Les achats datés sont déduits, les ventes et dividendes ajoutés, frais compris, dès ce jour. Les achats sans date sont exclus du calcul des espèces.</p></InfoTip></div>
+    <form className="portfolio-form" onSubmit={submit}>
       <label>Devise du solde<select className="input" name="currency" value={unit} onChange={e => setUnit(e.target.value)}>
         {['EUR', 'USD', 'GBP', 'CAD', 'CHF', 'JPY'].map(code => <option key={code}>{code}</option>)}
       </select></label>
@@ -42,5 +42,5 @@ export default function Cash({ data, action, busy, reload }) {
     </form>
     {data.cash.map(e => <p key={e.id}>{e.day} · {labels[e.kind]} · {money(Number(e.amount), e.currency)}{' '}
       <button className="chip" disabled={busy} onClick={() => remove(e)}>Supprimer</button></p>)}
-  </details>
+  </div>
 }

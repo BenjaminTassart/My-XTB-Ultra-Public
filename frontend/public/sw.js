@@ -32,10 +32,10 @@ self.addEventListener('push', (event) => {
   try { data = event.data?.json() || {} } catch { /* notification générique */ }
   event.waitUntil(self.registration.showNotification(data.title || 'My XTB Ultra', {
     body: data.body || 'Un seuil de prix a été atteint.', icon: '/icon-192.png',
-    tag: data.tag || 'xtb-alert', data: { url: '/?tab=portfolio' },
+    tag: data.tag || 'xtb-alert', data: { url: '/?tab=portfolio&view=alerts' },
   }))
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  event.waitUntil(self.clients.openWindow('/?tab=portfolio'))
+  event.waitUntil(self.clients.openWindow('/?tab=portfolio&view=alerts'))
 })

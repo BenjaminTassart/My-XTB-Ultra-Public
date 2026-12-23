@@ -181,7 +181,8 @@ def references(browser, width, height, theme):
         page.locator("nav").get_by_text(tab).click()
         if screen == "portefeuille":
             page.locator(".ring").wait_for()
-            page.get_by_text("Importer des achats CSV").click()
+            pos = page.locator(".positions .row").first.bounding_box()
+            assert pos["y"] + pos["height"] <= min(height, page.locator("nav").bounding_box()["y"] if width < 900 else height), pos
         if screen == "recherche":
             page.get_by_role("button", name="Comparer MC.PA").wait_for()
         visual(page, screen, theme)
@@ -239,6 +240,7 @@ def interactions(browser):
         assert trigger.input_value() == "RUI.PA"
 
     page.locator("nav").get_by_text("Portefeuille").click()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
     page.get_by_text("Importer des achats CSV").click()
     upload = page.get_by_label("Fichier CSV")
     upload.scroll_into_view_if_needed()
@@ -249,7 +251,9 @@ def interactions(browser):
     assert "Ligne incomplète 2" in error.inner_text()
     page.wait_for_function("""() => {
         const rect = document.querySelector('[role=alert]').getBoundingClientRect()
-        return rect.top >= 0 && rect.bottom <= document.querySelector('nav').getBoundingClientRect().top
+        const sheet = document.querySelector('.sheet')
+        return rect.top >= sheet.querySelector('.sheet-top').getBoundingClientRect().bottom &&
+            rect.bottom <= sheet.getBoundingClientRect().bottom
     }""")
     page.close()
 
@@ -260,6 +264,7 @@ def dashboard_fixture(page, visual_mode=False):
         dict(symbol=s, name=n, price=v, currency="EUR", market_time=today, quote_source="fmp",
              changePercent=i-1, change=i-1, value=v, quantity=1, initial_quantity=1, id=i,
              purchase_date="2025-01-01", remaining_cost=v, entry_price=v,
+             unrealized=[52, -1.05, 0][i], gain_pct=[9.49, -3.38, 0][i],
              movements=[dict(kind="DIVIDEND", day=today, price=4, fees=1, id=i)])
         for i, (s, n, v) in enumerate([("MC.PA", "LVMH", 600), ("RUI.PA", "Rubis", 30),
                                        ("TTE.PA", "TotalEnergies", 60)])
@@ -329,18 +334,21 @@ def dashboard(browser, width):
     assert page.locator(".watch .row-title").first.inner_text() == "RUI.PA"
     page.locator(".watch").get_by_text("MC.PA", exact=True).click()
     page.get_by_role("dialog").get_by_text("Créer une alerte").click()
+    assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
+    assert page.get_by_role("combobox", name="Devise de cotation").input_value() == "EUR"
+    page.get_by_role("button", name="Annuler").click()
+    page.get_by_role("button", name="Positions", exact=True).click()
     page.locator(".ring").wait_for()
-    page.get_by_text("Total avec liquidités", exact=False).wait_for()
-    assert "790" in page.get_by_text("Total avec liquidités", exact=False).inner_text()
+    assert "790" in page.locator(".portfolio-total .price").inner_text()
     page.locator("summary").filter(has_text="Concentration").click()
     shock = page.get_by_role("slider", name="Baisse simulée", exact=False)
     shock.press("ArrowRight")
     assert shock.input_value() == "15"
     assert "90,00" in page.locator(".risk").first.inner_text()
-    page.locator("summary").filter(has_text="Liquidités").click()
+    page.get_by_role("button", name="Activité").click()
+    page.get_by_role("button", name="Liquidités").click()
     assert page.get_by_label("Devise du solde").input_value() == "EUR"
-    assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
-    assert page.get_by_role("combobox", name="Devise de cotation").input_value() == "EUR"
+    page.get_by_role("button", name="Fermer").click()
     assert page.locator(".calendar .detail").count() == 3
     assert "9,00" in page.locator(".forecast .price").inner_text()
     page.get_by_text("Calendrier estimé sur 12 mois").click()
@@ -359,17 +367,23 @@ def dashboard(browser, width):
     page.get_by_text("Aucun dividende", exact=False).wait_for()
     page.get_by_label("Mois suivant").click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.get_by_role("button", name="Alertes", exact=True).click()
     page.get_by_text("Historique des déclenchements", exact=True).click()
     page.get_by_text("Cours observé 642,125 EUR", exact=False).wait_for()
     page.get_by_text("MC.PA ≥ 640 EUR", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     page.route("**/api/positions/0/portfolio", lambda route: route.fulfill(json={"portfolio_name": route.request.post_data_json["name"]}))
+    page.get_by_role("button", name="Positions", exact=True).click()
+    page.locator(".positions .row").filter(has_text="MC.PA").click()
     page.get_by_text("Portefeuille · Principal", exact=True).first.click()
     page.get_by_label("Portefeuille existant ou nouveau").first.fill("PEA")
     page.get_by_role("button", name="Déplacer ce lot").click()
     page.get_by_text("Valeur des titres · 600,00", exact=False).wait_for()
-    assert page.get_by_role("button", name="Alerte en % sur RUI.PA").count() == 0
+    assert page.locator(".positions .row").count() == 1
+    assert "MC.PA" in page.locator(".positions .row").inner_text()
+    assert "790" in page.locator(".portfolio-total .price").inner_text()
     page.get_by_role("combobox", name="Filtrer les positions").select_option("")
+    page.locator(".positions .row").filter(has_text="MC.PA").click()
     page.get_by_role("button", name="Alerte en % sur MC.PA").click()
     page.locator(".portfolio-form").get_by_role("button", name="10 %", exact=True).click()
     page.get_by_text("Seuil fixe 540 EUR").wait_for()
@@ -391,6 +405,7 @@ def dashboard(browser, width):
     page.locator(".portfolio-form").get_by_text("Enregistrer").click()
     page.locator(".portfolio-form").wait_for(state="hidden")
     assert sent == [dict(symbol="MC.PA", currency="EUR", threshold=660, direction="above", recurring=True, daily=False)]
+    page.get_by_role("button", name="Ajouter", exact=True).click()
     page.get_by_role("button", name="Créer une alerte", exact=True).click()
     page.get_by_label("Symbole", exact=True).fill("MC.PA")
     page.get_by_role("combobox", name="Type de seuil").select_option("daily")
@@ -431,6 +446,7 @@ def benchmark(browser, width):
 
     page.route("**/api/**", fixture)
     page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
+    page.get_by_role("button", name="Activité").click()
     page.get_by_text("Historique de valorisation", exact=False).click()
     page.locator("summary").filter(has_text="Risques").click()
     page.get_by_text("Aucune baisse", exact=False).wait_for()

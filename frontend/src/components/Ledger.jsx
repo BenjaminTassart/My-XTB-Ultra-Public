@@ -1,3 +1,4 @@
+import { InfoTip } from './UI.jsx'
 import { Performance } from './Performance.jsx'
 import { Balance } from './Overview.jsx'
 import React, { useEffect, useState } from 'react'
@@ -64,7 +65,7 @@ export function History({ currency, data, busy, action }) {
   }, [path, version, data])
   return <details className="card pad" onToggle={e => setExpanded(e.currentTarget.open)}>
     <summary>Historique de valorisation · {currency}</summary>
-    <p className="muted">Les relevés antérieurs au suivi des liquidités indiquent les titres seuls. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p>
+    <div className="head-row"><span className="muted">Un relevé par jour et par devise</span><InfoTip title="Enregistrement des relevés"><p>Les relevés antérieurs au suivi des liquidités indiquent les titres seuls. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p></InfoTip></div>
     <button className="btn" disabled={busy || !data?.complete || data.stale || data.cash_stale || data.net_value == null || (!data.items.length && !data.cash.length)} onClick={() => action(async () => {
       await api.request(path, { method: 'POST' })
       update(v => v + 1)
@@ -96,10 +97,9 @@ export function ImportPurchases({ busy, action, reload, notify }) {
       reload()
     })
   }
-  return <details className="card pad">
-    <summary>Importer des achats CSV</summary>
+  return <div className="stack">
     <p>De 1 à 50 achats en devise de cotation. Les lignes CSV identiques comptent une seule fois. Les achats saisis manuellement restent distincts.</p>
     <p className="muted" style={{ overflowWrap: 'anywhere' }}>{header}<br />2025-03-10;AAPL;2;180;USD;1</p>
     <input style={{ maxWidth: '100%' }} aria-label="Fichier CSV" type="file" accept=".csv" disabled={busy} onChange={e => { load(e.target.files[0]); e.target.value = '' }} />
-  </details>
+  </div>
 }

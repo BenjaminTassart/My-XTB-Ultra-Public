@@ -29,6 +29,7 @@ export default function App() {
   function go(next, target = null) {
     if (next !== tab) {
       const url = new URL(location.href)
+      url.searchParams.delete('view')
       if (next === 'home') url.searchParams.delete('tab')
       else url.searchParams.set('tab', next)
       if (history.state?.stockSheet) history.replaceState(null, '', url)

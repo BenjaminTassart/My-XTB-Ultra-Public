@@ -34,8 +34,7 @@ export default function XtbImport({ busy, action, reload, notify }) {
       reload()
     })
   }
-  return <details className="card pad" style={{ overflowWrap: 'anywhere' }}>
-    <summary>Importer un relevé XTB (.xlsx)</summary>
+  return <div className="stack">
     <p>Choisis la devise du compte puis l’historique Excel xStation. Le fichier reste sur cet appareil. Seuls les éléments cochés et leurs références seront transmis après confirmation.</p>
     <label>Devise du compte XTB<select className="input" value={account} disabled={reading || busy}
       onChange={e => { setAccount(e.target.value); setResult(null); setSelected([]) }}>
@@ -82,5 +81,5 @@ export default function XtbImport({ busy, action, reload, notify }) {
       })}
       {(result.lots.length + result.flows.length > 0) && <button className="btn primary" disabled={!selected.length || busy} onClick={save}>Importer la sélection ({selected.length}/50)</button>}
     </>}
-  </details>
+  </div>
 }

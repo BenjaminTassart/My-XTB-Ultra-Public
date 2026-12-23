@@ -274,3 +274,33 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+
+/* Bilan consolidé et navigation du portefeuille */
+.portfolio-total { margin-bottom: 24px; }
+.portfolio-total .price { margin-top: 4px; }
+.breakdown { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.breakdown > div { display: grid; gap: 4px; min-width: 0; }
+.breakdown > div + div { border-left: 1px solid var(--border); padding-left: 16px; }
+.breakdown small { color: var(--muted); }
+.portfolio-nav, .account-filter { display: flex; align-items: center; gap: 8px; }
+.portfolio-nav { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.account-filter select { flex: 1; background-color: var(--surface); width: auto; }
+.tabs { display: flex; width: 100%; }
+.summary-controls { display: flex; gap: 8px; align-items: center; }
+.tabs button { font-weight: 500; }
+.list { padding-inline: var(--pad); }
+.row svg { width: 20px; height: 20px; flex: none; }
+.row-end svg { color: var(--muted); }
+.positions .row-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.positions .warning { display: block; }
+.alert-item { padding-block: 16px; }
+.alert-item + .alert-item { border-top: 1px solid var(--border); }
+.sheet form { display: grid; gap: 16px; }
+@media (max-width: 500px) {
+
+  .positions .logo { width: 36px; height: 36px; }
+}
+@media (max-width: 359px) {
+  .positions .logo { display: none; }
+  .positions .row-end { max-width: 50%; }
+}
