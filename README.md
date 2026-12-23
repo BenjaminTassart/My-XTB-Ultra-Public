@@ -244,3 +244,17 @@ La courbe avec liquidités commence au premier relevé qui en contient. Les vers
 Dans l’historique, le calcul commence au premier relevé complet depuis la dernière initialisation d’une devise. Les montants des relevés doivent intégrer toutes les opérations de leur journée. Chaque nouveau relevé conserve une empreinte du journal à sa date. Après une correction rétroactive, les relevés concernés restent visibles et sont signalés. Les rendements reprennent après le dernier relevé modifié ou non vérifiable. Les anciens cours ne sont pas reconstruits. Les flux du premier jour sont déjà compris dans le capital de départ. Le TWR enchaîne les rapports (valeur finale + retraits) / (valeur initiale + dépôts). Le XIRR utilise les jours réels sur une base de 365 jours. Il est masqué pour les flux à plusieurs changements de signe ou en dehors de la plage de résolution.
 
 La simulation par lot demande le taux d’achat exprimé dans la devise affichée. Elle compare la valeur actuelle à la même position au taux d’achat. Ce taux est temporaire. À l’ouverture de l’historique, les dépôts et retraits étrangers sont convertis avec les taux historiques de référence Frankfurter. Le dernier taux disponible à la date du flux est accepté dans une limite de sept jours. Toute donnée absente ou périmée bloque le calcul. Le taux de référence d’un achat daté peut aussi être chargé et remplacé par le taux réel du courtier.
+
+## Étape 14 — Comparaison du rendement
+
+Dans Portefeuille → Historique de valorisation, la comparaison apparaît avec le rendement lorsque deux relevés vérifiables avec liquidités existent. Choisir la référence, puis charger ses clôtures. En EUR, les ETF proposés sont CW8.PA (MSCI World), ESE.PA (S&P 500) et CAC.PA (CAC 40). En USD, URTH et SPY couvrent les deux premiers. Ces cours approchent les indices. Les frais, distributions, ajustements du fournisseur et heures de clôture peuvent créer des écarts. La couverture dépend des fournisseurs et du quota.
+
+Pour utiliser les valeurs de l’indice directement, importer un CSV local de 500 Ko maximum en devise d’affichage, avec des dates uniques et des clôtures positives. Exemple fictif en EUR :
+
+```csv
+date;close;currency
+2026-01-05;100;EUR
+2026-01-06;101,5;EUR
+```
+
+La courbe du portefeuille enchaîne les rendements avant de retenir les dates communes. Un apport pendant une fermeture du marché reste donc pris en compte. Les fenêtres sont en jours calendaires depuis la dernière date commune. Chaque série démarre à 100 à la première date commune retenue. L’écart est exprimé en points de pourcentage. Le fichier reste en mémoire dans le navigateur.

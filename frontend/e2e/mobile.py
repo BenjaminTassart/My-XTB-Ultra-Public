@@ -343,6 +343,46 @@ def dashboard(browser, width):
     page.close()
 
 
+def benchmark(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 760})
+    page.set_default_timeout(6000)
+    calls = []
+    first, last = "2026-01-05", "2026-01-06"
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if path == "/api/portfolio":
+            return route.fulfill(json=dict(items=[], total=0, currency="EUR", complete=True,
+                                           cash=[dict(id="1", kind="OPEN", day=first, currency="EUR", amount="100")],
+                                           balances={"EUR": 100}, today=last, cash_total=100, net_value=100))
+        if path == "/api/valuations":
+            return route.fulfill(json={"items": [dict(day=d, value=0, cash=100, net_value=100,
+                                                      currency="EUR", verified=True) for d in (first, last)]})
+        if path.startswith("/api/history/"):
+            calls.append(path)
+            return route.fulfill(json={"symbol": "CW8.PA", "source": "test", "points": [
+                [first, 50, 50, 50, 50, 1], [last, 55, 55, 55, 55, 1]]})
+        return route.fulfill(json={"items": []})
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
+    page.get_by_text("Historique de valorisation", exact=False).click()
+    page.get_by_text("Comparer à un indice", exact=False).click()
+    assert not calls
+    page.get_by_text("Comparer les rendements").click()
+    page.get_by_text("-10,00 points", exact=True).wait_for()
+    page.get_by_role("combobox", name="Référence").select_option("csv")
+    page.get_by_label("Importer les clôtures").set_input_files({
+        "name": "indice.csv", "mimeType": "text/csv",
+        "buffer": f"date;close;currency\n{first};100;EUR\n{last};95;EUR".encode()})
+    page.get_by_text("+5,00 points", exact=True).wait_for()
+    assert calls == ["/api/history/CW8.PA"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.close()
+
+
 if __name__ == "__main__":
     dist = Path(__file__).resolve().parents[1] / "dist"
     handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
@@ -351,6 +391,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactions(browser)
         for width in (320, 390, 1280):
+            benchmark(browser, width)
             check(browser, width)
             dashboard(browser, width)
         for width, height in [(320, 568), (390, 844), (768, 1024), (1440, 900)]:

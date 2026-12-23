@@ -1,0 +1,31 @@
+export function readIndex(text, currency) {
+  const [header, ...lines] = text.trim().split(/\r?\n/)
+  if (header !== 'date;close;currency' || !lines.length)
+    throw new Error('En-tête attendu : date;close;currency')
+  const seen = new Set()
+  return lines.map((line, i) => {
+    const [day, raw, unit, ...extra] = line.split(';').map(v => v.trim())
+    const close = Number(raw?.replace(',', '.'))
+    if (extra.length || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day))
+      || new Date(day).toISOString().slice(0, 10) !== day || seen.has(day)
+      || !/^\d+([.,]\d+)?$/.test(raw) || !Number.isFinite(close) || close <= 0 || unit !== currency)
+      throw new Error(`Ligne ${i + 2} invalide. Vérifie la date, les doublons, le cours et la devise ${currency}.`)
+    seen.add(day)
+    return [day, close]
+  })
+}
+
+// Enchaîner les flux avant de sélectionner les dates communes préserve les jours sans cotation.
+export function compare(curve, closes, days = 0) {
+  const prices = new Map(closes.filter(([, n]) => Number.isFinite(n) && n > 0))
+  const common = curve.filter(p => prices.has(p.day))
+  if (common.length < 2) return null
+  const cutoff = Date.parse(common.at(-1).day) - days * 86400000
+  const rows = days ? common.filter(p => Date.parse(p.day) >= cutoff) : common
+  const start = rows[0]
+  if (rows.length < 2 || start.value <= 0) return null
+  const points = rows.map(({ day, value }) => ({
+    day, portfolio: 100 * (value / start.value), reference: 100 * (prices.get(day) / prices.get(start.day))
+  }))
+  return points.every(p => Number.isFinite(p.portfolio) && Number.isFinite(p.reference)) ? points : null
+}
