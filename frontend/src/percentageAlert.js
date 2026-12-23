@@ -1,0 +1,14 @@
+export function percentageAlert(entry, percent, direction) {
+  const change = Number(percent)
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(change) || change <= 0) return null
+  if (direction !== 'above' && direction !== 'below') return null
+  const factor = direction === 'above' ? 100 + change : 100 - change
+  const price = Number((entry * factor / 100).toFixed(8))
+  if (!(price > 0 && price <= 1e12)) return null
+  if (direction === 'above' ? price <= entry : price >= entry) return null
+  return price
+}
+
+export function alertPrice(price, currency) {
+  return price.toLocaleString('fr-FR', { maximumFractionDigits: 8 }) + ' ' + currency
+}

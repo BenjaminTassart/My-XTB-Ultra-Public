@@ -259,7 +259,7 @@ def dashboard_fixture(page, visual_mode=False):
     stocks = [
         dict(symbol=s, name=n, price=v, currency="EUR", market_time=today, quote_source="fmp",
              changePercent=i-1, change=i-1, value=v, quantity=1, initial_quantity=1, id=i,
-             purchase_date="2025-01-01", remaining_cost=v,
+             purchase_date="2025-01-01", remaining_cost=v, entry_price=v,
              movements=[dict(kind="DIVIDEND", day=today, price=4, fees=1, id=i)])
         for i, (s, n, v) in enumerate([("MC.PA", "LVMH", 600), ("RUI.PA", "Rubis", 30),
                                        ("TTE.PA", "TotalEnergies", 60)])
@@ -356,6 +356,25 @@ def dashboard(browser, width):
     page.get_by_text("Aucun dividende", exact=False).wait_for()
     page.get_by_label("Mois suivant").click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.get_by_role("button", name="Alerte en % sur MC.PA").click()
+    page.locator(".portfolio-form").get_by_role("button", name="10 %", exact=True).click()
+    page.get_by_text("Seuil fixe 540 EUR").wait_for()
+    page.get_by_label("Baisse en %").fill("100")
+    assert page.locator(".portfolio-form").get_by_text("Enregistrer").is_disabled()
+    page.get_by_label("Baisse en %").fill("10")
+    page.get_by_label("Déclencher lorsque").select_option("above")
+    page.get_by_text("Seuil fixe 660 EUR").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    sent = []
+    def submit(route):
+        if route.request.method == "POST":
+            sent.append(route.request.post_data_json)
+            return route.fulfill(json={"id": "test"})
+        return route.fallback()
+    page.route("**/api/alerts", submit)
+    page.locator(".portfolio-form").get_by_text("Enregistrer").click()
+    page.locator(".portfolio-form").wait_for(state="hidden")
+    assert sent == [dict(symbol="MC.PA", currency="EUR", threshold=660, direction="above")]
     page.go_back()
     page.locator(".watch").wait_for()
     assert not errors, errors
