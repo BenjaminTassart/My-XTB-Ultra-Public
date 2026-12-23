@@ -293,3 +293,11 @@ Dans Paramètres, les créneaux UTC suivent `.github/workflows/tasks.yml` avec 9
 ## Étape 18 — Alertes en pourcentage
 
 Depuis un lot ouvert, choisir « Alerte en % », puis une hausse ou une baisse par rapport au prix d’achat unitaire hors frais. Par exemple, une baisse de 10 % sur 600 EUR fixe le seuil à 540 EUR. Le seuil est arrondi à huit décimales dans la devise du titre. Le serveur conserve ce prix fixe indépendamment des ventes ou corrections du lot. Les contrôles et les notifications suivent les mêmes règles que pour un seuil manuel.
+
+### Étape 18.2 — Réarmement automatique
+
+Le réglage « Une seule fois » reste le choix par défaut. Avec « À chaque franchissement », le premier cours admissible qui atteint ou dépasse le seuil dans le sens choisi déclenche une notification. Une alerte de hausse à 100 reste déclenchée à 101 puis à 100. Un cours plus récent de 99 la réarme, puis un retour à 100 déclenche un nouveau cycle. Pour une baisse, les comparaisons sont inversées.
+
+Un cours périmé, non daté, de devise incompatible ou déjà examiné ne fait pas évoluer le cycle. Pour les cours journaliers, une même date ne compte qu’une fois. Un mouvement entre deux contrôles peut passer inaperçu. Le réarmement clôt les tentatives de notification du cycle précédent. Modifier l’alerte la réarme manuellement.
+
+Au démarrage, la base ajoute les colonnes recurring et observed_at à la table alerts si nécessaire. Les anciennes alertes restent à usage unique et conservent leur état. Les sauvegardes complètes utilisent le format 4. La restauration accepte aussi les versions 1 à 3.

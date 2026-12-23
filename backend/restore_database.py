@@ -15,10 +15,14 @@ def restore(source):
         data['tables'].setdefault('cash_values', [])
     if data.get('version') == 1 and set(data.get('tables', {})) == set(tables) - {'ledger', 'valuations'}:
         data['tables'].update(ledger=[], valuations=[])
-    if data.get('format') != 'my-xtb-ultra-full-backup' or data.get('version') not in (1, 2, 3) or set(data.get('tables', {})) != set(tables):
+    if data.get('format') != 'my-xtb-ultra-full-backup' or data.get('version') not in (1, 2, 3, 4) or set(data.get('tables', {})) != set(tables):
         raise ValueError('Format ou version de sauvegarde incompatible.')
     for name, table in tables.items():
         rows = data['tables'][name]
+        if name == 'alerts' and data['version'] < 4 and isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict):
+                    row.update(recurring=False, observed_at=None)
         if not isinstance(rows, list) or any(not isinstance(row, dict) or set(row) != set(table.c.keys()) for row in rows):
             raise ValueError('Structure de table incompatible : ' + name)
     db.init()

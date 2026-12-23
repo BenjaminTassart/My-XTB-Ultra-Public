@@ -1,6 +1,6 @@
 """Portefeuille et alertes : prix en cache, jamais de déclenchement sur cache périmé."""
 import hashlib
-from datetime import date
+from datetime import date, datetime, timezone
 from . import cash, ledger, xtb
 import json
 import threading
@@ -46,6 +46,7 @@ class PurchaseBatch(BaseModel):
 
 
 class AlertIn(BaseModel):
+    recurring: bool = Field(default=False, strict=True)
     symbol: str = Field(max_length=15)
     threshold: float = Field(gt=0, le=1e12, allow_inf_nan=False)
     direction: Literal['above', 'below']
@@ -228,8 +229,8 @@ def check_alerts(automatic=False):
     if not check_lock.acquire(blocking=False):
         return {'busy': True}
     try:
-        result = {'triggered': 0, 'sent': 0, 'warnings': []}
-        pending = [a for a in db.records(db.alerts) if a['triggered_at'] is None]
+        result = {'rearmed': 0, 'triggered': 0, 'sent': 0, 'warnings': []}
+        pending = [a for a in db.records(db.alerts) if a['triggered_at'] is None or a['recurring']]
         adaptive = automatic and config.ADAPTIVE_ALERTS
         due = {a['symbol'] for a in pending if not adaptive or not defer_remote_check(a)}
         result['deferred'] = sum(a['symbol'] not in due for a in pending)
@@ -250,7 +251,25 @@ def check_alerts(automatic=False):
                 continue
             price = q['price']
             reached = price >= a['threshold'] if a['direction'] == 'above' else price <= a['threshold']
-            if reached:
+            if a['recurring']:
+                # Un même cours ou une cotation plus ancienne ne peut pas ouvrir un nouveau cycle.
+                stamp = datetime.fromisoformat(q['market_time'])
+                observed = (stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).timestamp()
+                if a['observed_at'] is not None and observed <= a['observed_at']:
+                    continue
+                was_active = a['triggered_at'] is not None
+                values = dict(observed_at=observed)
+                if reached != was_active:
+                    values.update(triggered_at=time.time() if reached else None, price=price if reached else None)
+                with db.engine.begin() as c:
+                    changed = c.execute(update(db.alerts).where(
+                        db.alerts.c.id == a['id'], db.alerts.c.recurring.is_(True),
+                        db.alerts.c.observed_at == a['observed_at']).values(**values))
+                    if changed.rowcount and reached != was_active:
+                        if not reached:
+                            c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(a['id'] + ':%')))
+                        result['triggered' if reached else 'rearmed'] += 1
+            elif reached:
                 with db.engine.begin() as c:
                     r = c.execute(update(db.alerts).where(db.alerts.c.id == a['id'],
                         db.alerts.c.triggered_at.is_(None)).values(triggered_at=time.time(), price=price))
@@ -353,7 +372,7 @@ def router(require_code, clean_symbol):
             if ident:
                 values = {**data}
                 if table is db.alerts:
-                    values.update(triggered_at=None, price=None)
+                    values.update(triggered_at=None, price=None, observed_at=None)
                     c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(ident + ':%')))
                 result = c.execute(update(table).where(table.c.id == ident).values(**values))
                 if not result.rowcount:
