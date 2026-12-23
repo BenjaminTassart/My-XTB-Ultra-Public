@@ -116,7 +116,7 @@ Définir ensuite `XTB_TASKS_ENABLED` à `true`. Le workflow utilise alors l’en
 
 La recherche abandonne les cours périmés et les capitalisations inutilisables avant de demander les ratios. Elle réserve le secours Twelve Data aux autres fonctionnalités.
 
-Les deux passages de recherche visent la séance américaine. Chaque lot de cinq titres réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Un traitement avec avertissements et sans aucune mise à jour du screener fait échouer le contrôle GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
+Les deux passages de recherche visent la séance américaine. Chaque lot réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Un traitement avec avertissements et sans aucune mise à jour du screener fait échouer le contrôle GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
 
 Ces horaires sont indicatifs. Ils ne suivent ni les jours fériés ni les changements d’heure.
 Ajuster la fréquence aux quotas. Une réponse HTTP 200 peut comporter des avertissements.
@@ -127,7 +127,7 @@ Un cours daté à la journée peut être accepté pour la journée UTC en cours.
 ## Couverture et quotas
 
 Le screener démarre avec 55 titres américains, 11 secteurs et quatre filtres prédéfinis.
-Chaque actualisation traite au plus cinq titres. Le budget de recherche est de 40 appels
+Chaque actualisation vise cinq réussites, avec dix tentatives et vingt appels FMP au maximum. Un refus lié au titre laisse sa place au suivant. Une erreur réseau, de clé ou de quota interrompt le lot. Le budget de recherche est de 40 appels
 par jour avec une réserve de 50 appels FMP pour les autres usages. La liste est paginée
 par 50. Les filtres lisent la base locale. Ajouter des symboles allonge le cycle de mise à jour.
 
@@ -285,3 +285,7 @@ La carte du portefeuille présente les douze prochains mois par devise. Elle rep
 Pour chaque lot encore ouvert, le montant après frais et retenues saisis est multiplié par le rapport entre le nombre actuel de titres et la quantité détenue le jour du paiement. Un achat non daté ou une vente ce même jour rend la projection correspondante incertaine et l’exclut. Le calendrier indique les lots couverts. Le rendement sur coût rapporte la projection aux coûts restants des lots couverts, frais d’achat inclus. Les devises restent séparées.
 
 La variation annuelle des encaissements compare les montants nets du journal pour deux années civiles terminées consécutives, y compris les lots clôturés. Une année absente ou une base nulle ne donne pas de taux. Le calcul ne modifie ni le solde ni l’historique et ne consomme aucun quota fournisseur.
+
+Le volet « Paiements annoncés selon FMP » consulte un titre détenu uniquement sur demande. Le cache dure 24 h, y compris pour un refus de l’offre gratuite. Seules les dates de paiement du jour ou futures avec une date de déclaration déjà passée ou du jour sont affichées. Ces informations ne confirment pas l’éligibilité du détenteur et ne sont jamais ajoutées au journal ou aux prévisions.
+
+Dans Paramètres, les créneaux UTC suivent `.github/workflows/tasks.yml` avec 90 minutes de marge. Le signal de retard compare le dernier appel enregistré au dernier créneau échu. Un lancement manuel via GitHub Actions compte aussi. Ce contrôle ne détecte pas un créneau manqué si un appel plus récent est passé.

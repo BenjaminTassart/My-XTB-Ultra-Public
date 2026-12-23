@@ -42,7 +42,10 @@ export default function Settings({ onLogout, onDataChanged }) {
             : 'Aucune exécution enregistrée'}<br />
             <small>Dernier appel via la tâche planifiée · {auto
               ? state[auto.status] + ' · ' + new Date(auto.at * 1000).toLocaleString('fr-FR')
-              : 'Aucun appel enregistré'}</small></p>
+              : 'Aucun appel enregistré'}</small>
+            {auto?.overdue && <><br /><strong className="down">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).</strong></>}
+            {auto?.counts?.attempted != null && <><br /><small>{auto.counts.updated} titre(s) actualisé(s) sur {auto.counts.attempted} · {auto.counts.denied} refus · {auto.counts.calls} appel(s) FMP</small></>}
+          </p>
         })}
       </div>
       <h2 style={{ marginTop: 6 }}>Quota des API gratuites (aujourd'hui)</h2>
