@@ -289,3 +289,7 @@ La variation annuelle des encaissements compare les montants nets du journal pou
 Le volet « Paiements annoncés selon FMP » consulte un titre détenu uniquement sur demande. Le cache dure 24 h, y compris pour un refus de l’offre gratuite. Seules les dates de paiement du jour ou futures avec une date de déclaration déjà passée ou du jour sont affichées. Ces informations ne confirment pas l’éligibilité du détenteur et ne sont jamais ajoutées au journal ou aux prévisions.
 
 Dans Paramètres, les créneaux UTC suivent `.github/workflows/tasks.yml` avec 90 minutes de marge. Le signal de retard compare le dernier appel enregistré au dernier créneau échu. Un lancement manuel via GitHub Actions compte aussi. Ce contrôle ne détecte pas un créneau manqué si un appel plus récent est passé.
+
+## Étape 18 — Alertes en pourcentage
+
+Depuis un lot ouvert, choisir « Alerte en % », puis une hausse ou une baisse par rapport au prix d’achat unitaire hors frais. Par exemple, une baisse de 10 % sur 600 EUR fixe le seuil à 540 EUR. Le seuil est arrondi à huit décimales dans la devise du titre. Le serveur conserve ce prix fixe indépendamment des ventes ou corrections du lot. Les contrôles et les notifications suivent les mêmes règles que pour un seuil manuel.

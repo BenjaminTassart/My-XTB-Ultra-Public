@@ -1,3 +1,4 @@
+import { alertPrice, percentageAlert } from '../percentageAlert.js'
 import DividendForecast from '../components/DividendForecast.jsx'
 import XtbImport from '../components/XtbImport.jsx'
 import { Exchange } from '../components/Performance.jsx'
@@ -22,11 +23,12 @@ export default function Portfolio({ intent }) {
   const [adaptive, setAdaptive] = useState(false)
   const [alerts, setAlerts] = useState(null)
   const [form, setForm] = useState(() => intent?.kind ? { ...empty, ...intent } : null)
+  const target = form?.basis != null ? percentageAlert(form.basis, form.percent, form.direction) : null
   const alertHeading = useRef(null)
   useEffect(() => {
     if (intent === 'alerts' && data) alertHeading.current?.focus()
   }, [intent, data])
-  useEffect(() => { if (form) formRef.current?.querySelector('input')?.focus() }, [form?.kind, form?.id])
+  useEffect(() => { if (form) formRef.current?.querySelector('input')?.focus() }, [form?.kind, form?.id, form?.basis, form?.basis ? form.symbol : null])
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const feedbackRef = useRef(null)
@@ -60,7 +62,11 @@ export default function Portfolio({ intent }) {
         purchase_date: form.purchase_date || null, fees: Number(form.fees),
         entry_price: Number(form.entry_price), exchange_rate: form.exchange_rate === '' ? null : Number(form.exchange_rate),
       })
-      else Object.assign(body, { threshold: Number(form.threshold), direction: form.direction })
+      else {
+        const threshold = form.basis != null ? target : Number(form.threshold)
+        if (!threshold) throw new Error('Choisis une variation qui donne un seuil valide.')
+        Object.assign(body, { threshold, direction: form.direction })
+      }
       const saved = await api.request('/' + form.kind + (form.id ? '/' + form.id : ''), { method: form.id ? 'PUT' : 'POST', body })
       if (saved.conversion) setMessage(saved.conversion)
       setForm(null); reload()
@@ -99,8 +105,10 @@ export default function Portfolio({ intent }) {
     <XtbImport busy={busy} action={action} reload={reload} notify={setMessage} />
     {form && <form ref={formRef} className="card pad portfolio-form" onSubmit={save}>
       <h2>{form.id ? 'Modifier' : 'Ajouter'} {form.kind === 'positions' ? 'une position' : 'une alerte'}</h2>
+      {form.basis != null ? <p><strong>{form.symbol}</strong> · Prix d’achat hors frais {alertPrice(form.basis, form.currency)}</p> : <>
       <label>Symbole<input className="input" required maxLength={15} placeholder="AAPL" {...field('symbol')} /></label>
-      <label>{form.kind === 'positions' ? 'Devise du prix d’achat et du montant investi' : 'Devise de cotation'}<select className="input" {...field('currency')}>{['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'JPY'].map(c => <option key={c}>{c}</option>)}</select></label>
+      <label>{form.kind === 'positions' ? 'Devise du prix d’achat et du montant investi' : 'Devise de cotation'}<select className="input" {...field('currency')}>{['USD', 'EUR', 'CAD', 'GBP', 'GBX', 'CHF', 'JPY'].map(c => <option key={c}>{c}</option>)}</select></label>
+      </>}
       {form.kind === 'positions' ? <>
         <label>Date d’achat (facultative)<input className="input" type="date" max={new Date().toISOString().slice(0, 10)} {...field('purchase_date')} /></label>
         <label>Frais totaux dans la devise de cotation du titre<input className="input" type="number" min="0" step="any" required {...field('fees')} /></label>
@@ -116,11 +124,16 @@ export default function Portfolio({ intent }) {
         <p className="muted">Le prix est enregistré dans la devise de cotation. Si elle diffère de ta saisie, conversion au dernier taux valide : pour un achat passé, saisis le taux réellement appliqué. Le nombre d’actions est conservé.</p>
       </> : <>
         <label>Déclencher lorsque le cours est<select className="input" {...field('direction')}><option value="above">Supérieur ou égal au seuil</option><option value="below">Inférieur ou égal au seuil</option></select></label>
-        <label>Seuil<input className="input" type="number" min="0.00000001" step="any" required {...field('threshold')} /></label>
+        {form.basis != null ? <>
+          <label>{form.direction === 'above' ? 'Hausse' : 'Baisse'} en % du prix d’achat<input className="input" type="number" step="any" min="0" required {...field('percent')} /></label>
+          <div className="chips">{[5, 10, 15, 20].map(n => <button key={n} type="button" className="chip" aria-pressed={Number(form.percent) === n} onClick={() => setForm({ ...form, percent: String(n) })}>{n} %</button>)}</div>
+          <p aria-live="polite">{target ? <strong>Seuil fixe {alertPrice(target, form.currency)}</strong> : 'Saisis une variation positive donnant un prix valide. Une baisse doit rester sous 100 %.'}</p>
+          <p className="muted">Seul le prix est enregistré. Il reste fixe même si tu modifies ou vends ce lot.</p>
+        </> : <label>Seuil<input className="input" type="number" min="0.00000001" step="any" required {...field('threshold')} /></label>}
         <p className="muted">Une seule alerte par seuil atteint. Modifier une alerte la réarme. Un seuil déjà atteint se déclenche à la prochaine vérification.</p>
       </>}
       {form.kind === 'alerts' && <p className="muted">Seuil dans la devise de cotation : USD pour AAPL, EUR pour MC.PA.</p>}
-      <div className="chips"><button className="btn primary" disabled={busy}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setForm(null)}>Annuler</button></div>
+      <div className="chips"><button className="btn primary" disabled={busy || (form.basis != null && !target)}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setForm(null)}>Annuler</button></div>
     </form>}
     {data?.items.length > 0 && <Calendar items={data.items} />}
     {data?.items.length > 0 && <DividendForecast items={data.items} today={data.today || new Date().toISOString().slice(0, 10)} />}
@@ -135,7 +148,11 @@ export default function Portfolio({ intent }) {
       {p.fx_date && <small className={p.fx_stale ? 'down' : 'muted'}>Change du {p.fx_date}{p.fx_stale && ' · taux périmé'}</small>}
       {p.error && <p className="down">{p.error}</p>}{p.stale && <p className="muted">Cours ou taux périmé en cache.</p>}
       {!!p.movements?.length && <small className="muted">Pour modifier l’achat, retire d’abord les opérations du journal.</small>}
-      <div className="chips"><button className="chip" disabled={busy || !!p.movements?.length} onClick={() => setForm({ ...empty, ...p, purchase_date: p.purchase_date || '', kind: 'positions' })}>Modifier</button><button className="chip" disabled={busy} onClick={() => remove('positions', p)}>Supprimer</button></div>
+      <div className="chips">
+        {p.quantity > 0 && p.entry_price > 0 && <button className="chip" disabled={busy} onClick={() => setForm({
+          ...empty, kind: 'alerts', symbol: p.symbol, currency: p.currency, basis: p.entry_price, percent: '', direction: 'below'
+        })}>Alerte en % sur {p.symbol}</button>}
+        <button className="chip" disabled={busy || !!p.movements?.length} onClick={() => setForm({ ...empty, ...p, purchase_date: p.purchase_date || '', kind: 'positions' })}>Modifier</button><button className="chip" disabled={busy} onClick={() => remove('positions', p)}>Supprimer</button></div>
     </div>)}
     <h2 ref={alertHeading} tabIndex={-1}>Alertes de prix</h2>
     <p className="muted">Vérification automatique selon la planification configurée sur le serveur. Contrôle sur cours horodaté de 30 min maximum ou séance journalière du jour UTC. Aucune garantie de détection des variations entre deux contrôles.</p>
@@ -151,7 +168,7 @@ export default function Portfolio({ intent }) {
     <NotificationSettings />
     {alerts?.length === 0 && <div className="card empty">Aucune alerte.</div>}
     {alerts?.map(a => <div className="card pad portfolio-item" key={a.id}>
-      <strong>{a.symbol} {a.direction === 'above' ? '≥' : '≤'} {money(a.threshold, a.currency)}</strong>
+      <strong>{a.symbol} {a.direction === 'above' ? '≥' : '≤'} {alertPrice(a.threshold, a.currency)}</strong>
       <p className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? `Déclenchée le ${new Date(a.triggered_at * 1000).toLocaleString('fr-FR')} · ${money(a.price, a.currency)}` : 'En attente du seuil'}</p>
       <div className="chips"><button className="chip" disabled={busy} onClick={() => setForm({ ...empty, ...a, kind: 'alerts' })}>Modifier / réarmer</button><button className="chip" disabled={busy} onClick={() => remove('alerts', a)}>Supprimer</button></div>
     </div>)}
