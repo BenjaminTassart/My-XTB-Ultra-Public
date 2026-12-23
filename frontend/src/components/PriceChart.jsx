@@ -8,7 +8,7 @@ const RANGES = [
   { id: '1A', days: 252 }, { id: '5A', days: Infinity },
 ]
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
-const W = 600, PH = 240, RH = 84, L = 6, R = 54, T = 10, B = 22
+const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22
 const COLORS = { sma50: '#e0b45a', sma200: '#7aa7e8' }
 
 const fmtDate = (d, long) =>
@@ -73,8 +73,6 @@ export default function PriceChart({ symbol, factor }) {
     ? [...RANGES.filter(r => r.days < hist.points.length), { id: 'Tout' }]
     : RANGES
   const n = rows.length
-  const step = (W - L - R) / n
-  const x = (i) => L + (i + 0.5) * step
   const vals = []
   rows.forEach((r) => {
     if (candles) vals.push(r.h, r.l); else vals.push(r.c)
@@ -83,6 +81,15 @@ export default function PriceChart({ symbol, factor }) {
   let min = Math.min(...vals), max = Math.max(...vals)
   const pad = (max - min || 1) * 0.06
   min -= pad; max += pad
+  // La précision suit la graduation pour distinguer aussi les cours sous le centime.
+  const interval = (max - min) / 3
+  const digits = Math.max(2, 1 - Math.floor(Math.log10(interval)))
+  const price = v => digits > 9 || Math.abs(v) >= 1e9
+    ? v.toExponential(3).replace('.', ',') : num(v, digits)
+  const ticks = [0, 1, 2, 3].map(k => price(min + interval * k))
+  const R = Math.max(44, 8 + 7 * Math.max(...ticks.map(label => label.length)))
+  const step = (W - L - R) / n
+  const x = (i) => L + (i + 0.5) * step
   const y = (v) => T + (1 - (v - min) / (max - min)) * (PH - T - B)
   const y2 = (v) => 4 + (1 - v / 100) * (RH - 8)
 
@@ -90,7 +97,6 @@ export default function PriceChart({ symbol, factor }) {
   const trendColor = last >= first ? 'var(--up)' : 'var(--down)'
   const line = path(rows, x, y, 'c')
   const area = `${line}L${x(n - 1).toFixed(1)},${PH - B}L${x(0).toFixed(1)},${PH - B}Z`
-  const ticks = [0, 1, 2, 3].map((k) => min + ((max - min) * k) / 3)
   const labelIdx = n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
   const longRange = range === '1A' || range === '5A'
 
@@ -98,6 +104,11 @@ export default function PriceChart({ symbol, factor }) {
     const box = ref.current.getBoundingClientRect()
     const px = ((e.clientX - box.left) / box.width) * W
     setHover(Math.max(0, Math.min(n - 1, Math.round((px - L) / step - 0.5))))
+  }
+
+  function leave(e) {
+    // Le doigt quitte l’écran dès la fin de l’appui. Garder la séance sélectionnée.
+    if (e.pointerType !== 'touch') setHover(null)
   }
 
   function navigate(e) {
@@ -129,13 +140,13 @@ export default function PriceChart({ symbol, factor }) {
           <>
             <span className="muted">{fmtDate(h.date, true)}</span>{' '}
             {candles
-              ? <span>O {num(h.o)} · H {num(h.h)} · B {num(h.l)} · C <b>{num(h.c)}</b></span>
-              : <b>{num(h.c)}</b>}
+              ? <span>O {price(h.o)} · H {price(h.h)} · B {price(h.l)} · C <b>{price(h.c)}</b></span>
+              : <b>{price(h.c)}</b>}
             {showRsi && h.rsi != null && <span className="muted"> · RSI {num(h.rsi, 0)}</span>}
           </>
         ) : (
           <>
-            <b>{num(last)}</b>{' '}
+            <b>{price(last)}</b>{' '}
             <span className={last >= first ? 'up' : 'down'}>{signedPct(((last / first) - 1) * 100)}</span>
             <span className="muted"> sur la période</span>
           </>
@@ -144,17 +155,17 @@ export default function PriceChart({ symbol, factor }) {
 
       <svg ref={ref} viewBox={`0 0 ${W} ${PH}`} className="chart" role="slider" tabIndex={0}
            aria-valuemin={1} aria-valuemax={n} aria-valuenow={(hover ?? n - 1) + 1}
-           aria-valuetext={fmtDate((h || rows[n - 1]).date, true) + ' · ' + num(h?.c ?? last)}
+           aria-valuetext={fmtDate((h || rows[n - 1]).date, true) + ' · ' + price(h?.c ?? last)}
            onKeyDown={navigate} onBlur={() => setHover(null)}
-           aria-label={`Graphique du cours de ${symbol}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="grid-line" />
-            <text x={W - R + 6} y={y(t) + 4} className="axis">{num(t)}</text>
+           aria-label={`Graphique du cours de ${symbol}`} onPointerDown={onMove} onPointerMove={onMove} onPointerLeave={leave} onPointerCancel={() => setHover(null)}>
+        {ticks.map((label, k) => (
+          <g key={k}>
+            <line x1={L} x2={W - R} y1={y(min + k * interval)} y2={y(min + k * interval)} className="grid-line" />
+            <text x={W - 3} textAnchor="end" y={y(min + k * interval) + 4} className="axis">{label}</text>
           </g>
         ))}
         {labelIdx.map((i, k) => (
-          <text key={k} x={x(i)} y={PH - 6} className="axis" textAnchor={k === 0 ? 'start' : k === labelIdx.length - 1 ? 'end' : 'middle'}>
+          <text key={k} x={k === 0 ? L : k === labelIdx.length - 1 ? W - R : (L + W - R) / 2} y={PH - 6} className="axis" textAnchor={k === 0 ? 'start' : k === labelIdx.length - 1 ? 'end' : 'middle'}>
             {fmtDate(rows[i].date, longRange)}
           </text>
         ))}
@@ -179,7 +190,7 @@ export default function PriceChart({ symbol, factor }) {
 
       {showRsi && (
         <svg viewBox={`0 0 ${W} ${RH}`} className="chart rsi" role="img" aria-label="RSI 14 périodes"
-             onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+             onPointerDown={onMove} onPointerMove={onMove} onPointerLeave={leave} onPointerCancel={() => setHover(null)}>
           {[30, 70].map((v) => (
             <g key={v}>
               <line x1={L} x2={W - R} y1={y2(v)} y2={y2(v)} className="grid-line dashed" />
