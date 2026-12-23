@@ -87,3 +87,10 @@ button:disabled { cursor: default; opacity: .55; }
 /* Laisser au prix sa largeur naturelle avant de tronquer le nom. */
 .watch .row-end { max-width: 62%; overflow-wrap: anywhere; }
 .watch .row-title { overflow-wrap: anywhere; }
+
+/* Les tablettes avec souris doivent aussi rester utilisables au toucher. */
+button, select, summary, input:not([type=checkbox], [type=radio]), input::file-selector-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.seg { gap: 8px; }
