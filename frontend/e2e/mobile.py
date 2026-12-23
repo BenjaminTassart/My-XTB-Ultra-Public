@@ -103,13 +103,92 @@ def check(browser, width):
     page.close()
 
 
-def dashboard(browser, width):
-    page = browser.new_page(viewport={"width": width, "height": 840}, service_workers="block")
+def visual(page, screen, theme):
+    """Contrôler le rendu stabilisé et conserver les références sur demande."""
+    page.evaluate("document.fonts.ready")
+    page.mouse.move(0, 0)
+    page.evaluate("window.scrollTo(0, 0)")
+    key = f"{page.viewport_size['width']}-{theme}-{screen}"
+    if folder := os.getenv("VISUAL_DIR"):
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=Path(folder) / f"{key}.png", full_page=screen != "fiche",
+                        animations="disabled")
+    issues = page.evaluate("""() => {
+        const errors = []
+        const root = document.querySelector('dialog[open]') || document
+        if (document.documentElement.scrollWidth > innerWidth) errors.push('page trop large')
+        for (const e of root.querySelectorAll('.sheet, .card, .watch .row')) {
+            if (e.scrollWidth > e.clientWidth + 1) errors.push(e.className + ' déborde')
+        }
+        for (const e of root.querySelectorAll('button, a[href], input, select, summary, textarea, [role=button]')) {
+            if (!e.checkVisibility()) continue
+            const {width, height} = e.getBoundingClientRect()
+            if (width < 44 || height < 44)
+                errors.push([e.ariaLabel || e.innerText.slice(0, 30) || e.tagName, width, height])
+        }
+        for (const e of root.querySelectorAll('.watch .big')) {
+            if (e.offsetHeight > 1.6 * parseFloat(getComputedStyle(e).fontSize))
+                errors.push('prix sur plusieurs lignes')
+        }
+
+        // Luminance relative WCAG sur les aplats des textes principaux.
+        const rgb = color => color.match(/[0-9.]+/g).map(Number)
+        const luminance = c => {
+            const [r,g,b] = c.map(v => v/255 <= 0.04045 ? v/3294.6 : ((v/255+0.055)/1.055)**2.4)
+            return 0.2126*r + 0.7152*g + 0.0722*b
+        }
+        for (const e of root.querySelectorAll('h1,h2,.muted,.row-title,.row-sub,.price,.btn.primary,.nav-item,.seg button')) {
+            if (!e.checkVisibility() || e.disabled || !e.innerText.trim()) continue
+            let bg
+            for (let a = e; a; a = a.parentElement) {
+                bg = rgb(getComputedStyle(a).backgroundColor)
+                if (bg.length === 3) break
+            }
+            const style = getComputedStyle(e)
+            const [lo, hi] = [luminance(bg), luminance(rgb(style.color))].sort((a,b) => a-b)
+            const size = parseFloat(style.fontSize)
+            const large = size >= 24 || (size >= 18.67 && Number(style.fontWeight) >= 700)
+            const ratio = (hi + .05)/(lo + .05)
+            if (ratio < (large ? 3 : 4.5)) errors.push([e.innerText.slice(0,30), ratio])
+        }
+        return errors
+    }""")
+    assert not issues, (key, issues)
+
+
+def references(browser, width, height, theme):
+    page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block",
+                            color_scheme="dark" if width < 768 else "light", reduced_motion="reduce")
     page.set_default_timeout(5000)
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    if width == 390:
-        page.add_init_script("localStorage.setItem('xtb_theme','light')")
+    page.add_init_script(f"localStorage.setItem('xtb_theme','{theme}')")
+    page.route("**/api/**", api)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").wait_for()
+    visual(page, "connexion", theme)
+    page.route("**/api/**", dashboard_fixture(page, visual_mode=True))
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator(".news-title").wait_for()
+    page.locator(".watch .row").first.wait_for()
+    visual(page, "accueil", theme)
+    page.locator(".watch").get_by_text("MC.PA", exact=True).click()
+    page.get_by_text("Charger le graphique").click()
+    page.get_by_role("slider").wait_for()
+    visual(page, "fiche", theme)
+    page.keyboard.press("Escape")
+    for tab, screen in [("Recherche", "recherche"), ("Portefeuille", "portefeuille"),
+                        ("Paramètres", "parametres")]:
+        page.locator("nav").get_by_text(tab).click()
+        if screen == "portefeuille":
+            page.locator(".ring").wait_for()
+            page.get_by_text("Importer des achats CSV").click()
+        if screen == "recherche":
+            page.get_by_role("button", name="Comparer MC.PA").wait_for()
+        visual(page, screen, theme)
+    page.close()
+
+
+def dashboard_fixture(page, visual_mode=False):
     today = page.evaluate("new Date().toISOString().slice(0,10)")
     stocks = [
         dict(symbol=s, name=n, price=v, currency="EUR", market_time=today, quote_source="fmp",
@@ -119,6 +198,9 @@ def dashboard(browser, width):
                                        ("TTE.PA", "TotalEnergies", 60)])
     ]
     failed = []
+    if visual_mode:
+        stocks[0].update(name="Amundi PEA Monde MSCI World", price=12345678.89)
+        failed.append(True)
 
     def fixture(route):
         path = urlparse(route.request.url).path
@@ -147,7 +229,17 @@ def dashboard(browser, width):
                                                       source="Exemple", link="https://example.org")]})
         return api(route)
 
-    page.route("**/api/**", fixture)
+    return fixture
+
+
+def dashboard(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 840}, service_workers="block")
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    if width == 390:
+        page.add_init_script("localStorage.setItem('xtb_theme','light')")
+    page.route("**/api/**", dashboard_fixture(page))
     page.goto(f"http://127.0.0.1:{server.server_port}")
     page.get_by_text("Réessayer").click()
     page.locator(".news-title").wait_for()
@@ -194,5 +286,8 @@ if __name__ == "__main__":
         for width in (320, 390, 1280):
             check(browser, width)
             dashboard(browser, width)
+        for width, height in [(320, 568), (390, 844), (768, 1024), (1440, 900)]:
+            for theme in ("dark", "light", "system"):
+                references(browser, width, height, theme)
         browser.close()
         server.shutdown()
