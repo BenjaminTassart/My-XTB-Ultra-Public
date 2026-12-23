@@ -33,6 +33,9 @@ jobs:
           ${{ fromJSON(github.event_name == 'push' && '["check-alerts","valuation","refresh-screener"]' ||
           format('["{0}"]', inputs.task || (github.event.schedule == '17 22 * * *' && 'valuation') ||
           (github.event.schedule == '19 15,18 * * 1-5' && 'refresh-screener' || 'check-alerts'))) }}
+    concurrency:
+      group: xtb-task-${{ matrix.task }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
