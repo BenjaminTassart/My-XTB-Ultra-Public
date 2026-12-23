@@ -119,6 +119,28 @@ def fmp_cached(key, fetch):
     return cached(key, TTL, guarded)
 
 
+def announcements(symbol):
+    def fetch():
+        data = providers._fmp('/dividends', symbol=symbol)
+        if not isinstance(data, list):
+            raise ProviderError('reseau', 'fmp', 'Calendrier de dividendes illisible.')
+        dates = set()
+        for row in data:
+            if not isinstance(row, dict) or row.get('symbol') != symbol:
+                continue
+            declared = valid_date(row.get('declarationDate'))
+            payment = valid_date(row.get('paymentDate'))
+            if declared and payment and declared <= payment:
+                dates.add((payment, declared))
+        return [{'declared': d, 'payment': p} for p, d in sorted(dates)]
+
+    rows, stale = fmp_cached('dividends:v1:' + symbol, fetch)
+    if stale:
+        raise ProviderError('reseau', 'fmp', 'Calendrier périmé. Réessayer plus tard.')
+    today = date.today().isoformat()
+    return {'symbol': symbol, 'items': [row for row in rows if row['declared'] <= today <= row['payment']]}
+
+
 def report(symbol, period):
     if catalog.is_etf(symbol):
         raise ProviderError('inconnu', 'fmp', 'Les résultats d’entreprise ne sont pas applicables aux ETF.')
@@ -291,6 +313,10 @@ def generate(symbol, period, refresh=False):
 
 def router(require_code, clean_symbol):
     r = APIRouter(prefix='/api', dependencies=[Depends(require_code)])
+
+    @r.get('/dividends/{symbol}')
+    def get_dividends(symbol: str):
+        return announcements(clean_symbol(symbol))
 
     @r.get('/results/{symbol}')
     def get_results(symbol: str, period: Literal['quarter', 'annual'] = 'quarter'):

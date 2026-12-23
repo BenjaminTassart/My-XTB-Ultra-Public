@@ -74,7 +74,7 @@ export default function Search({ onOpen }) {
     setBusy(true); setNotice('')
     try {
       const d = await api.request('/screener/refresh', { method: 'POST' })
-      setNotice(d.busy ? 'Un chargement est déjà en cours.' : `${d.updated} titre(s) actualisé(s), ${d.calls} appel(s) compté(s). ${d.warnings.join(' ')}`)
+      setNotice(d.busy ? 'Un chargement est déjà en cours.' : `${d.updated} titre(s) actualisé(s) sur ${d.attempted} tentative(s), ${d.calls} appel(s). ${d.denied ? d.denied + ' refus de l’offre gratuite. ' : ''}${d.warnings.at(-1) || ''}`)
       setVersion(v => v + 1)
     } catch (e) { setNotice(e.message) } finally { setBusy(false) }
   }

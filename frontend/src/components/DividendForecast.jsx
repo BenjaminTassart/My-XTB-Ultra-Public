@@ -1,6 +1,43 @@
 import React, { useState } from 'react'
+import { api } from '../api.js'
 import { dividendForecast } from '../dividendForecast.js'
 import { money, pct } from '../format.js'
+
+function Announcements({ symbols }) {
+  const [selected, select] = useState('')
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const symbol = symbols.includes(selected) ? selected : symbols[0]
+  if (!symbol) return null
+  async function load() {
+    setLoading(true)
+    setResult(null)
+    try {
+      setResult(await api.request('/dividends/' + encodeURIComponent(symbol)))
+    } catch (e) {
+      setResult({ symbol, error: e.message })
+    } finally {
+      setLoading(false)
+    }
+  }
+  const formatDay = day => day.split('-').reverse().join('/')
+  return <details>
+    <summary>Paiements annoncés selon FMP</summary>
+    <p className="muted">Consultation sur demande, en cache pendant 24 h. Ces dates ne garantissent pas un versement sur ton compte et ne modifient ni les estimations ni le journal.</p>
+    <label>Titre détenu<select className="input" disabled={loading} value={symbol}
+      onChange={e => { select(e.target.value); setResult(null) }}>
+      {symbols.map(s => <option key={s}>{s}</option>)}
+    </select></label>
+    <button type="button" className="btn" disabled={loading} onClick={load}>
+      {loading ? 'Recherche…' : 'Consulter les annonces'}
+    </button>
+    <div aria-live="polite">{result?.symbol === symbol && (result.error
+      ? <p className="down">{result.error}</p>
+      : result.items.length ? result.items.map(row =>
+        <p key={row.payment + row.declared}>Paiement prévu le <strong>{formatDay(row.payment)}</strong> · annoncé le {formatDay(row.declared)}</p>)
+        : <p>Aucune annonce à venir avec des dates complètes pour {symbol}.</p>)}</div>
+  </details>
+}
 
 function label(month) {
   return new Date(month + '-01T00:00:00Z').toLocaleDateString('fr-FR', {
@@ -51,5 +88,6 @@ export default function DividendForecast({ items, today }) {
         {change != null && ' · ' + (change > 0 ? '+' : '') + pct(change)}</p>)}
       <small className="muted">Années civiles terminées, lots clôturés inclus. Les variations dépendent des quantités détenues et des paiements saisis. Elles ne mesurent pas la croissance du dividende par action.</small>
     </details>}
+    <Announcements key={currency} symbols={[...new Set(items.filter(lot => lot.quantity > 0 && lot.currency === currency).map(lot => lot.symbol))].sort()} />
   </section>
 }

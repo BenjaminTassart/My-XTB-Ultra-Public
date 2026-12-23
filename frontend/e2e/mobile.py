@@ -344,6 +344,13 @@ def dashboard(browser, width):
     assert page.locator(".forecast-month").count() == 12
     page.get_by_text("Rendement estimé sur coût d’achat").click()
     assert "0,50" in page.locator(".forecast").inner_text()
+    page.route("**/api/dividends/*", lambda r: r.fulfill(json={
+        "symbol": r.request.url.split("/")[-1],
+        "items": [{"declared": "2026-12-01", "payment": "2027-01-15"}]}))
+    page.get_by_text("Paiements annoncés selon FMP").click()
+    page.get_by_role("button", name="Consulter les annonces").click()
+    page.get_by_text("15/01/2027", exact=True).wait_for()
+    assert "9,00" in page.locator(".forecast .price").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     page.get_by_label("Mois précédent").click()
     page.get_by_text("Aucun dividende", exact=False).wait_for()

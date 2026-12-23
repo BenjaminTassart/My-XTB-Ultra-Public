@@ -82,7 +82,10 @@ def refresh(*, automatic=False):
         first = [s for s in candidates if s in watched][:2]
         candidates = first + [s for s in candidates if s not in first]
         updated, warnings, consumed = 0, [], 0
-        for symbol in candidates[:5]:
+        attempted = denied = 0
+        for symbol in candidates[:10]:
+            if updated >= 5 or consumed + 4 > 20:
+                break
             # Au maximum quatre appels par titre : prix, profil, deux jeux de ratios.
             if db.usage_get('screener') + 4 > DAILY_BUDGET:
                 warnings.append('Budget quotidien de la recherche atteint. Reprise à la prochaine journée UTC.')
@@ -90,6 +93,8 @@ def refresh(*, automatic=False):
             if config.LIMITS['fmp'] - db.usage_get('fmp') < RESERVE + 4 or quota.blocked('fmp'):
                 warnings.append('Quota FMP insuffisant : 50 appels sont réservés aux autres fonctions.')
                 break
+            attempted += 1
+            stop = False
             values = {'attempted_at': time.time(), 'error': None}
             try:
                 with quota.search_budget(RESERVE) as budget:
@@ -104,6 +109,8 @@ def refresh(*, automatic=False):
                               market_cap=data['marketCap'], updated_at=time.time())
                 updated += 1
             except ProviderError as e:
+                denied += int(e.kind == 'payant')
+                stop = e.kind in ('quota', 'config', 'reseau')
                 values['error'] = e.message
                 warnings.append(symbol + ' : ' + e.message)
             finally:
@@ -114,7 +121,9 @@ def refresh(*, automatic=False):
                 result = c.execute(update(db.screener).where(db.screener.c.symbol == symbol).values(**values))
                 if not result.rowcount:
                     c.execute(insert(db.screener).values(symbol=symbol, **values))
-        return {'busy': False, 'updated': updated, 'calls': consumed, 'warnings': warnings}
+            if stop:
+                break
+        return {'busy': False, 'attempted': attempted, 'denied': denied, 'updated': updated, 'calls': consumed, 'warnings': warnings}
     finally:
         _lock.release()
 

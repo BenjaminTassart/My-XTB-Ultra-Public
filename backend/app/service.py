@@ -143,6 +143,8 @@ def stock(symbol, use_sec=False):
         indicators_stale = s
         stale = stale or s
     except ProviderError as e:
+        if screening:
+            raise
         warnings.append({**_warn(e), 'section': 'indicators'})
     limited = q["source"] != "fmp"
     if not indicators and not catalog.is_etf(symbol):
