@@ -26,6 +26,10 @@ export default function Portfolio({ intent }) {
   useEffect(() => { if (form) formRef.current?.querySelector('input')?.focus() }, [form?.kind, form?.id])
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const feedbackRef = useRef(null)
+  useEffect(() => {
+    if (error || message) feedbackRef.current?.scrollIntoView({ block: 'center' })
+  }, [error, message])
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
 
@@ -66,8 +70,8 @@ export default function Portfolio({ intent }) {
   return <>
     <div className="head-row"><h1>Portefeuille</h1><CurrencyToggle /></div>
     <p className="muted">Tes positions virtuelles, partagées entre tes appareils.</p>
-    {error && <div className="banner error" role="alert">{error}<button className="chip" onClick={() => { setError(''); reload() }}>Réessayer</button></div>}
-    {message && <div className="banner" role="status">{message}</div>}
+    {error && <div className="banner error" role="alert" ref={feedbackRef}>{error}<button className="chip" onClick={() => { setError(''); reload() }}>Réessayer</button></div>}
+    {message && <div className="banner" role="status" ref={error ? null : feedbackRef}>{message}</div>}
     {data ? <div className="card pad">
       <span className="muted">{data.complete ? 'Valeur des titres' : 'Total indisponible · sous-total connu'}</span>
       <div className="price">{money(data.complete ? data.total : data.subtotal, data.currency)}</div>

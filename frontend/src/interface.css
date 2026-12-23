@@ -93,3 +93,16 @@ button, select, summary, input:not([type=checkbox], [type=radio]), input::file-s
   min-width: 44px;
 }
 .seg { gap: 8px; }
+
+/* Sur petit écran, réserver la largeur nécessaire aux nombres et libellés. */
+.sheet .grid { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.sheet .stat { min-width: 0; overflow-wrap: anywhere; }
+.chart .axis { font-size: 12px; }
+.chart-info { min-height: 2.6em; overflow-wrap: anywhere; }
+.row-title, .row-main small { overflow-wrap: anywhere; }
+@media (max-width: 400px) {
+  .catalog-filters { grid-template-columns: 1fr; }
+  .main > .row { flex-wrap: wrap; }
+  .main > .row .row-main { flex: 1 1 7em; }
+  .main > .row .row-end { margin-left: auto; max-width: 100%; }
+}
