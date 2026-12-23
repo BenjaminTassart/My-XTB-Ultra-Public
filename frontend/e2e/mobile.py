@@ -365,6 +365,8 @@ def dashboard(browser, width):
     page.get_by_label("Déclencher lorsque").select_option("above")
     page.get_by_text("Seuil fixe 660 EUR").wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    assert page.get_by_role("combobox", name="Fréquence", exact=True).input_value() == "once"
+    page.get_by_role("combobox", name="Fréquence", exact=True).select_option("repeat")
     sent = []
     def submit(route):
         if route.request.method == "POST":
@@ -374,7 +376,7 @@ def dashboard(browser, width):
     page.route("**/api/alerts", submit)
     page.locator(".portfolio-form").get_by_text("Enregistrer").click()
     page.locator(".portfolio-form").wait_for(state="hidden")
-    assert sent == [dict(symbol="MC.PA", currency="EUR", threshold=660, direction="above")]
+    assert sent == [dict(symbol="MC.PA", currency="EUR", threshold=660, direction="above", recurring=True)]
     page.go_back()
     page.locator(".watch").wait_for()
     assert not errors, errors

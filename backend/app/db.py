@@ -2,7 +2,7 @@
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import (Column, DDL, Float, Integer, MetaData, String, Table, Text, create_engine,
+from sqlalchemy import (Boolean, false, inspect, Column, DDL, Float, Integer, MetaData, String, Table, Text, create_engine,
                         delete, event, insert, select, update)
 
 from . import config
@@ -46,7 +46,14 @@ def ping():
 
 
 def init():
-    metadata.create_all(engine)
+    with engine.begin() as conn:
+        metadata.create_all(conn)
+        columns = {col['name'] for col in inspect(conn).get_columns('alerts')}
+        # Les alertes antérieures restent à usage unique, même si déjà déclenchées.
+        if 'recurring' not in columns:
+            conn.exec_driver_sql("ALTER TABLE alerts ADD COLUMN recurring BOOLEAN NOT NULL DEFAULT FALSE")
+        if 'observed_at' not in columns:
+            conn.exec_driver_sql("ALTER TABLE alerts ADD COLUMN observed_at DOUBLE PRECISION")
 
 
 def today():
@@ -131,7 +138,9 @@ positions = Table('positions', metadata,
 alerts = Table('alerts', metadata,
     Column('id', String(36), primary_key=True), Column('symbol', String(32), nullable=False),
     Column('threshold', Float, nullable=False), Column('direction', String(8), nullable=False),
-    Column('currency', String(3), nullable=False), Column('triggered_at', Float), Column('price', Float))
+    Column('currency', String(3), nullable=False), Column('triggered_at', Float), Column('price', Float),
+    Column('recurring', Boolean, nullable=False, server_default=false()),
+    Column('observed_at', Float))
 subscriptions = Table('push_subscriptions', metadata,
     Column('id', String(64), primary_key=True), Column('payload', Text, nullable=False))
 deliveries = Table('push_deliveries', metadata,

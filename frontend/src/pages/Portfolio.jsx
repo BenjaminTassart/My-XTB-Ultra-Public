@@ -13,7 +13,7 @@ import CurrencyToggle from '../components/CurrencyToggle.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import { money, quantity } from '../format.js'
 
-const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', direction: 'above' }
+const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', recurring: false, direction: 'above' }
 
 export default function Portfolio({ intent }) {
   const [currency] = useDisplayCurrency()
@@ -65,7 +65,7 @@ export default function Portfolio({ intent }) {
       else {
         const threshold = form.basis != null ? target : Number(form.threshold)
         if (!threshold) throw new Error('Choisis une variation qui donne un seuil valide.')
-        Object.assign(body, { threshold, direction: form.direction })
+        Object.assign(body, { threshold, direction: form.direction, recurring: form.recurring ?? false })
       }
       const saved = await api.request('/' + form.kind + (form.id ? '/' + form.id : ''), { method: form.id ? 'PUT' : 'POST', body })
       if (saved.conversion) setMessage(saved.conversion)
@@ -130,7 +130,13 @@ export default function Portfolio({ intent }) {
           <p aria-live="polite">{target ? <strong>Seuil fixe {alertPrice(target, form.currency)}</strong> : 'Saisis une variation positive donnant un prix valide. Une baisse doit rester sous 100 %.'}</p>
           <p className="muted">Seul le prix est enregistré. Il reste fixe même si tu modifies ou vends ce lot.</p>
         </> : <label>Seuil<input className="input" type="number" min="0.00000001" step="any" required {...field('threshold')} /></label>}
-        <p className="muted">Une seule alerte par seuil atteint. Modifier une alerte la réarme. Un seuil déjà atteint se déclenche à la prochaine vérification.</p>
+        <label>Fréquence<select className="input" value={form.recurring ? 'repeat' : 'once'}
+          onChange={e => setForm({ ...form, recurring: e.target.value === 'repeat' })}>
+          <option value="once">Une seule fois</option><option value="repeat">À chaque franchissement</option>
+        </select></label>
+        <p className="muted">{form.recurring
+          ? 'Après déclenchement, un cours plus récent doit repasser strictement de l’autre côté du seuil pour réarmer l’alerte.'
+          : 'Modifier une alerte la réarme.'} Un seuil déjà atteint se déclenche à la prochaine vérification.</p>
       </>}
       {form.kind === 'alerts' && <p className="muted">Seuil dans la devise de cotation : USD pour AAPL, EUR pour MC.PA.</p>}
       <div className="chips"><button className="btn primary" disabled={busy || (form.basis != null && !target)}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={() => setForm(null)}>Annuler</button></div>
@@ -160,7 +166,7 @@ export default function Portfolio({ intent }) {
       <button className="btn" disabled={busy} onClick={() => setForm({ ...empty, kind: 'alerts' })}>Créer une alerte</button>
       <button className="btn" disabled={busy} onClick={() => action(async () => {
         const r = await api.request('/alerts/check', { method: 'POST' });
-        setMessage(r.busy ? 'Vérification déjà en cours.' : `${r.triggered} alerte(s) déclenchée(s), ${r.sent} notification(s) envoyée(s). ${r.warnings.join(' ')}`); reload()
+        setMessage(r.busy ? 'Vérification déjà en cours.' : `${r.triggered} alerte(s) déclenchée(s), ${r.rearmed ?? 0} réarmée(s), ${r.sent} notification(s) envoyée(s). ${r.warnings.join(' ')}`); reload()
       })}>Vérifier maintenant</button>
     </div>
     <p className="muted">Sur iPhone, installer l’application sur l’écran d’accueil pour activer les notifications.</p>
@@ -169,6 +175,7 @@ export default function Portfolio({ intent }) {
     {alerts?.length === 0 && <div className="card empty">Aucune alerte.</div>}
     {alerts?.map(a => <div className="card pad portfolio-item" key={a.id}>
       <strong>{a.symbol} {a.direction === 'above' ? '≥' : '≤'} {alertPrice(a.threshold, a.currency)}</strong>
+      {a.recurring && <p className="muted">{a.triggered_at ? 'Récurrente · En attente du retour de l’autre côté du seuil' : 'Récurrente · Armée'}</p>}
       <p className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? `Déclenchée le ${new Date(a.triggered_at * 1000).toLocaleString('fr-FR')} · ${money(a.price, a.currency)}` : 'En attente du seuil'}</p>
       <div className="chips"><button className="chip" disabled={busy} onClick={() => setForm({ ...empty, ...a, kind: 'alerts' })}>Modifier / réarmer</button><button className="chip" disabled={busy} onClick={() => remove('alerts', a)}>Supprimer</button></div>
     </div>)}
