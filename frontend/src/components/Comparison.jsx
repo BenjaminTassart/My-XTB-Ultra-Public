@@ -1,0 +1,39 @@
+import ComparePrices from './ComparePrices.jsx'
+import React from 'react'
+import { InfoTip } from './UI.jsx'
+import { money, signedPct, indicatorValue } from '../format.js'
+import QuoteInfo from './QuoteInfo.jsx'
+
+export default function Comparison({ rows, onOpen }) {
+  const keys = new Map()
+  for (const r of rows) {
+    for (const i of r.indicators || []) {
+      if (i.value != null) keys.set(i.key, ({ per: "PER", netMargin: "Marge nette", roe: "ROE", pb: "P/B", dividendYield: "Dividende" })[i.key] || i.label)
+    }
+  }
+  const lines = [
+    ['Type', r => r.instrument?.kind || '—'],
+    ['Cours', r => r.currency ? money(r.price, r.currency) : 'Unité inconnue'],
+    ['Variation séance', r => signedPct(r.changePercent)],
+    ['Cotation', r => <QuoteInfo data={r} />],
+    ['Secteur', r => r.sector || '—'],
+    ...Array.from(keys, ([key, label]) => [label, r => {
+      const i = r.indicators?.find(i => i.key === key)
+      return i?.value == null ? '—' : <>{indicatorValue(i)}<small>{i.source?.startsWith('SEC') ? i.source : 'FMP · 12 mois'}{r.indicators_stale && ' · à actualiser'}</small></>
+    }]),
+  ]
+  return <>
+    {rows.filter(r => r.error).map(r => <p role="alert" key={r.symbol}>{r.symbol} · {r.error}</p>)}
+    <div className="comparison" role="region" aria-label="Comparaison des titres" tabIndex={0}>
+      <table>
+        <thead><tr><th scope="col">Mesure</th>{rows.map(r => <th key={r.symbol} scope="col"><button className="chip" onClick={() => onOpen(r.symbol)}>{r.symbol}</button></th>)}</tr></thead>
+        <tbody>{lines.map(([label, cell]) => <tr key={label}>
+          <th scope="row">{label}</th>
+          {rows.map(r => <td key={r.symbol}>{r.error ? '—' : cell(r)}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className="head-row"><small className="muted">Cours en devise de cotation</small><InfoTip title="Comment lire la comparaison ?"><p> Les séances et périodes comptables peuvent différer. Les calculs SEC portent sur un exercice annuel. Un tiret indique une valeur indisponible.</p></InfoTip></div>
+    <ComparePrices rows={rows} />
+  </>
+}

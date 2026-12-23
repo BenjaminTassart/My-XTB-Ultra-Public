@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { search, resolve, relativePrices } from '../src/catalog.js'
+import { search, resolve, relativePrices, combineListings } from '../src/catalog.js'
 
 const items = [
   { symbol: 'OR.PA', name: 'L’Oréal', kind: 'Action', place: 'Paris' },
@@ -32,4 +32,16 @@ test('base 100 calculée sur les mêmes dates, sans extrapolation', () => {
   assert.deepEqual(res.dates, ['2026-01-02', '2026-01-04'])
   assert.deepEqual(res.series.map(s => s.change), [20, -10])
   assert.equal(relativePrices([a, { ...b, points: [point(4, 10)] }], 21), null)
+})
+
+test('fusion sans doublons, conservation des ISIN et du classement par capitalisation', () => {
+  const saved = [{ symbol: 'ORCL', marketCap: 20, logo: 'oracle' }, { symbol: 'AAPL', name: 'Apple', marketCap: 10 }]
+  const combined = combineListings(items, saved, false)
+  assert.equal(combined.length, 5)
+  assert.equal(combined[0].name, 'Oracle')
+  assert.equal(combined[0].logo, 'oracle')
+  assert.equal(search(combined, 'IE0002XZSHO1')[0].symbol, 'WPEA.PA')
+  assert.equal(combined[1].place, 'États-Unis')
+  assert.deepEqual(combineListings(items, saved, true).map(i => i.symbol), ['ORCL', 'AAPL'])
+  assert.deepEqual(combineListings(items, [], true), [])
 })

@@ -43,3 +43,23 @@ export function relativePrices(histories, sessions) {
   })
   return { dates, series }
 }
+
+// Les filtres financiers ne s’appliquent qu’aux données enregistrées. Les
+// autres recherches conservent aussi les ETF et les places internationales.
+export function combineListings(catalog, saved, screened) {
+  const local = new Map(catalog.map(item => [item.symbol, item]))
+  const merged = new Map()
+  for (const row of saved) {
+    const item = local.get(row.symbol)
+    merged.set(row.symbol, {
+      kind: 'Action', place: 'États-Unis', ...row, ...item,
+      name: item?.name && item.name !== row.symbol ? item.name : row.name || row.symbol,
+    })
+  }
+  if (!screened) {
+    for (const item of search(catalog, '')) {
+      if (!merged.has(item.symbol)) merged.set(item.symbol, item)
+    }
+  }
+  return [...merged.values()]
+}

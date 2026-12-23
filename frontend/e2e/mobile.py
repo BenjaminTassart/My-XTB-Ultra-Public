@@ -4,7 +4,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -13,6 +13,18 @@ def api(route):
     path = urlparse(route.request.url).path
     if path == "/api/auth/check":
         return route.fulfill(status=401, json={})
+    if path == "/api/screener":
+        labels = [("Technology", "Technologie"), ("Communication Services", "Communication"),
+                  ("Consumer Cyclical", "Consommation discrétionnaire"), ("Consumer Defensive", "Consommation courante"),
+                  ("Healthcare", "Santé"), ("Financial Services", "Finance"), ("Industrials", "Industrie"),
+                  ("Energy", "Énergie"), ("Basic Materials", "Matériaux"), ("Real Estate", "Immobilier"),
+                  ("Utilities", "Services aux collectivités")]
+        sector = parse_qs(urlparse(route.request.url).query).get("sector", [""])[0]
+        items = [dict(symbol="AAPL", name="Apple", marketCap=3e12, country="US"),
+                 dict(symbol="MSFT", name="Microsoft", marketCap=2e12, country="US", outdated=True)]
+        return route.fulfill(json=dict(items=items if sector in ("", "Technology") else [],
+                                       sectors=[dict(id=k, label=v) for k, v in labels],
+                                       fresh=1, loaded=2, universe_size=55, daily_calls=5, daily_budget=40))
     if path == "/api/catalog":
         return route.fulfill(json={"items": [
             {"name": "Rubis", "symbol": "RUI.PA", "kind": "Action", "place": "Paris"},
@@ -82,6 +94,8 @@ def check(browser, width):
     assert page.get_by_role("button", name="5A", exact=True).count() == 0
     assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
     page.get_by_label("Fermer").click()
+    assert not page.get_by_role("button", name="Comparer MC.PA").count()
+    page.get_by_role("button", name="Comparer", exact=True).click()
     page.get_by_label("Symbole boursier").fill("LVMH")
     page.get_by_role("button", name="Comparer MC.PA").click()
     page.get_by_label("Symbole boursier").fill("IE0002XZSHO1")
@@ -184,7 +198,8 @@ def references(browser, width, height, theme):
             pos = page.locator(".positions .row").first.bounding_box()
             assert pos["y"] + pos["height"] <= min(height, page.locator("nav").bounding_box()["y"] if width < 900 else height), pos
         if screen == "recherche":
-            page.get_by_role("button", name="Comparer MC.PA").wait_for()
+            page.get_by_role("button", name="Technologie").wait_for()
+            page.locator(".search-results").get_by_text("LVMH").wait_for()
         visual(page, screen, theme)
     page.close()
 
@@ -213,6 +228,17 @@ def interactions(browser):
     page.goto(f"http://127.0.0.1:{server.server_port}")
     page.locator("nav").get_by_text("Recherche").click()
     trigger = page.get_by_label("Symbole boursier")
+    assert page.get_by_role("searchbox").count() == 1
+    page.get_by_role("button", name="Technologie").click()
+    page.locator(".search-results").get_by_text("Apple", exact=True).wait_for()
+    assert page.locator(".search-results .row").count() == 2
+    page.get_by_role("button", name="Filtrer").click()
+    page.get_by_role("combobox", name="Secteur", exact=True).select_option("")
+    page.get_by_label("Type de titre").select_option("ETF")
+    page.get_by_text("Appliquer", exact=True).click()
+    page.locator(".search-results").get_by_text("iShares MSCI World").wait_for()
+    assert page.locator(".search-results .row").count() == 1
+    page.get_by_role("button", name="ETF", exact=True).click()
     trigger.fill("RUI.PA")
     dialog = page.get_by_role("dialog")
     chart = dialog.get_by_role("slider")

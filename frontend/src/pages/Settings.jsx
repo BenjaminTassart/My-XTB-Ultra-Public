@@ -1,3 +1,4 @@
+import SearchSettings from '../components/SearchSettings.jsx'
 import React, { useEffect, useState } from 'react'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import DataSettings from '../components/DataSettings.jsx'
@@ -7,12 +8,13 @@ import { api } from '../api.js'
 export default function Settings({ onLogout, onDataChanged }) {
   const [theme, chooseTheme] = useState(getTheme)
   const [notificationVersion, setNotificationVersion] = useState(0)
+  const [revision, update] = useState(0)
   const [runtime, setRuntime] = useState(null)
   const [tasks, setTasks] = useState({})
   const [automated, setAutomated] = useState({})
   const [quota, setQuota] = useState(null)
   const [error, setError] = useState('')
-  const refresh = () => { setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}); setAutomated(d.automated_tasks || {}); setRuntime(d.runtime) }).catch(e => setError(e.message)) }
+  const refresh = () => { update(v => v + 1); setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}); setAutomated(d.automated_tasks || {}); setRuntime(d.runtime) }).catch(e => setError(e.message)) }
 
   useEffect(() => { refresh() }, [])
 
@@ -31,6 +33,7 @@ export default function Settings({ onLogout, onDataChanged }) {
       <h2>Mes données</h2>
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />
 
+      <SearchSettings revision={revision} onRefresh={refresh} />
       <h2>Santé des traitements</h2>
       <div className="card pad">
         {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche', valuation: 'Valorisation quotidienne' }).map(([id, label]) => {
