@@ -224,6 +224,23 @@ def defer_remote_check(alert):
     return age < interval * 60
 
 
+def event_query(ident):
+    events = db.alert_events
+    return select(events).where(events.c.alert_id == ident).order_by(
+        events.c.triggered_at.desc(), events.c.id.desc())
+
+
+def record_trigger(conn, alert, quote, when):
+    # Même transaction que le changement d’état, indépendamment de la livraison push.
+    events = db.alert_events
+    conn.execute(insert(events).values(
+        id=str(uuid.uuid4()), alert_id=alert['id'], triggered_at=when,
+        symbol=alert['symbol'], direction=alert['direction'], threshold=alert['threshold'],
+        currency=alert['currency'], price=quote['price'], market_time=quote['market_time']))
+    older = event_query(alert['id']).with_only_columns(events.c.id).offset(50)
+    conn.execute(delete(events).where(events.c.id.in_(older)))
+
+
 @operations.track("alerts")
 def check_alerts(automatic=False):
     if not check_lock.acquire(blocking=False):
@@ -266,13 +283,18 @@ def check_alerts(automatic=False):
                         db.alerts.c.id == a['id'], db.alerts.c.recurring.is_(True),
                         db.alerts.c.observed_at == a['observed_at']).values(**values))
                     if changed.rowcount and reached != was_active:
-                        if not reached:
+                        if reached:
+                            record_trigger(c, a, q, values['triggered_at'])
+                        else:
                             c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(a['id'] + ':%')))
                         result['triggered' if reached else 'rearmed'] += 1
             elif reached:
                 with db.engine.begin() as c:
+                    when = time.time()
                     r = c.execute(update(db.alerts).where(db.alerts.c.id == a['id'],
-                        db.alerts.c.triggered_at.is_(None)).values(triggered_at=time.time(), price=price))
+                        db.alerts.c.triggered_at.is_(None)).values(triggered_at=when, price=price))
+                    if r.rowcount:
+                        record_trigger(c, a, q, when)
                     result['triggered'] += r.rowcount
         if not push_ready():
             return result
@@ -434,6 +456,7 @@ def router(require_code, clean_symbol):
                 c.execute(delete(db.ledger).where(db.ledger.c.position_id == str(ident)))
             c.execute(delete(table).where(table.c.id == str(ident)))
             if table is db.alerts:
+                c.execute(delete(db.alert_events).where(db.alert_events.c.alert_id == str(ident)))
                 c.execute(delete(db.deliveries).where(db.deliveries.c.id.like(str(ident) + ':%')))
         return {'ok': True}
 
@@ -444,6 +467,12 @@ def router(require_code, clean_symbol):
     @r.get('/alerts')
     def get_alerts():
         return {'items': db.records(db.alerts), 'adaptive': config.ADAPTIVE_ALERTS}
+
+    @r.get('/alerts/{ident}/history')
+    def alert_history(ident: uuid.UUID):
+        with db.engine.connect() as c:
+            rows = c.execute(event_query(str(ident)).limit(50)).mappings()
+            return {'items': [dict(row) for row in rows]}
 
     @r.post('/alerts')
     def add_alert(body: AlertIn):

@@ -15,6 +15,34 @@ import { money, quantity } from '../format.js'
 
 const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', recurring: false, direction: 'above' }
 
+function TriggerHistory({ id }) {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function load() {
+    setBusy(true)
+    setError('')
+    try {
+      const data = await api.request('/alerts/' + encodeURIComponent(id) + '/history')
+      setRows(data.items)
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+  return <details onToggle={e => { if (e.currentTarget.open && !rows && !busy) load() }}>
+    <summary>Historique des déclenchements</summary>
+    <p className="muted">Les 50 derniers déclenchements de cette alerte, indépendamment de l’envoi des notifications.</p>
+    {busy && <p role="status">Chargement…</p>}
+    {error && <p role="alert">{error} <button type="button" className="chip" onClick={load}>Réessayer</button></p>}
+    {rows?.length === 0 && <p>Aucun déclenchement enregistré depuis la mise en place de l’historique.</p>}
+    {rows?.map(row => <p key={row.id}>
+      <strong>{row.symbol} {row.direction === 'above' ? '≥' : '≤'} {alertPrice(row.threshold, row.currency)}</strong>
+      <br />Cours observé {alertPrice(row.price, row.currency)}
+      <br /><small>Déclenchée le {new Date(row.triggered_at * 1000).toLocaleString('fr-FR')}</small>
+      <br /><small className="muted">Cotation du {row.market_time.length === 10
+        ? row.market_time.split('-').reverse().join('/') : new Date(row.market_time).toLocaleString('fr-FR')}</small>
+    </p>)}
+  </details>
+}
+
 export default function Portfolio({ intent }) {
   const [currency] = useDisplayCurrency()
   const formRef = useRef(null)
@@ -73,7 +101,7 @@ export default function Portfolio({ intent }) {
     })
   }
   function remove(kind, item) {
-    if (!window.confirm(`Supprimer ${kind === 'positions' ? 'la position et son journal pour' : 'l’alerte'} ${item.symbol} ?`)) return
+    if (!window.confirm(`Supprimer ${kind === 'positions' ? 'la position et son journal pour' : 'l’alerte et son historique'} ${item.symbol} ?`)) return
     action(async () => { await api.request('/' + kind + '/' + item.id, { method: 'DELETE' }); reload() })
   }
   return <>
@@ -177,6 +205,7 @@ export default function Portfolio({ intent }) {
       <strong>{a.symbol} {a.direction === 'above' ? '≥' : '≤'} {alertPrice(a.threshold, a.currency)}</strong>
       {a.recurring && <p className="muted">{a.triggered_at ? 'Récurrente · En attente du retour de l’autre côté du seuil' : 'Récurrente · Armée'}</p>}
       <p className={a.triggered_at ? 'up' : 'muted'}>{a.triggered_at ? `Déclenchée le ${new Date(a.triggered_at * 1000).toLocaleString('fr-FR')} · ${money(a.price, a.currency)}` : 'En attente du seuil'}</p>
+      <TriggerHistory key={revision} id={a.id} />
       <div className="chips"><button className="chip" disabled={busy} onClick={() => setForm({ ...empty, ...a, kind: 'alerts' })}>Modifier / réarmer</button><button className="chip" disabled={busy} onClick={() => remove('alerts', a)}>Supprimer</button></div>
     </div>)}
   </>
