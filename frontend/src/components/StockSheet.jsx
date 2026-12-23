@@ -128,8 +128,8 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
                 <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si le graphique n’est pas en cache.</p>
                 <button className="btn" onClick={() => setHistoryRequested(symbol)}>Charger le graphique</button>
               </>
-            ) : <PriceChart key={symbol} symbol={symbol} factor={rate} />}
-            {data.instrument?.kind === 'ETF' ? <p className="muted">ETF · {data.instrument.name} {data.instrument.isin} · Les ratios d’entreprise ne s’appliquent pas à cette fiche.</p> : <Results key={symbol} symbol={symbol} />}
+            ) : <PriceChart key={`chart-${symbol}`} symbol={symbol} factor={rate} />}
+            {data.instrument?.kind === 'ETF' ? <p className="muted">ETF · {data.instrument.name} {data.instrument.isin} · Les ratios d’entreprise ne s’appliquent pas à cette fiche.</p> : <Results key={`results-${symbol}`} symbol={symbol} />}
 
 
             {data.indicators.some(i => i.value != null) || data.marketCap != null || data.indicators_note ? (
