@@ -503,13 +503,14 @@ def test_screener_local_filter_sort_and_pagination(client):
     start = time.monotonic()
     r = client.get('/api/screener?preset=value&sector=Technology&region=US', headers=H).json()
     assert time.monotonic() - start < 10
-    assert len(r['items']) == 50 and r['total'] == 55 and r['next_offset'] == 50
-    assert r['items'][0]['marketCap'] == 1054
+    count = len(screener.SYMBOLS)
+    assert len(r['items']) == 50 and r['total'] == count and r['next_offset'] == 50
+    assert r['items'][0]['marketCap'] == 999 + count
     last = client.get('/api/screener?offset=50', headers=H).json()
-    assert len(last['items']) == 5 and last['next_offset'] is None
+    assert len(last['items']) == count - 50 and last['next_offset'] is None
     assert not set(x['symbol'] for x in r['items']) & set(x['symbol'] for x in last['items'])
     assert client.get('/api/screener?preset=dividend', headers=H).json()['items'] == []
-    assert client.get('/api/screener?preset=growth', headers=H).json()['total'] == 55
+    assert client.get('/api/screener?preset=growth', headers=H).json()['total'] == count
     assert client.get('/api/screener?region=other', headers=H).json()['items'] == []
     assert not calls
 

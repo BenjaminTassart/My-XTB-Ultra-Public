@@ -20,14 +20,14 @@ def api(route):
                   ("Energy", "Énergie"), ("Basic Materials", "Matériaux"), ("Real Estate", "Immobilier"),
                   ("Utilities", "Services aux collectivités")]
         sector = parse_qs(urlparse(route.request.url).query).get("sector", [""])[0]
-        items = [dict(symbol="AAPL", name="Apple", marketCap=3e12, country="US"),
-                 dict(symbol="MSFT", name="Microsoft", marketCap=2e12, country="US", outdated=True)]
+        items = [dict(symbol="AAPL", name="Apple", marketCap=3e12, country="US", sector="Technology", presets=["margin"], outdated=False),
+                 dict(symbol="MSFT", name="Microsoft", marketCap=2e12, country="US", sector="Technology", presets=[], outdated=True)]
         return route.fulfill(json=dict(items=items if sector in ("", "Technology") else [],
                                        sectors=[dict(id=k, label=v) for k, v in labels],
                                        fresh=1, loaded=2, universe_size=55, daily_calls=5, daily_budget=40))
     if path == "/api/catalog":
         return route.fulfill(json={"items": [
-            {"name": "Rubis", "symbol": "RUI.PA", "kind": "Action", "place": "Paris"},
+            {"name": "Rubis", "symbol": "RUI.PA", "kind": "Action", "place": "Paris", "catalog_sector": "Energy"},
             {"name": "LVMH", "symbol": "MC.PA", "kind": "Action", "place": "Paris"},
             {"name": "iShares MSCI World", "symbol": "WPEA.PA", "kind": "ETF",
              "place": "Paris", "isin": "IE0002XZSHO1"}]})
@@ -304,8 +304,21 @@ def interactions(browser):
     page.locator("nav").get_by_text("Recherche").click()
     trigger = page.get_by_label("Symbole boursier")
     assert page.get_by_role("searchbox").count() == 1
+    page.get_by_role("button", name="Énergie").wait_for()
+    reads = []
+    page.on("request", lambda r: reads.append(r.url) if "/api/screener" in r.url else None)
+    page.get_by_role("button", name="Énergie").click()
+    page.locator(".search-results").get_by_text("Rubis", exact=True).wait_for()
+    assert page.locator(".search-results .row").count() == 1
+    page.get_by_role("button", name="Énergie", exact=True).click()
     page.get_by_role("button", name="Technologie").click()
     page.locator(".search-results").get_by_text("Apple", exact=True).wait_for()
+    page.get_by_role("button", name="Filtrer").click()
+    page.get_by_label("Actualisés depuis moins de 24 h").check()
+    page.get_by_text("Appliquer", exact=True).click()
+    assert page.locator(".search-results .row").count() == 1
+    page.get_by_role("button", name="Moins de 24 h").click()
+    assert not reads
     assert page.locator(".search-results .row").count() == 2
     page.get_by_role("button", name="Filtrer").click()
     page.get_by_role("combobox", name="Secteur", exact=True).select_option("")

@@ -17,6 +17,12 @@ _NAMES = {
     'EQIX': 'Equinix', 'O': 'Realty Income', 'PSA': 'Public Storage', 'NEE': 'NextEra Energy',
     'SO': 'Southern Company', 'DUK': 'Duke Energy', 'AEP': 'American Electric Power', 'EXC': 'Exelon',
     'SNDK': 'SanDisk', 'AMD': 'Advanced Micro Devices', 'IBM': 'IBM',
+    'T': 'AT&T', 'VZ': 'Verizon', 'BKNG': 'Booking Holdings', 'SBUX': 'Starbucks',
+    'MDLZ': 'Mondelez International', 'CL': 'Colgate-Palmolive', 'PFE': 'Pfizer',
+    'ABT': 'Abbott Laboratories', 'C': 'Citigroup', 'MA': 'Mastercard', 'BA': 'Boeing',
+    'LMT': 'Lockheed Martin', 'OXY': 'Occidental Petroleum', 'VLO': 'Valero Energy',
+    'NUE': 'Nucor', 'DOW': 'Dow', 'SPG': 'Simon Property Group', 'DLR': 'Digital Realty',
+    'XEL': 'Xcel Energy', 'ED': 'Consolidated Edison',
     'TTE.PA': 'TotalEnergies', 'RUI.PA': 'Rubis', 'ORA.PA': 'Orange', 'MC.PA': 'LVMH',
     'AI.PA': 'Air Liquide', 'BNP.PA': 'BNP Paribas', 'SAN.PA': 'Sanofi', 'AIR.PA': 'Airbus',
     'SU.PA': 'Schneider Electric', 'OR.PA': 'L’Oréal', 'RMS.PA': 'Hermès International',
@@ -39,8 +45,24 @@ _ISINS = {
     'AI.PA': 'FR0000120073', 'AAPL': 'US0378331005', 'MSFT': 'US5949181045',
 }
 _PLACES = {'PA': 'Paris', 'DE': 'XETRA', 'L': 'Londres'}
+# Classement de navigation, indépendant de la disponibilité des ratios FMP.
+_OTHER_SECTORS = {
+    'Technology': 'SAP.DE SNDK',
+    'Communication Services': 'ORA.PA DTE.DE GOOG',
+    'Consumer Cyclical': 'MC.PA RMS.PA BMW.DE MBG.DE ADS.DE',
+    'Consumer Defensive': 'OR.PA BN.PA',
+    'Healthcare': 'SAN.PA AZN.L',
+    'Financial Services': 'BNP.PA CS.PA GLE.PA ACA.PA ALV.DE HSBA.L',
+    'Industrials': 'AIR.PA SU.PA DG.PA SAF.PA SIE.DE',
+    'Energy': 'TTE.PA RUI.PA SHEL.L BP.L',
+    'Basic Materials': 'AI.PA BAS.DE',
+    'Utilities': 'VIE.PA',
+}
+_SECTOR = {symbol: key for key, (_, members) in universe.SECTORS.items() for symbol in members.split()}
+_SECTOR.update({symbol: key for key, members in _OTHER_SECTORS.items() for symbol in members.split()})
+
 ITEMS = {
-    symbol: dict(symbol=symbol, name=name, isin=_ISINS.get(symbol),
+    symbol: dict(symbol=symbol, name=name, isin=_ISINS.get(symbol), catalog_sector=_SECTOR.get(symbol),
                  kind='ETF' if symbol in _ETFS else 'Action',
                  place=_PLACES.get(symbol.partition('.')[2], 'États-Unis'))
     for symbol, name in ({s: s for s in universe.SYMBOLS} | _NAMES | _ETFS).items()

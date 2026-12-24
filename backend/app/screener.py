@@ -15,6 +15,16 @@ _lock = threading.Lock()
 DAILY_BUDGET = 40
 RESERVE = 50
 TTL = 24 * 3600
+PAID_TTL = 30 * TTL
+PAID_ERROR = "Donnée non incluse dans l’offre gratuite."
+# Anciens refus déjà enregistrés dans la base avant l’introduction du délai.
+PAID_ERRORS = {PAID_ERROR, "Cette donnée n'est pas incluse dans l'offre gratuite pour ce titre.",
+               "Cotation FMP indisponible pour la recherche."}
+PRESETS = ('value', 'growth', 'dividend', 'margin')
+
+
+def paused(row, now):
+    return row['error'] in PAID_ERRORS and 0 <= now - row['attempted_at'] < PAID_TTL
 
 
 def finite(value):
@@ -59,7 +69,7 @@ def _snapshot(row):
     return data
 
 
-def listing(sector, region, preset, offset):
+def listing(sector, region, preset, offset, *, compact=False):
     # L’univers est volontairement petit : le filtrage reste intégralement local.
     stored = [r for r in db.records(db.screener) if r['symbol'] in SYMBOLS]
     items = []
@@ -86,8 +96,15 @@ def listing(sector, region, preset, offset):
     # La sélection ne conserve que des capitalisations USD, comparables entre elles.
     items.sort(key=lambda d: (-d['marketCap'], d['symbol']))
     page = items[offset:offset + 50]
+    if compact:
+        # Seules les règles du serveur évaluent les ratios. Les filtres suivants
+        # peuvent ensuite se combiner localement sans transporter les indicateurs.
+        for item in page:
+            item['presets'] = [key for key in PRESETS if matches(item, key)]
+            item.pop('indicators', None)
     return {'fresh': fresh, 'items': page, 'total': len(items), 'next_offset': offset + 50 if offset + 50 < len(items) else None,
         'loaded': loaded, 'universe_size': len(SYMBOLS), 'failed': failed,
+        'paused': sum(paused(row, now) for row in stored),
         'daily_calls': db.usage_get('screener'), 'daily_budget': DAILY_BUDGET,
         'sectors': [{'id': k, 'label': v[0]} for k, v in SECTORS.items()]}
 
@@ -112,12 +129,25 @@ def refresh(*, automatic=False):
         return {'busy': True, 'updated': 0, 'warnings': []}
     try:
         existing = {r['symbol']: r for r in db.records(db.screener)}
-        candidates = [s for s in SYMBOLS if not existing.get(s) or time.time() - existing[s]['attempted_at'] >= TTL]
+        now = time.time()
+        eligible = [s for s in SYMBOLS if s not in existing or now - existing[s]['attempted_at'] >= TTL]
+        cached_cost = estimate_calls(eligible) if eligible else {}
+        # Une fiche de nouveau disponible en cache peut réintégrer la sélection sans frais.
+        candidates = [s for s in eligible if s not in existing or not paused(existing[s], now)
+                      or cached_cost[s] == 0]
         candidates.sort(key=lambda s: (existing.get(s, {}).get('attempted_at', 0), s))
-        # Deux places prioritaires, les trois autres suivent la rotation globale.
+        # Deux places prioritaires au maximum pour les favoris et positions.
         watched = set(db.list_favorites()) | {p['symbol'] for p in ledger.lots() if p['quantity'] > 0}
         first = [s for s in candidates if s in watched][:2]
-        candidates = first + [s for s in candidates if s not in first]
+        rotation = [s for s in candidates if s not in first]
+        # Une place pour un titre déjà en partie chargé. Les deux dernières
+        # restent à la rotation même avec des favoris et un cache bien rempli.
+        warm = [s for s in rotation if cached_cost[s] < 4]
+        if warm:
+            cheap = min(warm, key=cached_cost.get)
+            rotation.remove(cheap)
+            rotation.insert(0, cheap)
+        candidates = first + rotation
         updated, warnings, consumed = 0, [], 0
         attempted = denied = 0
         available = max(0, DAILY_BUDGET - db.usage_get('screener'))
@@ -127,15 +157,12 @@ def refresh(*, automatic=False):
         blocked = quota.blocked('fmp')
         if blocked:
             provider = 0
-        cached_cost = None
         deferred = limited = False
         for symbol in candidates:
             if updated >= 5 or attempted >= 10:
                 break
             remaining = max(0, min(20, available, provider) - consumed)
             if remaining < 4:
-                if cached_cost is None:
-                    cached_cost = estimate_calls(candidates)
                 cost = cached_cost[symbol]
                 if cost > remaining:
                     # Même avec un solde nul, un autre titre peut être entièrement en cache.
@@ -144,6 +171,9 @@ def refresh(*, automatic=False):
                     elif cost > provider - consumed:
                         limited = True
                     continue
+            cache_only = symbol in existing and paused(existing[symbol], now)
+            if cache_only:
+                remaining = 0  # Le cache peut expirer entre l’estimation et la lecture.
             attempted += 1
             stop = False
             values = {'attempted_at': time.time(), 'error': None}
@@ -160,9 +190,12 @@ def refresh(*, automatic=False):
                               market_cap=data['marketCap'], updated_at=time.time())
                 updated += 1
             except ProviderError as e:
+                if cache_only:
+                    # Conserver la date du refus et les dernières données valides.
+                    continue
                 denied += int(e.kind == 'payant')
                 stop = e.kind in ('quota', 'config', 'reseau')
-                values['error'] = e.message
+                values['error'] = PAID_ERROR if e.kind == 'payant' else e.message
                 warnings.append(symbol + ' : ' + e.message)
             finally:
                 cost = budget['calls']
@@ -190,10 +223,11 @@ def router(require_code):
 
     @r.get('/screener')
     def get_screener(sector: str = '', region: Literal['all', 'US', 'other'] = 'all',
-                     preset: Literal['all', 'value', 'growth', 'dividend', 'margin'] = 'all', offset: int = Query(default=0, ge=0, le=10000)):
+                     preset: Literal['all', 'value', 'growth', 'dividend', 'margin'] = 'all', offset: int = Query(default=0, ge=0, le=10000),
+                     compact: bool = False):
         if sector and sector not in SECTORS:
             raise HTTPException(400, 'Secteur inconnu.')
-        return listing(sector, region, preset, offset)
+        return listing(sector, region, preset, offset, compact=compact)
 
     @r.post('/screener/refresh')
     def refresh_screener():

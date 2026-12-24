@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { search, resolve, relativePrices, combineListings } from '../src/catalog.js'
+import { search, resolve, relativePrices, combineListings, filterListings } from '../src/catalog.js'
 
 const items = [
   { symbol: 'OR.PA', name: 'L’Oréal', kind: 'Action', place: 'Paris' },
@@ -44,4 +44,23 @@ test('fusion sans doublons, conservation des ISIN et du classement par capitalis
   assert.equal(combined[1].place, 'États-Unis')
   assert.deepEqual(combineListings(items, saved, true).map(i => i.symbol), ['ORCL', 'AAPL'])
   assert.deepEqual(combineListings(items, [], true), [])
+})
+
+test('secteurs locaux, pays et filtres financiers avec couverture partielle', () => {
+  const rows = combineListings([
+    { symbol: 'ORCL', catalog_sector: 'Technology' },
+    { symbol: 'SAP.DE', catalog_sector: 'Technology', place: 'XETRA' },
+    { symbol: 'WPEA.PA', kind: 'ETF' },
+  ], [
+    { symbol: 'ORCL', country: 'US', sector: 'Other', presets: ['margin'], outdated: false },
+    { symbol: 'ABC', country: 'CA', sector: 'Technology', presets: ['margin'], outdated: true },
+    { symbol: 'DEF', country: 'US', sector: 'Energy', outdated: false, refresh_error: 'KO' },
+  ], false)
+  const codes = filter => filterListings(rows, filter).map(i => i.symbol)
+  assert.deepEqual(codes({ sector: 'Technology' }), ['ORCL', 'ABC', 'SAP.DE'])
+  assert.deepEqual(codes({ region: 'other' }), ['ABC'])
+  assert.deepEqual(codes({ sector: 'Technology', preset: 'margin' }), ['ORCL', 'ABC'])
+  assert.deepEqual(codes({ fresh: true }), ['ORCL'])
+  assert.deepEqual(codes({ region: 'US', fresh: true, preset: 'margin' }), ['ORCL'])
+  assert.deepEqual(codes({ preset: 'growth' }), [])
 })
