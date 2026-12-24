@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Logo } from '../components/StockSheet.jsx'
 import Comparison from '../components/Comparison.jsx'
-import { combineListings, resolve, search } from '../catalog.js'
+import { combineListings, filterListings, resolve, search } from '../catalog.js'
 import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
 import Icon from '../components/Icon.jsx'
 import { compact } from '../format.js'
@@ -16,7 +16,7 @@ const DESCRIPTIONS = {
   dividend: 'Rendement du dividende déclaré supérieur ou égal à 2 %. Les données manquantes sont exclues.',
 }
 
-const defaults = { kind: '', place: '', sector: '', region: 'all', preset: 'all' }
+const defaults = { kind: '', place: '', sector: '', region: 'all', preset: 'all', fresh: false }
 const sectorIcons = {
   Technology: 'chip', 'Communication Services': 'radio', 'Consumer Cyclical': 'bag',
   'Consumer Defensive': 'cart', Healthcare: 'health', 'Financial Services': 'bank',
@@ -37,11 +37,11 @@ function Filters({ filters, sectors, places, onApply, onClose }) {
         <option value="">Toutes les places</option>
         {places.map(place => <option key={place}>{place}</option>)}
       </select></label>
-      <h3>Sélection cotée aux États-Unis</h3>
       <label>Secteur<select className="input" {...field('sector')}>
         <option value="">Tous les secteurs</option>
         {sectors.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
       </select></label>
+      <h3>Données de la sélection américaine</h3>
       <label>Pays du siège<select className="input" {...field('region')}>
         <option value="all">Toutes les zones</option><option value="US">États-Unis</option><option value="other">Hors États-Unis</option>
       </select></label>
@@ -49,9 +49,13 @@ function Filters({ filters, sectors, places, onApply, onClose }) {
         {PRESETS.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
       </select></label>
       <small className="muted">{DESCRIPTIONS[values.preset]}</small>
-      {(values.sector || values.region !== 'all' || values.preset !== 'all') &&
+      <label className="fresh-filter"><input type="checkbox" checked={values.fresh}
+        onChange={e => set({ ...values, fresh: e.target.checked })} />Actualisés depuis moins de 24 h</label>
+      {values.sector && values.kind === 'ETF' &&
+        <small className="warning">Les ETF ne sont pas classés par secteur.</small>}
+      {(values.fresh || values.region !== 'all' || values.preset !== 'all') &&
         (values.kind === 'ETF' || (values.place && values.place !== 'États-Unis')) &&
-        <small className="warning">Les filtres de la sélection américaine excluent les ETF et les autres places.</small>}
+        <small className="warning">Le pays du siège, les ratios et la fraîcheur nécessitent une action de la sélection américaine.</small>}
       <div className="chips">
         <button className="btn primary">Appliquer</button>
         <button type="button" className="btn" onClick={() => set(defaults)}>Réinitialiser</button>
@@ -60,47 +64,40 @@ function Filters({ filters, sectors, places, onApply, onClose }) {
   </Sheet>
 }
 
-function useListings({ sector, region, preset }, revision) {
+function useListings(filters, revision) {
   const [catalog, setCatalog] = useState(null)
   const [failure, setFailure] = useState('')
-  const [sectors, setSectors] = useState([])
   const [saved, setSaved] = useState(null)
-  const key = new URLSearchParams({ sector, region, preset }).toString()
   useEffect(() => {
     let active = true
     setFailure('')
     api.request('/catalog').then(d => { if (active) setCatalog(d.items) })
       .catch(e => { if (active) setFailure(e.message) })
-    return () => { active = false }
-  }, [revision])
-  useEffect(() => {
-    let active = true
-    // Le serveur filtre les ratios. Lire aussi la fin de la sélection pour
-    // retrouver un symbole après la première page, sans appel fournisseur.
     async function read() {
       const items = []
-      let offset = 0
+      let offset = 0, sectors = []
       do {
-        const d = await api.request('/screener?' + key + '&offset=' + offset)
+        const d = await api.request('/screener?compact=true&offset=' + offset)
         if (!active) return
-        if (!offset) setSectors(d.sectors)
+        if (!offset) sectors = d.sectors
         items.push(...d.items)
         if (!(d.next_offset > offset)) break
         offset = d.next_offset
       } while (active)
-      setSaved({ key, items })
+      setSaved({ sectors, items })
     }
     setSaved(null)
-    read().catch(e => { if (active) setSaved({ key, items: [], error: e.message }) })
+    read().catch(e => { if (active) setSaved({ sectors: [], items: [], error: e.message }) })
     return () => { active = false }
-  }, [key, revision])
-  const ready = saved?.key === key
-  const restricted = Boolean(sector || region !== 'all' || preset !== 'all')
-  const items = useMemo(() => combineListings(catalog || [], ready ? saved.items : [], restricted),
-    [catalog, saved, ready, restricted])
+  }, [revision])
+  const all = useMemo(() => combineListings(catalog || [], saved?.items || [], false), [catalog, saved])
+  const items = useMemo(() => filterListings(all, filters), [all, filters])
+  const sectors = useMemo(() => (saved?.sectors || []).map(s => ({
+    ...s, count: all.filter(r => (r.catalog_sector || r.sector) === s.id).length,
+  })), [all, saved])
   return {
-    items, sectors, restricted, loading: !ready || (!catalog && !failure),
-    error: failure || (ready && saved.error),
+    items, sectors, loading: !saved || (!catalog && !failure),
+    error: failure || saved?.error,
     places: [...new Set(catalog?.map(i => i.place) || [])].sort(),
   }
 }
@@ -117,11 +114,11 @@ export default function Search({ onOpen }) {
   const [revision, retry] = useState(0)
   const [limit, setLimit] = useState(12)
   const [hint, setHint] = useState('')
-  const { items, sectors, restricted, loading, error, places } = useListings(filters, revision)
+  const { items, sectors, loading, error, places } = useListings(filters, revision)
   const active = Object.keys(defaults).filter(key => filters[key] !== defaults[key])
   const labels = {
     sector: sectors.find(s => s.id === filters.sector)?.label || filters.sector,
-    kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
+    fresh: 'Moins de 24 h', kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
     preset: PRESETS.find(([id]) => id === filters.preset)[1],
   }
   const results = query.trim() ? search(items, query, filters.kind, filters.place)
@@ -189,11 +186,12 @@ export default function Search({ onOpen }) {
       {error && <div className="banner" role="alert">Liste partielle. {error} <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button></div>}
       {!query.trim() && !active.length && !!sectors.length && <section>
         <div className="head-row"><h2>Secteurs</h2>
-          <InfoTip title="Couverture des secteurs"><p>Les secteurs et les filtres financiers portent sur une sélection d’actions cotées aux États-Unis. Seuls les titres déjà actualisés peuvent être filtrés.</p></InfoTip>
+          <InfoTip title="Couverture des secteurs"><p>Les secteurs regroupent les actions du catalogue américain et européen, même sans ratios. Les filtres financiers et le pays du siège utilisent uniquement les fiches américaines déjà actualisées.</p></InfoTip>
         </div>
         <div className="sectors" role="group" aria-label="Secteur">
-          {sectors.map(s => <button key={s.id} onClick={() => apply({ ...filters, sector: s.id })}>
-            <Icon name={sectorIcons[s.id] || 'chart'} />{s.label}
+          {sectors.map(s => <button key={s.id} aria-label={s.label} onClick={() => apply({ ...filters, sector: s.id })}>
+            <Icon name={sectorIcons[s.id] || 'chart'} /><span>{s.label}</span>
+            <small className="sector-count" aria-hidden="true">{s.count}</small>
           </button>)}
           <button onClick={() => { heading.current.focus({ preventScroll: true }); heading.current.scrollIntoView() }}>
             <Icon name="list" />Voir les titres
@@ -201,7 +199,7 @@ export default function Search({ onOpen }) {
         </div>
       </section>}
       <section>
-        <div className="head-row"><h2 ref={heading} tabIndex={-1}>{query.trim() || restricted ? 'Résultats' : 'Tous les titres'}</h2>
+        <div className="head-row"><h2 ref={heading} tabIndex={-1}>{query.trim() || active.length ? 'Résultats' : 'Tous les titres'}</h2>
           <small className="muted" aria-live="polite">{!loading && results.length + (results.length > 1 ? ' titres' : ' titre')}</small>
           <InfoTip title="Recherche et données">
             <p>Recherche par nom, symbole ou ISIN disponible. Pour un titre absent de la liste, saisis son symbole complet sans filtre et ouvre sa fiche.</p>
@@ -209,6 +207,8 @@ export default function Search({ onOpen }) {
             <p>Pour Paris, Londres, XETRA et Toronto, le graphique quotidien peut nécessiter un chargement manuel. Les positions sur Londres sont désactivées tant que l’unité de cotation est incertaine.</p>
           </InfoTip>
         </div>
+        {!!filters.sector && !loading && results.some(r => !r.marketCap) &&
+          <small className="muted">Les titres sans capitalisation restent consultables. Un filtre financier les exclut.</small>}
         {!!results.length && <div className="list card search-results">
           {results.slice(0, limit).map(item => {
             const checked = selection.includes(item.symbol)

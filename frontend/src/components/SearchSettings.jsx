@@ -10,7 +10,7 @@ export default function SearchSettings({ onRefresh, revision }) {
   useEffect(() => {
     let active = true
     setError('')
-    api.request('/screener').then(d => { if (active) setMeta(d) }).catch(e => { if (active) setError(e.message) })
+    api.request('/screener?compact=true').then(d => { if (active) setMeta(d) }).catch(e => { if (active) setError(e.message) })
     return () => { active = false }
   }, [revision])
   async function refresh() {
@@ -31,7 +31,8 @@ export default function SearchSettings({ onRefresh, revision }) {
     {meta && <>
       <div className="setting"><span>Titres actualisés en 24 h</span><strong>{meta.fresh ?? 0} / {meta.universe_size}</strong></div>
       {meta.daily_budget != null && <div className="setting"><span>Appels de recherche du jour</span><strong>{meta.daily_calls} / {meta.daily_budget}</strong></div>}
-      {meta.failed > 0 && <p className="warning">{meta.failed} titre(s) en échec lors de la dernière tentative.</p>}
+      {meta.paused > 0 && <p className="muted">{meta.paused} titre(s) hors offre gratuite. Nouvel essai 30 jours après chaque refus, ou plus tôt si la fiche est disponible en cache.</p>}
+      {meta.failed > (meta.paused || 0) && <p className="warning">{meta.failed - (meta.paused || 0)} autre(s) échec(s) lors de la dernière tentative.</p>}
     </>}
     <button className="btn" disabled={busy || !meta} onClick={refresh}>{busy ? 'Actualisation…' : 'Actualiser jusqu’à 5 titres'}</button>
     {notice && <p role="status">{notice}</p>}

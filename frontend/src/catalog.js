@@ -17,7 +17,7 @@ export function search(items, query, kind, place) {
       name.includes(q) || isin.includes(q) ? 4 : -1
     if (rank >= 0) ranked.push({ item, rank })
   }
-  return ranked.sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name, 'fr')).map(r => r.item)
+  return ranked.sort((a, b) => a.rank - b.rank || (a.item.name || a.item.symbol).localeCompare(b.item.name || b.item.symbol, 'fr')).map(r => r.item)
 }
 
 export function resolve(items, query) {
@@ -62,4 +62,16 @@ export function combineListings(catalog, saved, screened) {
     }
   }
   return [...merged.values()]
+}
+
+// Le secteur local reste utilisable quand les chiffres ne sont pas disponibles.
+// Les critères financiers proviennent uniquement des règles calculées par l'API.
+export function filterListings(rows, { sector, region = 'all', preset = 'all', fresh = false }) {
+  return rows.filter(row => {
+    if (sector && (row.catalog_sector || row.sector) !== sector) return false
+    if (region === 'US' && row.country !== 'US') return false
+    if (region === 'other' && (!row.country || row.country === 'US')) return false
+    if (preset !== 'all' && !row.presets?.includes(preset)) return false
+    return !fresh || (row.outdated === false && !row.refresh_error)
+  })
 }
