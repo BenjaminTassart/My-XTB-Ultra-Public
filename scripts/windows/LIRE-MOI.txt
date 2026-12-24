@@ -1,0 +1,69 @@
+MY XTB ULTRA  |  Sauvegarde privée sur PC Windows
+=================================================
+
+1. Préparer le PC
+
+Extrais tout le ZIP. Utilise ta session Windows habituelle, sans mode administrateur.
+Il faut Python 3.12, 3.13 ou 3.14 pour Windows x64, un disque NTFS et une connexion
+Internet. Si besoin, Python est disponible sur https://www.python.org/downloads/windows/
+Garde le ZIP avec une copie de secours pour pouvoir relire ce format plus tard.
+
+2. Activer
+
+Ouvre Installer.cmd. Au premier lancement, l’outil télécharge ses dépendances Python
+et vérifie les fichiers reçus. Il ne crée aucun service cloud.
+
+Dans le projet Supabase de My XTB Ultra, ouvre Connect, sélectionne « Session pooler »
+(port 5432) et copie le modèle URI. Laisse [YOUR-PASSWORD] dans ce modèle. Colle-le
+dans la console, valide, puis saisis le mot de passe de la base quand il est demandé.
+Les caractères saisis restent invisibles. Le code de connexion au site est différent.
+Si tu disposes déjà de l’URI complète avec le mot de passe encodé, tu peux la saisir
+directement. Ne publie jamais ces informations. Privilégie un accès en lecture seule
+qui voit toutes les lignes. Une lecture filtrée par les politiques de sécurité échoue.
+
+Télécharge aussi le certificat racine SSL depuis les paramètres de la base Supabase.
+Glisse ce fichier .crt dans la console puis valide. Le certificat sert à vérifier le
+serveur. Le programme conserve une copie locale du certificat avec les paramètres.
+
+Choisis et confirme une longue phrase personnelle pour chiffrer tes archives, avec
+16 caractères minimum. Garde-la dans un endroit sûr, distinct du PC et des archives.
+Elle permet une récupération sur un autre ordinateur. Les anciennes archives gardent
+leur ancienne phrase. Sans cette phrase, aucune réinitialisation ne les déverrouillera.
+
+Attends la confirmation de la première copie vérifiée puis de la tâche à 21 h.
+Si l’un des deux messages manque, la planification reste à vérifier. Relance
+Installer.cmd pour corriger les paramètres. Ne partage jamais de capture des secrets.
+
+3. Contrôler et conserver
+
+Colle ce chemin dans la barre de l’Explorateur Windows
+%LOCALAPPDATA%\MyXtbUltra\Sauvegarde
+
+Le dossier copies contient les archives .xtb. Le fichier journal.txt indique les
+réussites et les échecs. Les paramètres locaux sont protégés par le compte Windows.
+Évite les sessions partagées. Garde de la place sur le disque et conserve régulièrement
+une copie chiffrée hors du PC. Aucune ancienne copie n’est supprimée automatiquement.
+
+Le Planificateur utilise ta session Windows à 21 h, heure locale. Si ton PC est éteint,
+le rattrapage est prévu à la prochaine ouverture de session ou dès disponibilité.
+Une connexion Internet est nécessaire. Après un échec, trois essais sont prévus à
+15 minutes d’intervalle. La sauvegarde lit les 13 tables du format v7, y compris les
+abonnements aux notifications et les caches. Elle exclut les variables de Render.
+Le contenu est relu, déchiffré et restauré en mémoire avant publication du fichier.
+Lors d’une évolution du schéma, mets à jour l’outil avec le dépôt de l’application.
+
+4. Commandes disponibles
+
+Sauvegarder.cmd    crée immédiatement une autre copie.
+Verifier.cmd       teste le déchiffrement et la restauration sans connexion à la base.
+Extraire.cmd       produit, après confirmation EXTRAIRE, un nouveau JSON en clair
+                   dans le dossier privé. Il contient des données sensibles.
+Desactiver.cmd     retire la planification et les paramètres après confirmation ARRET.
+                   Les archives sont conservées.
+
+Pour une récupération sur un autre PC, extrais le ZIP puis lance Verifier.cmd ou
+Extraire.cmd. L’outil installe ses dépendances si nécessaire. Glisse le fichier .xtb
+dans la console puis indique sa phrase. Aucun accès Supabase n’est requis pour cette
+opération. La restauration vers une autre base vide est volontairement distincte.
+Consulte « Sauvegarde et restauration » dans le README du projet avant de la réaliser.
+Ne dépose pas les copies, le JSON ou les identifiants dans un dépôt Git.

@@ -8,7 +8,7 @@ from app import db
 
 
 def _load(source):
-    data = json.loads(Path(source).read_text(encoding='utf-8'))
+    data = json.loads(source if isinstance(source, bytes) else Path(source).read_text(encoding='utf-8'))
     if (not isinstance(data, dict) or data.get('format') != 'my-xtb-ultra-full-backup'
             or type(data.get('version')) is not int or not 1 <= data['version'] <= 7
             or not isinstance(data.get('tables'), dict)):
@@ -65,7 +65,7 @@ def _insert_and_compare(engine, rows):
 
 
 def verify_backup(source, *, expected=None):
-    """Relire le fichier et restaurer sans jamais utiliser la connexion de l'application."""
+    """Vérifier un chemin ou des octets déchiffrés en mémoire, sans toucher à la source."""
     rows = _load(source)
     if expected is not None and rows != expected:
         raise ValueError('La copie ne correspond pas à la lecture initiale.')
