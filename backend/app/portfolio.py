@@ -20,6 +20,18 @@ from .errors import ProviderError
 check_lock = threading.Lock()
 
 
+class Assignment(BaseModel):
+    name: str = Field(max_length=48)
+
+    @field_validator('name')
+    @classmethod
+    def clean_name(cls, value):
+        name = ' '.join(value.split())
+        if not name or not name.isprintable():
+            raise ValueError('Nom de portefeuille invalide.')
+        return name
+
+
 class PositionIn(BaseModel):
     symbol: str = Field(max_length=15)
     quantity: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
@@ -430,6 +442,15 @@ def router(require_code, clean_symbol):
                 ledger.opening(c, ident, data, body.purchase_date, body.fees)
         return {'id': ident, 'conversion': conversion}
 
+    @r.put('/positions/{ident}/portfolio')
+    def assign_portfolio(ident: uuid.UUID, body: Assignment):
+        with ledger.lock, db.engine.begin() as conn:
+            changed = conn.execute(update(db.positions).where(db.positions.c.id == str(ident))
+                                   .values(portfolio_name=body.name))
+            if not changed.rowcount:
+                raise HTTPException(404, 'Position introuvable.')
+        return {'portfolio_name': body.name}
+
     @r.post('/positions/import-xtb')
     def import_xtb(body: xtb.Batch):
         return xtb.save(body, native_currency)
@@ -552,7 +573,8 @@ def journal_checks(c, days):
         if table is db.ledger:
             starts = {e['position_id']: e['day'] for e in records if e['kind'] == 'BUY'}
         if table is db.positions:
-            positions = records
+            # Le classement ne change pas les opérations ni les valorisations consolidées.
+            positions = [{k: v for k, v in row.items() if k != 'portfolio_name'} for row in records]
             continue
         for row in records:
             events.append((row['day'] or '', table.name, row['id'], dict(row)))

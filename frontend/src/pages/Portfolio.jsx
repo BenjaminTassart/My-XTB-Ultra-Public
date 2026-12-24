@@ -15,6 +15,20 @@ import { money, quantity } from '../format.js'
 
 const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', daily: false, recurring: false, direction: 'above' }
 
+const accountOf = lot => lot.portfolio_name || 'Principal'
+
+function LotPortfolio({ lot, busy, onAssign }) {
+  const [name, setName] = useState(accountOf(lot))
+  return <details>
+    <summary style={{ overflowWrap: 'anywhere' }}>Portefeuille · {accountOf(lot)}</summary>
+    <form onSubmit={e => { e.preventDefault(); onAssign(lot.id, name) }}>
+      <label>Portefeuille existant ou nouveau<input className="input" list="portfolio-names"
+        value={name} onChange={e => setName(e.target.value)} required maxLength={48} /></label>
+      <button className="btn" disabled={busy || !name.trim() || name.trim() === accountOf(lot)}>Déplacer ce lot</button>
+    </form>
+  </details>
+}
+
 function TriggerHistory({ id }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
@@ -101,6 +115,17 @@ export default function Portfolio({ intent }) {
       setForm(null); reload()
     })
   }
+  const [filter, setFilter] = useState('')
+  const names = [...new Set((data?.items || []).map(accountOf))].sort((a, b) => a.localeCompare(b, 'fr'))
+  const selected = names.includes(filter) ? filter : ''
+  const lots = (data?.items || []).filter(p => !selected || accountOf(p) === selected)
+  function assign(id, name) {
+    action(async () => {
+      const result = await api.request('/positions/' + id + '/portfolio', { method: 'PUT', body: { name } })
+      setData(prev => prev && ({ ...prev, items: prev.items.map(p => p.id === id ? { ...p, ...result } : p) }))
+      setFilter(result.portfolio_name)
+    })
+  }
   function remove(kind, item) {
     if (!window.confirm(`Supprimer ${kind === 'positions' ? 'la position et son journal pour' : 'l’alerte et son historique'} ${item.symbol} ?`)) return
     action(async () => { await api.request('/' + kind + '/' + item.id, { method: 'DELETE' }); reload() })
@@ -183,10 +208,22 @@ export default function Portfolio({ intent }) {
     {data?.items.length > 0 && <Calendar items={data.items} />}
     {data?.items.length > 0 && <DividendForecast items={data.items} today={data.today || new Date().toISOString().slice(0, 10)} />}
     <h2>Positions</h2>
+    {data?.items.length > 0 && <div className="card pad">
+      <label>Filtrer les positions<select className="input" value={selected} onChange={e => setFilter(e.target.value)}>
+        <option value="">Tous les portefeuilles</option>
+        {names.map(name => <option key={name}>{name}</option>)}
+      </select></label>
+      <datalist id="portfolio-names">{[...new Set(['Principal', ...names])].map(name => <option key={name} value={name} />)}</datalist>
+      {selected && <p><strong>Valeur des titres · {lots.every(p => Number.isFinite(p.value))
+        ? money(lots.reduce((sum, p) => sum + p.value, 0), data.currency) : 'Indisponible'}</strong>
+        {lots.some(p => p.stale) && <span className="down"> · Données périmées</span>}</p>}
+      <p className="muted">Ouvre « Portefeuille » sur un lot pour le déplacer. Le filtre concerne uniquement les positions. Les liquidités, les dividendes et le bilan restent consolidés.</p>
+    </div>}
     {data?.items.length === 0 && <div className="card empty">Aucune position. Ajoute ton premier titre.</div>}
-    {data?.items.map(p => <div className="card pad portfolio-item" key={p.id}>
+    {lots.map(p => <div className="card pad portfolio-item" key={p.id}>
       <div className="head-row"><strong>{p.symbol}</strong><strong>{money(p.value, data.currency)}</strong></div>
       <div className="muted">{quantity(p.quantity)} titres · entrée {money(p.entry_price, p.currency)}</div>
+      <LotPortfolio key={accountOf(p)} lot={p} busy={busy} onAssign={assign} />
       <Ledger p={p} action={action} busy={busy} reload={reload} />
       <Exchange key={data.currency} p={p} currency={data.currency} />
       {!p.error && p.quantity > 0 && <QuoteInfo data={p} />}
