@@ -62,7 +62,7 @@ export default function XtbImport({ destination, busy, action, ask, reload, noti
         {result.cash.map((e, i) => <p key={i}>{e.day} · {e.kind} {e.symbol} · {money(e.amount, account)}</p>)}</details>}
       {!!result.flows.length && <>
         <h3>Mouvements à importer</h3>
-        <p className="muted">Les dépôts et retraits restent communs et nécessitent un solde initial antérieur ou du même jour. Le dividende nécessite un seul lot compatible dans le portefeuille choisi. La retenue est déduite avec les frais du dividende. Vérifie le montant et la date avant import. Si une ligne est incompatible, la sélection entière est annulée.</p>
+        <p className="muted">Les dépôts et retraits vont dans le portefeuille choisi. Initialise son solde dans la devise du compte au plus tard le jour du premier mouvement. Le dividende nécessite un seul lot compatible dans le portefeuille choisi. La retenue est déduite avec les frais du dividende. Vérifie le montant et la date avant import. Si une ligne est incompatible, la sélection entière est annulée.</p>
         {result.flows.map(f => {
           const key = 'flow-' + f.reference
           const checked = selected.includes(key)

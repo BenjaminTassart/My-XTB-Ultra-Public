@@ -168,11 +168,11 @@ une base contenant déjà des lignes. Comparer les favoris, positions et alertes
 
 ### Sauvegarde sur un PC Windows sans service de stockage supplémentaire
 
-Depuis la racine du dépôt, exécuter `python scripts/windows/package.py ../My-XTB-Ultra-Sauvegarde-Windows.zip` avec un chemin de sortie libre. Extraire le ZIP sur le PC, ouvrir `Installer.cmd` et suivre le [guide Windows](scripts/windows/LIRE-MOI.txt). Il faut Python 3.12 à 3.14 x64, un disque NTFS, l’URI Session pooler du projet Supabase et son certificat racine SSL.
+Depuis la racine du dépôt, exécuter `python scripts/windows/package.py ../My-XTB-Ultra-Sauvegarde-Windows-v8.zip` avec un chemin de sortie libre. Extraire le ZIP sur le PC, ouvrir `Installer.cmd` et suivre le [guide Windows](scripts/windows/LIRE-MOI.txt). Il faut Python 3.12 à 3.14 x64, un disque NTFS, l’URI Session pooler du projet Supabase et son certificat racine SSL.
 
 L’outil vérifie une première copie chiffrée avant d’activer la tâche de 21 h dans la session Windows. Le Planificateur prévoit de rattraper une échéance manquée. La connexion et la phrase de sauvegarde sont protégées localement par Windows. Garder la phrase ailleurs pour pouvoir ouvrir les fichiers sur un autre PC. Les copies et le journal se trouvent dans `%LOCALAPPDATA%\MyXtbUltra\Sauvegarde`. Surveiller la place disponible et conserver aussi une archive hors du PC.
 
-`Verifier.cmd` teste une archive hors ligne, `Extraire.cmd` crée sur demande un nouveau JSON en clair et `Desactiver.cmd` arrête la planification sans supprimer les copies. La restauration dans une base vide reste une opération séparée. Le paquet correspond au schéma v7 et doit suivre les évolutions du modèle.
+`Verifier.cmd` teste une archive hors ligne, `Extraire.cmd` crée sur demande un nouveau JSON en clair et `Desactiver.cmd` arrête la planification sans supprimer les copies. La restauration dans une base vide reste une opération séparée. Le paquet v8 prend en charge les anciennes copies et la répartition des soldes. Si la v7 est déjà installée, relancer le nouvel `Installer.cmd` puis appuyer sur Entrée pour conserver les paramètres et la tâche existants.
 
 ### Sauvegarde quotidienne facultative sur S3
 
@@ -259,7 +259,7 @@ Références Euronext pour les ETF de Paris, vérifiées en décembre 2026 :
 
 ## Étape 12 — Liquidités et valorisation quotidienne
 
-Dans Portefeuille → Activité → Liquidités, saisir le solde de début de journée UTC avant les opérations du jour, pour chaque devise à suivre. Un solde nul est accepté. Les achats datés à partir de cette date réduisent le solde. Les ventes et dividendes le créditent, frais déduits. Les achats sans date et les devises sans solde initial sont exclus du calcul des espèces. Les cotations en pence alimentent le solde en livres. Pour un change manuel, saisir un retrait et un dépôt dans les devises concernées. Les soldes négatifs sont signalés. Corriger une opération recalcule le solde actuel sans réécrire les jours passés.
+Dans Portefeuille → Activité → Liquidités, saisir le solde de début de journée UTC avant les opérations du jour, pour chaque devise de chaque portefeuille à suivre. Un solde nul est accepté. Les achats datés à partir de cette date réduisent le solde. Les ventes et dividendes le créditent, frais déduits. Les achats sans date et les devises sans solde initial sont exclus du calcul des espèces. Les cotations en pence alimentent le solde en livres. Pour un change manuel, saisir un retrait et un dépôt dans les devises concernées. Les soldes négatifs sont signalés. Corriger une opération recalcule le solde actuel sans réécrire les jours passés.
 
 Avec les tâches GitHub activées sur main, POST /api/tasks/valuation est prévu chaque jour à 22 h 17 UTC. Chaque devise d’affichage (EUR et USD) est traitée séparément. Un cours ou taux manquant ou périmé empêche de remplacer le relevé concerné. Le bouton manuel actualise la devise affichée. Les relevés du même jour UTC sont remplacés, sans doublon. Vérifier le dernier passage dans Paramètres → Avancé → Santé des traitements.
 
@@ -347,7 +347,16 @@ Les anciennes alertes restent à seuil fixe. Le format de sauvegarde v6 ajoute d
 Les lots antérieurs à la première migration sont classés dans « Principal ». Chaque nouvel achat, fichier CSV ou relevé XTB propose le portefeuille sélectionné, ou « Principal » si aucun filtre n’est actif. Choisir un autre nom ou en créer un avant la confirmation. Pour déplacer un achat déjà enregistré, ouvrir le détail du lot dans Positions et choisir « Portefeuille ». Un portefeuille sans lot disparaît de la liste.
 
 - L’aperçu CSV affiche les achats et signale les lignes répétées avant l’envoi. Le serveur vérifie aussi les achats déjà enregistrés, tous portefeuilles confondus. Changer la destination ne duplique pas un achat.
-- L’import XTB refuse toute la sélection si un lot du relevé est déjà rattaché à un autre portefeuille. Pour les dividendes, seul un lot compatible de la destination choisie peut recevoir le mouvement. Les dépôts et retraits restent communs.
-- Le filtre de Positions et celui des dividendes dans Activité partagent la même sélection. Pour un portefeuille donné, la valeur des titres et la répartition excluent les liquidités. Une valorisation manquante rend le sous-total indisponible.
+- L’import XTB refuse toute la sélection si un lot du relevé est déjà rattaché à un autre portefeuille. Pour les dividendes, seul un lot compatible de la destination choisie peut recevoir le mouvement. Les dépôts et retraits suivent le portefeuille choisi et nécessitent un solde initial dans la devise du compte.
+- Le sélecteur au-dessus du total s’applique aussi à la répartition des titres et aux dividendes. La répartition par titre exclut les liquidités. Une valorisation manquante rend le sous-total indisponible.
 
-Le classement est partagé entre appareils et figure dans les exports et sauvegardes v7. Il ne modifie ni les mouvements ni les valorisations historiques. Les soldes, prévisions, alertes et tableaux de bord restent communs à tous les lots.
+Le classement est partagé entre appareils et figure dans les exports et sauvegardes depuis la v7.
+
+## Étape 19.3 — Liquidités, historique et rendement par portefeuille
+
+Dans Portefeuille, choisir un nom au-dessus du total. Les montants, l’historique, les dividendes, la comparaison et le risque suivent ce choix. L’accueil et les alertes restent communs. Un portefeuille avec des liquidités seules ou un historique sans titres reste accessible.
+
+- Dans Activité → Liquidités, choisir le portefeuille de destination, la devise et le solde de début de journée. Un dépôt ou un retrait doit suivre son solde initial. Les achats, les ventes, les frais et les dividendes sont comptés uniquement dans le portefeuille du lot. Déplacer un lot peut donc modifier les soldes. Les dépôts et retraits ne suivent pas le lot.
+- Les anciens soldes restent communs à leur devise jusqu’au choix explicite de la répartition. Utiliser « Répartir les liquidités », distribuer le montant initial et attribuer chaque flux à une destination. Le serveur vérifie la somme exacte, la liste des opérations et la couverture de chaque portefeuille concerné avant de valider la répartition en une seule transaction. Les montants globaux sont conservés.
+- Les anciens relevés globaux ne sont pas ventilés rétroactivement. Les nouveaux relevés individuels commencent à la première valorisation du portefeuille. Une saisie manuelle dans un portefeuille actualise uniquement ce dernier. La tâche quotidienne enregistre les portefeuilles complets et récents même si un autre ne peut pas être valorisé. Les rendements nécessitent au moins deux relevés vérifiés avec liquidités, toutes les dates d’achat et les soldes des devises concernées.
+- La migration ajoute une colonne facultative à `cash` et crée `portfolio_values`. Les sauvegardes v8 contiennent les 14 tables. Les copies v1 à v7 restent lisibles. Mettre à jour le paquet Windows avant la prochaine copie afin d’enregistrer aussi les affectations et les relevés individuels.

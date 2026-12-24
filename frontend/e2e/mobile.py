@@ -570,11 +570,17 @@ def dashboard_fixture(page, visual_mode=False):
             return route.fulfill(json={"ok": True})
         if path == "/api/favorites":
             return route.fulfill(json={"items": stocks})
+        if path == "/api/positions/0/portfolio":
+            stocks[0]["portfolio_name"] = route.request.post_data_json["name"]
+            return route.fulfill(json={"portfolio_name": stocks[0]["portfolio_name"]})
         if path == "/api/portfolio":
+            accounts = [dict(portfolio_name="Principal", balances={"EUR": 100}, cash_total=100)]
+            if stocks[0].get("portfolio_name") == "PEA":
+                accounts.append(dict(portfolio_name="PEA", balances={}, cash_total=0, net_value=600))
             return route.fulfill(json=dict(items=stocks, total=690, currency="EUR", complete=True,
                                            cash=[dict(id="1", kind="OPEN", day="2026-01-01",
-                                                      currency="EUR", amount="100")],
-                                           balances={"EUR": 100}, today=today,
+                                                      portfolio_name="Principal", currency="EUR", amount="100")],
+                                           balances={"EUR": 100}, today=today, accounts=accounts,
                                            cash_total=100, net_value=790))
         if path == "/api/valuations":
             values = [500, 525, 512, 565, 536, 550, 645, 641, 690] if "EUR" in route.request.url else []
@@ -662,19 +668,19 @@ def dashboard(browser, width):
     page.get_by_text("Cours observé 642,125 EUR", exact=False).wait_for()
     page.get_by_text("MC.PA ≥ 640 EUR", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
-    page.route("**/api/positions/0/portfolio", lambda route: route.fulfill(json={"portfolio_name": route.request.post_data_json["name"]}))
     page.get_by_role("button", name="Positions", exact=True).click()
     page.locator(".positions .row").filter(has_text="MC.PA").click()
     page.get_by_text("Portefeuille · Principal", exact=True).first.click()
     page.get_by_label("Portefeuille existant ou nouveau").first.fill("PEA")
     page.get_by_role("button", name="Déplacer ce lot").click()
-    page.get_by_text("Valeur des titres · 600,00", exact=False).wait_for()
+    page.locator(".confirmation").get_by_role("button", name="Déplacer", exact=True).click()
+    page.locator(".portfolio-total .price").filter(has_text="600,00").wait_for()
     assert page.locator(".positions .row").count() == 1
     assert "MC.PA" in page.locator(".positions .row").inner_text()
-    assert "790" in page.locator(".portfolio-total .price").inner_text()
+    assert "600" in page.locator(".portfolio-total .price").inner_text()
     assert "100,0" in page.locator(".distribution").inner_text()
     page.get_by_role("button", name="Activité").click()
-    assert page.get_by_label("Filtrer les dividendes").input_value() == "PEA"
+    assert page.get_by_label("Portefeuille affiché").input_value() == "PEA"
     assert page.locator(".calendar .detail").count() == 1
     assert "3,00" in page.locator(".forecast .price").inner_text()
     page.get_by_role("button", name="Positions", exact=True).click()
@@ -682,7 +688,7 @@ def dashboard(browser, width):
     page.get_by_text("Ajouter une position", exact=True).click()
     assert page.get_by_label("Portefeuille de destination").input_value() == "PEA"
     page.get_by_role("button", name="Annuler").click()
-    page.get_by_role("combobox", name="Filtrer les positions").select_option("")
+    page.get_by_role("combobox", name="Portefeuille affiché").select_option("")
     page.locator(".positions .row").filter(has_text="MC.PA").click()
     page.get_by_role("button", name="Alerte en % sur MC.PA").click()
     page.locator(".portfolio-form").get_by_role("button", name="10 %", exact=True).click()
@@ -717,6 +723,81 @@ def dashboard(browser, width):
     assert sent[-1] == dict(symbol="MC.PA", currency="EUR", threshold=3, direction="below", recurring=False, daily=True)
     page.go_back()
     page.locator(".watch").wait_for()
+    assert not errors, errors
+    page.close()
+
+
+def accounts(browser):
+    """Sélection du portefeuille, ancien solde, contrôle avant envoi et historique isolé."""
+    page = browser.new_page(viewport={"width": 320, "height": 640}, service_workers="block")
+    page.set_default_timeout(5000)
+    errors, writes, reads = [], [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    accounts = ["PEA", "Titres & USD"]
+    today = "2026-01-02"
+    opening = dict(id="1", kind="OPEN", currency="EUR", day="2026-01-01", amount="100.1000")
+    deposit = dict(id="2", kind="DEPOSIT", currency="EUR", day=today, amount="10.0000")
+
+    def fixture(route):
+        req = route.request
+        url = urlparse(req.url)
+        if req.method == "POST":
+            writes.append((url.path, parse_qs(url.query), req.post_data_json if req.post_data else None))
+            return route.fulfill(json={"ok": True})
+        if url.path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if url.path == "/api/portfolio":
+            cash = [opening, deposit] if not writes else [
+                dict(opening, portfolio_name="PEA", amount="60.1000"),
+                dict(opening, id="3", portfolio_name=accounts[1], amount="40.0000"),
+                dict(deposit, portfolio_name=accounts[1])]
+            summaries = [dict(portfolio_name=name, cash_total=amount, net_value=amount + 10,
+                              balances={"EUR": amount}) for name, amount in zip(accounts, (60.1, 50))]
+            items = [dict(portfolio_name=name, currency="EUR", symbol="ABC", quantity=1, value=10,
+                          id=i, movements=[], purchase_date="2025-01-01") for i, name in enumerate(accounts)]
+            return route.fulfill(json=dict(items=items, total=20, currency="EUR", complete=True, cash=cash,
+                                           balances={"EUR": 110.1}, today=today, cash_total=110.1, net_value=130.1,
+                                           accounts=summaries if writes else []))
+        if url.path == "/api/valuations":
+            reads.append(parse_qs(url.query))
+        return route.fulfill(json={"items": []})
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
+    page.get_by_role("button", name="Répartir les liquidités").click()
+    split = page.get_by_role("button", name="Vérifier la répartition")
+    page.get_by_label("PEA (EUR)").fill("60,1001")
+    page.get_by_label("Titres & USD (EUR)").fill("40")
+    assert split.is_disabled()
+    page.get_by_label("PEA (EUR)").fill("60,1")
+    page.get_by_label("Dépôt du").select_option(accounts[1])
+    split.click()
+    confirm = page.locator(".confirmation")
+    confirm.get_by_text("Annuler").click()
+    assert not writes
+    assert page.get_by_label("PEA (EUR)").input_value() == "60,1"
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
+    split.click()
+    confirm.get_by_role("button", name="Répartir", exact=True).click()
+    page.locator("dialog").wait_for(state="detached")
+    assert writes[0] == ("/api/cash/1/allocate", {}, {"shares": [{"name": "PEA", "amount": "60.1"},
+        {"name": accounts[1], "amount": "40"}], "flows": {"2": accounts[1]}})
+    page.get_by_label("Portefeuille affiché").select_option(accounts[1])
+    assert "60,00" in page.locator(".portfolio-total .price").inner_text()
+    page.get_by_role("button", name="Activité").click()
+    page.get_by_text("Historique de valorisation", exact=False).click()
+    page.get_by_text("Aucun relevé en", exact=False).wait_for()
+    assert reads[-1] == {"currency": ["EUR"], "portfolio_name": [accounts[1]]}
+    with page.expect_response(lambda r: "/api/valuations?" in r.url and r.request.method == "POST"):
+        page.get_by_text("Enregistrer la valeur du jour").click()
+    page.get_by_role("button", name="Liquidités").click()
+    assert writes[1][:2] == ("/api/valuations", reads[-1])
+    assert page.get_by_label("Portefeuille de destination").input_value() == accounts[1]
+    page.get_by_label("Opération").select_option("WITHDRAW")
+    page.get_by_label("Montant (EUR)").fill("5")
+    page.get_by_text("Enregistrer et recalculer le solde").click()
+    page.locator("dialog").wait_for(state="detached")
+    assert writes[-1][2]["portfolio_name"] == accounts[1] and writes[-1][2]["kind"] == "WITHDRAW"
     assert not errors, errors
     page.close()
 
@@ -772,6 +853,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactions(browser)
         confirmations(browser)
+        accounts(browser)
         first_visit(browser)
         for width in (320, 390, 1280):
             benchmark(browser, width)

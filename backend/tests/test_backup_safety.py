@@ -100,7 +100,7 @@ def test_cli_checks_copy_without_db_and_rejects_malformed_file(client, tmp_path)
     assert not (tmp_path / 'local.db').exists()
 
 
-@pytest.mark.parametrize('bad_version', [True, 7.0, 0, 8])
+@pytest.mark.parametrize('bad_version', [True, 8.0, 0, 9])
 def test_reject_invalid_version_before_creation(client, tmp_path, bad_version):
     path = backup_database.backup(tmp_path / 'test.json')
     data = json.loads(path.read_text('utf-8'))

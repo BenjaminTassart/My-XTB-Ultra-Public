@@ -112,14 +112,17 @@ def save_flow(c, flow, portfolio_name):
     event = c.execute(select(db.ledger).where(db.ledger.c.id == key)).mappings().first()
     conflict = HTTPException(409, 'Écriture déjà présente avec des valeurs différentes ou doublon possible.')
     if flow.kind != 'DIVIDEND':
-        row = dict(id=key, day=day, currency=flow.currency, kind=flow.kind, amount=format(flow.amount, '.4f'))
+        target = portfolio_name or 'Principal'
+        row = dict(id=key, day=day, portfolio_name=target, currency=flow.currency,
+                   kind=flow.kind, amount=format(flow.amount, '.4f'))
         if event or (cash and dict(cash) != row):
             raise conflict
         if cash:
             return False
-        entries = c.execute(select(db.cash).where(db.cash.c.currency == flow.currency)).mappings().all()
+        entries = c.execute(select(db.cash).where(db.cash.c.currency == flow.currency,
+                                                   db.cash.c.portfolio_name == target)).mappings().all()
         if not any(e['kind'] == 'OPEN' and e['day'] <= day for e in entries):
-            raise HTTPException(409, f'Initialise le solde {flow.currency} au plus tard le {day} avant cet import.')
+            raise HTTPException(409, f'Initialise le solde {flow.currency} de {target} au plus tard le {day} avant cet import.')
         if any(e['day'] == day and e['kind'] == flow.kind and Decimal(e['amount']) == flow.amount
                and uuid.UUID(e['id']).version != 5 for e in entries):
             raise conflict

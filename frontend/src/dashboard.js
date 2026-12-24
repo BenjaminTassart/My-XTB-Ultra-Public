@@ -47,3 +47,32 @@ export function timeline(items) {
     y: range ? 114 - 108 * (p.value - min) / range : 60,
   }))
 }
+
+// Les anciennes écritures sans portefeuille restent exclusivement dans le bilan global.
+export function portfolioNames(data) {
+  const names = new Set((data?.items || []).map(accountOf))
+  for (const entry of data?.cash || []) if (entry.portfolio_name) names.add(entry.portfolio_name)
+  for (const name of data?.history_names || []) names.add(name)
+  return [...names].sort((a, b) => a.localeCompare(b, 'fr'))
+}
+
+export function portfolioView(data, selected) {
+  if (!data || !selected) return data
+  const titles = portfolioHoldings(data, selected)
+  const account = data.accounts?.find(a => a.portfolio_name === selected)
+  const cash = data.cash.filter(e => e.portfolio_name === selected)
+  const subtotal = titles.items.reduce((sum, p) => sum + (p.value ?? 0), 0)
+  return { ...titles, today: data.today, subtotal, balances: {}, cash_total: cash.length ? null : 0,
+    net_value: cash.length ? null : titles.total, ...account, cash }
+}
+
+export function missingBalances(data) {
+  const openings = data.cash.filter(e => e.kind === 'OPEN')
+  const missing = new Set()
+  for (const item of data.items) {
+    const unit = item.currency === 'GBX' ? 'GBP' : item.currency
+    if (!openings.some(e => e.currency === unit && (!e.portfolio_name || e.portfolio_name === accountOf(item))))
+      missing.add(accountOf(item) + ' · ' + unit)
+  }
+  return [...missing]
+}
