@@ -1,6 +1,7 @@
 name: Tâches planifiées
 run-name: >-
-  Tâches · ${{ github.event_name == 'push' && 'Vérification après déploiement' || inputs.task || github.event.schedule }}
+  Tâches · ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[recover-screener]') && 'Rattrapage de la recherche' ||
+  github.event_name == 'push' && 'Vérification après déploiement' || inputs.task || github.event.schedule }}
 on:
   schedule:
     - cron: '7,37 7-21 * * 1-5'
@@ -11,7 +12,7 @@ on:
       task:
         description: Traitement à lancer
         type: choice
-        options: [check-alerts, refresh-screener, valuation]
+        options: [check-alerts, refresh-screener, recover-screener, valuation]
         required: true
   push:
     branches: [main]
@@ -22,7 +23,8 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (vars.XTB_TASKS_ENABLED == 'true' || (github.repository_id == '1440292021' && vars.XTB_TASKS_ENABLED == '')) &&
-      (github.event_name != 'push' || (github.repository_id == '1440292021' && contains(github.event.head_commit.message, '[run-tasks]')))
+      (github.event_name != 'push' || (github.repository_id == '1440292021' &&
+       (contains(github.event.head_commit.message, '[run-tasks]') || contains(github.event.head_commit.message, '[recover-screener]'))))
     permissions:
       id-token: write
     strategy:
@@ -30,11 +32,12 @@ jobs:
       max-parallel: 1
       matrix:
         task: >-
-          ${{ fromJSON(github.event_name == 'push' && '["check-alerts","valuation","refresh-screener"]' ||
+          ${{ fromJSON(github.event_name == 'push' && contains(github.event.head_commit.message, '[recover-screener]') && '["recover-screener"]' ||
+          github.event_name == 'push' && '["check-alerts","valuation","refresh-screener"]' ||
           format('["{0}"]', inputs.task || (github.event.schedule == '17 22 * * *' && 'valuation') ||
           (github.event.schedule == '19 15,18 * * 1-5' && 'refresh-screener' || 'check-alerts'))) }}
     concurrency:
-      group: xtb-task-${{ matrix.task }}
+      group: xtb-task-${{ matrix.task == 'recover-screener' && 'refresh-screener' || matrix.task }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -63,6 +66,11 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BASE" =~ ^https://[a-zA-Z0-9.-]+/?$ ]]
+          query=''
+          if [[ "$TASK" == recover-screener ]]; then
+            TASK=refresh-screener
+            query='?only_if_overdue=true'
+          fi
           [[ "$TASK" == check-alerts || "$TASK" == valuation || "$TASK" == refresh-screener ]]
           target="${BASE%/}/api/tasks/$TASK"
           if [[ "$OIDC" == true ]]; then
@@ -78,13 +86,16 @@ jobs:
           response=$(mktemp)
           trap 'rm -f "$response"' EXIT
           status=$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
-            --max-time 510 --request POST --header "$auth" "$target")
+            --max-time 510 --request POST --header "$auth" "$target$query")
           if [[ "$status" != 200 ]]; then
             echo "::error::Échec du traitement (HTTP $status)."
             exit 1
           fi
           jq -e '(.busy != true) and (.warnings | type == "array")' "$response" >/dev/null 2>&1
-          if [[ "$TASK" == refresh-screener ]] && jq -e '.budget_deferred == true and .attempted == 0 and .updated == 0 and .calls == 0 and .remaining >= 0 and .remaining < 4' "$response" >/dev/null; then
+          if jq -e '.recovery_skipped == true' "$response" >/dev/null; then
+            echo "### $TASK — Créneau déjà couvert" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Aucun appel supplémentaire nécessaire."
+          elif [[ "$TASK" == refresh-screener ]] && jq -e '.budget_deferred == true and .attempted == 0 and .updated == 0 and .calls == 0 and .remaining >= 0 and .remaining < 4' "$response" >/dev/null; then
             echo "### $TASK — Report au prochain budget UTC" >> "$GITHUB_STEP_SUMMARY"
             echo "::notice::Budget de recherche insuffisant pour les titres restants."
           elif jq -e '.warnings | length > 0' "$response" >/dev/null; then

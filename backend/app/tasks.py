@@ -79,5 +79,7 @@ def cron_check():
 
 
 @router.post("/refresh-screener")
-def cron_refresh():
+def cron_refresh(only_if_overdue: bool = False):
+    if only_if_overdue:
+        return screener.refresh(automatic=True, only_if_overdue=True)
     return screener.refresh(automatic=True)
