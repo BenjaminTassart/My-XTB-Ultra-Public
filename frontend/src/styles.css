@@ -81,7 +81,7 @@ small, .muted, .warning, .eyebrow, .row-sub, .stat-label, .news-meta { font-size
 }
 @media (max-width: 359px) {
   .nav { padding-inline: 0; }
-  .nav-item { letter-spacing: -.04em; }
+  .nav-item { flex-basis: auto; letter-spacing: -.04em; }
 }
 
 /* Contrôles communs */
@@ -321,12 +321,19 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .alert-item + .alert-item { border-top: 1px solid var(--border); }
 .sheet form { display: grid; gap: 16px; }
 @media (max-width: 500px) {
-
   .positions .logo { width: 36px; height: 36px; }
 }
 @media (max-width: 359px) {
+  .main > .portfolio-heading { margin-bottom: 8px; }
+  .portfolio-heading h1 { font-size: var(--heading); }
+  .portfolio-total { margin-bottom: 16px; }
+  .portfolio-total .head-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .portfolio-value { display: contents; }
+  .portfolio-total .price { grid-area: 2 / 1 / 3 / -1; margin-top: 0; }
+  .summary-controls { grid-area: 1 / 2; }
+  .breakdown { margin-top: 8px; }
   .positions .logo { display: none; }
-  .positions .row-end { max-width: 50%; }
+  .positions .row-end { max-width: 60%; }
 }
 
 /* Recherche */

@@ -189,6 +189,14 @@ def visual(page, screen, theme):
     assert not issues, (key, issues)
 
 
+def check_first_position(page):
+    bottom = page.viewport_size["height"]
+    if page.viewport_size["width"] < 900:
+        bottom = min(bottom, page.locator("nav").bounding_box()["y"])
+    pos = page.locator(".positions .row").first.bounding_box()
+    assert pos["y"] >= 0 and pos["y"] + pos["height"] <= bottom, (pos, bottom)
+
+
 def references(browser, width, height, theme):
     page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block",
                             color_scheme="dark" if width < 768 else "light", reduced_motion="reduce")
@@ -222,8 +230,13 @@ def references(browser, width, height, theme):
         page.locator("nav").get_by_text(tab).click()
         if screen == "portefeuille":
             page.locator(".ring").wait_for()
-            pos = page.locator(".positions .row").first.bounding_box()
-            assert pos["y"] + pos["height"] <= min(height, page.locator("nav").bounding_box()["y"] if width < 900 else height), pos
+            check_first_position(page)
+            if width == 320 and theme == "dark":
+                # La largeur du titre varie entre les polices système et celles de la CI.
+                for font in ("Arial", "DejaVu Sans"):
+                    style = page.add_style_tag(content=f'body {{font-family: "{font}", sans-serif}}')
+                    check_first_position(page)
+                    style.evaluate("node => node.remove()")
         if screen == "recherche":
             page.get_by_role("button", name="Technologie").wait_for()
             page.locator(".search-results").get_by_text("LVMH").wait_for()

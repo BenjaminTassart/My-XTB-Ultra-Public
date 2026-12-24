@@ -73,7 +73,7 @@ function Summary({ data, reload, busy }) {
   const incomplete = !data.complete || (withCash && data.cash_total == null)
   return <section className="portfolio-total">
     <div className="head-row">
-      <div>
+      <div className="portfolio-value">
         <span className={incomplete ? 'warning' : 'muted'}>{incomplete ? 'Total indisponible · titres valorisés' : withCash ? 'Total avec liquidités' : 'Valeur des titres'}</span>
         <div className="price">{money(incomplete ? data.subtotal ?? data.total : withCash ? data.net_value : data.total, data.currency)}</div>
       </div>
@@ -258,7 +258,7 @@ export default function Portfolio({ intent }) {
   const feedback = error && <div className="banner" role="alert" ref={feedbackRef}>{error}</div>
   const props = { busy, action, ask, reload }
   return <>
-    <header className="head-row">
+    <header className="head-row portfolio-heading">
       <h1>Portefeuille</h1>
       <button className="btn primary" disabled={busy} onClick={() => open({ type: 'add' })}><Icon name="plus" />Ajouter</button>
     </header>
