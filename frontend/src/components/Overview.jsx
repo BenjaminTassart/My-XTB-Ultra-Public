@@ -1,3 +1,4 @@
+import { Empty, InfoTip } from './UI.jsx'
 import { Concentration } from './Risk.jsx'
 import React, { useId, useState } from 'react'
 import { allocation, dividends, timeline } from '../dashboard.js'
@@ -7,7 +8,7 @@ function date(day, options = { dateStyle: 'medium' }) {
   return new Date(day).toLocaleDateString('fr-FR', { ...options, timeZone: 'UTC' })
 }
 
-export function Balance({ items, currency }) {
+export function Balance({ items, currency, onStart }) {
   const id = useId()
   const [selected, select] = useState(null)
   const [titlesOnly, setTitlesOnly] = useState(false)
@@ -16,8 +17,9 @@ export function Balance({ items, currency }) {
   const points = timeline(net ? totals.map(i => ({ ...i, value: i.net_value })) : items)
   const point = points.find(p => p.day === selected) || points.at(-1)
   if (!point) return <div className="intro">
-    <strong>Suis la valeur de tes titres</strong>
-    <p>Enregistre un premier relevé en {currency} dans l’historique du portefeuille.</p>
+    <Empty action={onStart && 'Ouvrir l’historique'} onClick={onStart}>
+      Enregistre un premier relevé en {currency} pour suivre ton portefeuille.
+    </Empty>
   </div>
   const path = points.map(p => p.x + ',' + p.y).join(' ')
   return <>
@@ -43,12 +45,15 @@ export function Balance({ items, currency }) {
           {points.slice().reverse().map(p => <option key={p.day} value={p.day}>{date(p.day)}</option>)}
         </select>
       </label>
-      <small className="muted">Depuis le {date(points[0].day)} · {net ? 'versements et retraits inclus' : 'achats et ventes inclus'}</small>
+      <InfoTip title="Lire la valorisation">
+        <p>Les relevés commencent le {date(points[0].day)}. Les {net ? 'versements et retraits' : 'achats et ventes'} sont inclus.</p>
+        <p>Retrouve les rendements dans l’onglet Activité du portefeuille.</p>
+      </InfoTip>
     </> : <p className="muted">Le graphique apparaîtra au deuxième jour enregistré.</p>}
   </>
 }
 
-const colors = ['#e9b468', '#66c4ae', '#9d9af4', '#e78879', '#77b4ef', '#b6c980']
+const colors = ['var(--text)', '#8299bc', '#a999cc', '#748586', '#aa91a0', '#7481aa']
 export function Allocation({ data }) {
   const rows = allocation(data)
   if (!rows.length) return null

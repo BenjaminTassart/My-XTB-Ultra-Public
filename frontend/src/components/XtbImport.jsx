@@ -2,8 +2,9 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { preview } from '../xtb.js'
 import { money, quantity } from '../format.js'
+import { Skeleton } from './UI.jsx'
 
-export default function XtbImport({ busy, action, reload, notify }) {
+export default function XtbImport({ busy, action, ask, reload, notify }) {
   const [account, setAccount] = useState('EUR')
   const [result, setResult] = useState(null)
   const [selected, setSelected] = useState([])
@@ -17,7 +18,7 @@ export default function XtbImport({ busy, action, reload, notify }) {
         throw Error('Choisis un fichier .xlsx de 3 Mo maximum.')
       const { default: read } = await import('read-excel-file/browser')
       const sheets = await read(file, { worker: false }).catch(() => { throw Error('Classeur illisible ou protégé.') })
-      setResult(preview(sheets, account))
+      setResult({ ...preview(sheets, account), fileName: file.name })
     } catch (e) { setError(e.message) } finally { setReading(false) }
   }
   function toggle(key) {
@@ -26,16 +27,21 @@ export default function XtbImport({ busy, action, reload, notify }) {
   function save() {
     const rows = result.lots.filter(l => selected.includes(l.reference))
     const flows = result.flows.filter(f => selected.includes('flow-' + f.reference))
-    if (!window.confirm('Importer ' + rows.length + ' lot(s) avec leurs ventes et ' + flows.length + ' mouvement(s) ? Vérifie les frais, les montants et les doublons.')) return
-    action(async () => {
-      const r = await api.request('/positions/import-xtb', { method: 'POST', body: { rows, flows } })
-      setResult(null); setSelected([])
-      notify(r.created + ' achat(s) · ' + r.sold + ' vente(s) · ' + (r.flows || 0) + ' mouvement(s) · ' + r.skipped + ' élément(s) déjà présents.')
-      reload()
+    ask({
+      title: 'Importer la sélection XTB ?',
+      detail: <>
+        <p><strong>{result.fileName}</strong> · {account}</p>
+        <p>{rows.length} lot(s) avec leurs ventes et {flows.length} mouvement(s). Vérifie les frais, les montants et les doublons.</p>
+      </>,
+      label: 'Importer',
+      work: async () => {
+        const r = await api.request('/positions/import-xtb', { method: 'POST', body: { rows, flows } })
+        notify(r.created + ' achat(s) · ' + r.sold + ' vente(s) · ' + (r.flows || 0) + ' mouvement(s) · ' + r.skipped + ' élément(s) déjà présents.')
+        reload()
+      },
     })
   }
-  return <details className="card pad" style={{ overflowWrap: 'anywhere' }}>
-    <summary>Importer un relevé XTB (.xlsx)</summary>
+  return <div className="stack">
     <p>Choisis la devise du compte puis l’historique Excel xStation. Le fichier reste sur cet appareil. Seuls les éléments cochés et leurs références seront transmis après confirmation.</p>
     <label>Devise du compte XTB<select className="input" value={account} disabled={reading || busy}
       onChange={e => { setAccount(e.target.value); setResult(null); setSelected([]) }}>
@@ -43,7 +49,7 @@ export default function XtbImport({ busy, action, reload, notify }) {
     </select></label>
     <input type="file" aria-label="Historique Excel XTB" accept=".xlsx" disabled={reading || busy}
       style={{ maxWidth: '100%' }} onChange={e => { load(e.target.files[0]); e.target.value = '' }} />
-    {reading && <p role="status">Lecture du classeur…</p>}
+    {reading && <Skeleton label="Lecture du classeur…" />}
     {error && <p role="alert">{error}</p>}
     {result && <>
       <p>{result.lots.length} lot(s) proposé(s) · {result.cash.length} écriture(s) de trésorerie dont {result.flows.length} sélectionnable(s).</p>
@@ -82,5 +88,5 @@ export default function XtbImport({ busy, action, reload, notify }) {
       })}
       {(result.lots.length + result.flows.length > 0) && <button className="btn primary" disabled={!selected.length || busy} onClick={save}>Importer la sélection ({selected.length}/50)</button>}
     </>}
-  </details>
+  </div>
 }

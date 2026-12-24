@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
+import { InfoTip, Section, Skeleton } from './UI.jsx'
 
 export default function NotificationSettings() {
   const [config, setConfig] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [subscribed, setSubscribed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -22,7 +24,8 @@ export default function NotificationSettings() {
         }
       } catch (e) { if (alive) setMessage(e.message) }
     }
-    load(); return () => { alive = false }
+    load().finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
   }, [])
   async function toggle() {
     setBusy(true); setMessage('')
@@ -46,12 +49,22 @@ export default function NotificationSettings() {
       }
     } catch (e) { setMessage(e.message) } finally { setBusy(false) }
   }
-  return <div className="card pad">
-    <p>{subscribed ? 'Notifications actives sur cet appareil.' : 'Notifications non activées sur cet appareil.'}</p>
-    {!supported && <p className="muted">Ce navigateur ne propose pas les notifications. Sur iPhone, ouvrir l’application installée sur l’écran d’accueil.</p>}
-    {config && !config.enabled && <p className="muted">Les clés de notification doivent être configurées sur le serveur (guide étape 3).</p>}
-    <button className="btn" disabled={!supported || busy || (!subscribed && !config?.enabled)} onClick={toggle}>{busy ? 'En cours…' : subscribed ? 'Désactiver sur cet appareil' : 'Activer sur cet appareil'}</button>
-    <p className="muted">Les alertes se gèrent dans Portefeuille. La vérification automatique dépend de la planification configurée sur le serveur.</p>
-    {message && <p role="status" className="banner">{message}</p>}
-  </div>
+  return <Section title="Notifications" actions={<InfoTip title="Recevoir une notification">
+    <p>Crée tes alertes dans le portefeuille. Les notifications dépendent des vérifications programmées sur le serveur.</p>
+    <p>Sur iPhone, ouvre l’application depuis l’écran d’accueil avant d’autoriser les notifications.</p>
+  </InfoTip>}>
+    {loading ? <Skeleton label="Vérification des notifications…" /> : <>
+      {!supported && <p className="muted">Ce navigateur ne propose pas les notifications.</p>}
+      {supported && config && !config.enabled && !subscribed &&
+        <p className="muted">Les notifications doivent être configurées sur le serveur.</p>}
+      {supported && (config?.enabled || subscribed) && <div className="setting">
+          <span>{subscribed ? 'Activées' : 'Désactivées'} sur cet appareil</span>
+          <button className="btn" disabled={busy} onClick={toggle}
+            aria-label={subscribed ? 'Désactiver sur cet appareil' : 'Activer sur cet appareil'}>
+            {busy ? 'En cours…' : subscribed ? 'Désactiver' : 'Activer'}
+          </button>
+        </div>}
+      {message && <p role="status" className="banner">{message}</p>}
+    </>}
+  </Section>
 }

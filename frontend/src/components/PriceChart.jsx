@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { num, signedPct } from '../format.js'
+import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 import { rsi, sma } from '../indicators.js'
 
 const RANGES = [
@@ -9,7 +10,7 @@ const RANGES = [
 ]
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22
-const COLORS = { sma50: '#e0b45a', sma200: '#7aa7e8' }
+const COLORS = { sma50: 'var(--line-1)', sma200: 'var(--line-2)' }
 
 const fmtDate = (d, long) =>
   new Date(d + 'T00:00:00').toLocaleDateString('fr-FR',
@@ -25,6 +26,7 @@ function path(rows, x, y, key) {
 }
 
 export default function PriceChart({ symbol, factor }) {
+  const [attempt, retry] = useState(0)
   const [hist, setHist] = useState(null)
   const [error, setError] = useState(null)
   const [range, setRange] = useState('3M')
@@ -43,7 +45,7 @@ export default function PriceChart({ symbol, factor }) {
       setHist(d)
     }).catch((e) => alive && setError(e))
     return () => { alive = false }
-  }, [symbol])
+  }, [symbol, attempt])
 
   const rows = useMemo(() => {
     if (!hist || hist.points.length < 2) return null
@@ -65,8 +67,8 @@ export default function PriceChart({ symbol, factor }) {
     return out
   }, [hist, range, factor])
 
-  if (error) return <div className="banner">{error.message}</div>
-  if (!hist) return <div className="spinner">Chargement du graphique…</div>
+  if (error) return <div className="banner" role="alert">{error.message}<button className="link" onClick={() => retry(n => n + 1)}>Réessayer</button></div>
+  if (!hist) return <Skeleton label="Chargement du graphique…" />
   if (!rows || rows.length < 2) return <div className="banner">Historique insuffisant pour ce titre.</div>
 
   const ranges = hist.source === 'alphavantage'
@@ -122,19 +124,7 @@ export default function PriceChart({ symbol, factor }) {
   const h = hover != null ? rows[hover] : null
 
   return (
-    <div>
-      <small className="muted">Dernière séance du graphique · {hist.points.at(-1)[0]} · {sources[hist.source] || 'Source inconnue'}</small>
-      {hist.source === 'alphavantage' && <p className="muted">{hist.points.length} séances · cours non ajustés des divisions et dividendes.</p>}
-      {hist.source === 'twelvedata' && <p className="muted">Historique fourni par Twelve Data · séances quotidiennes disponibles, jusqu’à 5 ans.</p>}
-      <div className="chart-bar">
-        <div className="seg" role="group" aria-label="Période">
-          {ranges.map((r) => (
-            <button key={r.id} className={range === r.id ? 'active' : ''} aria-pressed={range === r.id}
-                    onClick={() => { setRange(r.id); setHover(null) }}>{r.id}</button>
-          ))}
-        </div>
-      </div>
-
+    <div className="chart-section">
       <div className="chart-info">
         {h ? (
           <>
@@ -202,18 +192,29 @@ export default function PriceChart({ symbol, factor }) {
         </svg>
       )}
 
-      <div className="chips" style={{ marginTop: 10 }}>
-        <button className="chip" aria-pressed={candles} onClick={() => setCandles(!candles)}>Chandeliers</button>
-        <button className="chip" disabled={hist.points.length < 50} aria-pressed={showSma} onClick={() => setShowSma(!showSma)}>
-          Moyennes mobiles <span style={{ color: COLORS.sma50 }}>50</span> {hist.points.length >= 200 && <span style={{ color: COLORS.sma200 }}>/ 200</span>}
-        </button>
-        <button className="chip" disabled={hist.points.length < 15} aria-pressed={showRsi} onClick={() => setShowRsi(!showRsi)}>RSI 14</button>
+      <SegmentedControl label="Période" className="periods" value={range}
+        options={ranges.map(r => [r.id, r.id])} onChange={value => { setRange(value); setHover(null) }} />
+      <div className="chart-controls">
+        <details>
+          <summary>Options du graphique</summary>
+          <div className="chips">
+            <button className="chip" aria-pressed={candles} onClick={() => setCandles(!candles)}>Chandeliers</button>
+            <button className="chip" disabled={hist.points.length < 50} aria-pressed={showSma} onClick={() => setShowSma(!showSma)}>
+              Moyennes mobiles <span style={{ color: COLORS.sma50 }}>50</span> {hist.points.length >= 200 && <span style={{ color: COLORS.sma200 }}>/ 200</span>}
+            </button>
+            <button className="chip" disabled={hist.points.length < 15} aria-pressed={showRsi} onClick={() => setShowRsi(!showRsi)}>RSI 14</button>
+          </div>
+          {hist.points.length < 50 && <small className="muted">Les moyennes mobiles nécessitent 50 ou 200 séances. Le RSI en nécessite 15.</small>}
+        </details>
+        <InfoTip title="Source et période du graphique">
+          <p>Dernière séance du graphique · {hist.points.at(-1)[0]} · {sources[hist.source] || 'Source inconnue'}</p>
+          {hist.source === 'alphavantage' && <p>{hist.points.length} séances · cours non ajustés des divisions et dividendes.</p>}
+          {hist.source === 'twelvedata' && <p>Historique quotidien fourni par Twelve Data, jusqu’à 5 ans.</p>}
+          <p>Cours journaliers{factor !== 1 ? ', convertis au taux du jour' : ''}.
+            {range === '5A' ? ' Une bougie par semaine sur 5 ans.' : ''}</p>
+        </InfoTip>
       </div>
-      {hist.stale && <p className="muted" style={{ fontSize: 12 }}>Historique en cache (fournisseur momentanément indisponible).</p>}
-      <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-        Cours journaliers (pas d'intraday en gratuit){factor !== 1 ? ', convertis au taux du jour' : ''}.
-        {range === '5A' ? ' Une bougie par semaine sur 5 ans.' : ''}
-      </p>
+      {hist.stale && <p className="warning">Historique en cache. Le fournisseur est momentanément indisponible.</p>}
     </div>
   )
 }

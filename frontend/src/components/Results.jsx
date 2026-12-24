@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { money, compactMoney, signedPct, trend } from '../format.js'
 import { useRate } from '../currency.js'
-import CurrencyToggle from './CurrencyToggle.jsx'
+import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 
 function Publication({ row: r }) {
   const { rate, currency, note, stale } = useRate(r.currency)
   return <div className="card pad portfolio-item">
     <strong>{r.period} · période close le {r.date} · {currency || 'devise non renseignée'}</strong>
-    {note && <p className={stale ? 'down' : 'muted'}>{note} · pour la lecture uniquement.</p>}
+    {note && <p className={stale ? 'warning' : 'muted'}>{note} · pour la lecture uniquement.</p>}
     {[['revenue', 'Chiffre d’affaires'], ['netIncome', 'Résultat net'], ['eps', 'Bénéfice par action dilué']].map(([key, label]) => <div className="setting" key={key}>
       <span>{label}</span><span title={r[key] == null ? 'Non fourni' : money(r[key] * rate, currency)}>
         {r[key] == null ? 'Non fourni' : key === 'eps' ? money(r[key] * rate, currency) : compactMoney(r[key] * rate, currency)}
@@ -29,7 +29,6 @@ function SummaryText({ text }) {
 
 const labels = { beat: 'Au-dessus du consensus', miss: 'Sous le consensus', inline: 'Conforme au consensus' }
 export default function Results({ symbol }) {
-  const [opened, setOpened] = useState(false)
   const [period, setPeriod] = useState('quarter')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -37,13 +36,12 @@ export default function Results({ symbol }) {
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(0)
   useEffect(() => {
-    if (!opened) return
     let alive = true
     setData(null); setError(''); setSummaryError('')
     api.request(`/results/${encodeURIComponent(symbol)}?period=${period}`)
       .then(d => alive && setData(d)).catch(e => alive && setError(e.message))
     return () => { alive = false }
-  }, [symbol, period, opened, version])
+  }, [symbol, period, version])
   async function summarize(refresh = false) {
     setBusy(true); setSummaryError('')
     try {
@@ -52,17 +50,19 @@ export default function Results({ symbol }) {
     } catch (e) { setSummaryError(e.message) } finally { setBusy(false) }
   }
   return <section>
-    <div className="head-row"><h2>Résultats financiers</h2>{opened && <CurrencyToggle />}</div>
-    {!opened ? <button className="btn" onClick={() => setOpened(true)}>Afficher les résultats</button> : <>
-      <div className="seg" aria-label="Période des résultats">
-        {[['quarter', 'Trimestres'], ['annual', 'Années']].map(([value, label]) => <button key={value} disabled={busy} className={period === value ? 'active' : ''} aria-pressed={period === value} onClick={() => setPeriod(value)}>{label}</button>)}
-      </div>
+    <div className="head-row">
+      <h2>Résultats financiers</h2>
+      {data && <InfoTip title="Source et calcul des variations">
+        <p className="muted">Source · {data.source}. Montants abrégés en k, M et Md. Montant complet au survol. Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée. Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
+        {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
+      </InfoTip>}
+    </div>
+    <SegmentedControl label="Période des résultats" value={period} disabled={busy} onChange={setPeriod}
+      options={[[ 'quarter', 'Trimestres' ], [ 'annual', 'Années' ]]} />
       {error && <div className="banner error" role="alert">{error}<button className="chip" disabled={busy} onClick={() => setVersion(v => v + 1)}>Réessayer</button></div>}
-      {!data && !error && <p className="muted">Chargement des résultats…</p>}
+      {!data && !error && <Skeleton label="Chargement des résultats…" />}
       {data && <>
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
-        <p className="muted">Source : {data.source}. Montants abrégés en k, M et Md ; montant complet au survol. Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée. Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
-        {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
         {!data.rows.length && <div className="card pad">
           <p>Aucun compte {period === 'annual' ? 'annuel' : 'trimestriel'} disponible pour ce titre auprès des sources actuelles.</p>
           {data.alternative_period && <button className="btn" onClick={() => setPeriod(data.alternative_period)}>
@@ -74,8 +74,9 @@ export default function Results({ symbol }) {
           <summary>Voir les {data.rows.length - 1} {period === 'annual' ? 'années précédentes' : 'trimestres précédents'}</summary>
           {data.rows.slice(1).map(r => <Publication key={r.date} row={r} />)}
         </details>}
-        <h2>Résultats face au consensus</h2>
-        <p className="muted">Dates d’annonce, distinctes des fins de période ci-dessus. Montants tels que publiés par FMP, sans conversion ; la devise n’est pas fournie par cet endpoint. Les bénéfices ajustés du consensus peuvent différer des comptes.</p>
+        <div className="head-row"><h2>Résultats face au consensus</h2>
+          <InfoTip title="Comment lire le consensus ?"><p>Les dates d’annonce diffèrent des fins de période. FMP publie les montants sans préciser la devise. Les bénéfices ajustés du consensus peuvent différer des comptes.</p></InfoTip>
+        </div>
         {!data.earnings.length && <p className="muted">{data.consensus_warning || 'Consensus indisponible.'} Cela n’empêche pas le résumé des comptes publiés.</p>}
         {data.consensus_stale && <p className="muted">Comparaisons aux estimations en cache périmé.</p>}
         {data.earnings.map((e, i) => <div className="card pad portfolio-item" key={e.date + i}>
@@ -99,6 +100,5 @@ export default function Results({ symbol }) {
           <button className="btn primary" disabled={busy || data.stale || data.rows.length < 2 || !!data.summary_unavailable} onClick={() => summarize()}>{busy ? 'Analyse en cours…' : summaryError ? 'Réessayer le résumé IA' : 'Générer le résumé IA'}</button>
         </>}
       </>}
-    </>}
   </section>
 }

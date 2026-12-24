@@ -11,6 +11,7 @@ export default function LoginGate({ onDone, error }) {
   return (
     <div className="center">
       <form className="login" onSubmit={submit}>
+        <img width="64" height="64" src="/icon.svg" alt="" />
         <h1>My XTB Ultra</h1>
         <p className="muted"><label htmlFor="access-code">Saisis ton code d’accès.</label></p>
         <input id="access-code" name="access-code" autoComplete="current-password"

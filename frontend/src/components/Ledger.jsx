@@ -1,10 +1,11 @@
+import { InfoTip, Skeleton } from './UI.jsx'
 import { Performance } from './Performance.jsx'
 import { Balance } from './Overview.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { money, quantity, signedPct, trend } from '../format.js'
 
-export function Ledger({ p, action, reload, busy }) {
+export function Ledger({ p, action, ask, reload, busy }) {
   const [kind, setKind] = useState('')
   const path = '/positions/' + p.id + '/movements'
   function submit(e) {
@@ -27,11 +28,19 @@ export function Ledger({ p, action, reload, busy }) {
       <summary>Opérations ({p.movements.length})</summary>
       {p.movements.map(m => <p key={m.id}>{m.day} · {m.kind === 'SELL' ? 'Vente de ' + quantity(m.quantity) + ' à ' : 'Dividende de '}
         {money(m.price, p.currency)} · {m.kind === 'DIVIDEND' ? 'frais et retenues' : 'frais'} {money(m.fees, p.currency)}{' '}
-        <button className="chip" disabled={busy} onClick={() => {
-          if (window.confirm('Retirer cette opération du journal et recalculer la position ?')) {
-            action(async () => { await api.request(path + '/' + m.id, { method: 'DELETE' }); reload() })
-          }
-        }}>Retirer</button>
+        <button className="chip" disabled={busy} onClick={() => ask({
+          title: 'Retirer cette opération de ' + p.symbol + ' ?',
+          detail: <>
+            <p>{m.kind === 'SELL' ? 'Vente de ' + quantity(m.quantity) + ' à ' : 'Dividende de '}
+              {money(m.price, p.currency)} · {m.day}</p>
+            <p>La position sera recalculée sans cette opération.</p>
+          </>,
+          label: 'Retirer', danger: true,
+          work: async () => {
+            await api.request(path + '/' + m.id, { method: 'DELETE' })
+            reload()
+          },
+        })}>Retirer</button>
       </p>)}
     </details>}
     {!kind && <div className="chips">
@@ -48,36 +57,39 @@ export function Ledger({ p, action, reload, busy }) {
   </>
 }
 
-export function History({ currency, data, busy, action }) {
-  const [items, setItems] = useState([])
+export function History({ currency, data, busy, action, initiallyOpen, onAdd }) {
+  const [items, setItems] = useState(null)
   const [version, update] = useState(0)
   const [error, setError] = useState('')
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(initiallyOpen)
+  const hasAssets = data.items.length > 0 || data.cash.length > 0
   const path = '/valuations?currency=' + currency
   useEffect(() => {
     let active = true
     setError('')
-    setItems([])
+    setItems(null)
     if (!data) return
     api.request(path).then(d => { if (active) setItems(d.items) }).catch(e => { if (active) setError(e.message) })
     return () => { active = false }
   }, [path, version, data])
-  return <details className="card pad" onToggle={e => setExpanded(e.currentTarget.open)}>
+  return <details className="card pad" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
     <summary>Historique de valorisation · {currency}</summary>
-    <p className="muted">Les relevés antérieurs au suivi des liquidités indiquent les titres seuls. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p>
-    <button className="btn" disabled={busy || !data?.complete || data.stale || data.cash_stale || data.net_value == null || (!data.items.length && !data.cash.length)} onClick={() => action(async () => {
+    <div className="head-row"><span className="muted">Un relevé par jour et par devise</span><InfoTip title="Enregistrement des relevés"><p>Les relevés antérieurs au suivi des liquidités indiquent les titres seuls. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p></InfoTip></div>
+    {hasAssets ? <button className="btn" disabled={busy || !data.complete || data.stale || data.cash_stale || data.net_value == null} onClick={() => action(async () => {
       await api.request(path, { method: 'POST' })
       update(v => v + 1)
-    })}>Enregistrer la valeur du jour</button>
-    {error && <p role="alert">{error}</p>}
-    {expanded && data?.cash && data.currency === currency && !error && <Performance items={items} data={data} />}
-    {!!items.length && <Balance currency={currency} items={items} />}
-    {items.map(i => <p key={i.day}>{i.day} {i.verified === false && '· journal modifié'}{i.verified === null && '· ancien relevé non vérifiable'} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
+    })}>Enregistrer la valeur du jour</button> : <button className="btn" onClick={onAdd}>Ajouter une position</button>}
+    {error && <p role="alert">{error} <button className="chip" onClick={() => update(v => v + 1)}>Réessayer</button></p>}
+    {!items && !error && <Skeleton label="Chargement des relevés…" />}
+    {items?.length === 0 && <p className="muted">Aucun relevé en {currency}. {!hasAssets && 'Ajoute une position ou un solde pour suivre la valeur du portefeuille.'}</p>}
+    {expanded && !!items?.length && data.currency === currency && <Performance items={items} data={data} />}
+    {!!items?.length && <Balance currency={currency} items={items} />}
+    {items?.map(i => <p key={i.day}>{i.day} {i.verified === false && '· journal modifié'}{i.verified === null && '· ancien relevé non vérifiable'} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
   </details>
 }
 
 const header = 'date;symbol;quantity;price;currency;fees'
-export function ImportPurchases({ busy, action, reload, notify }) {
+export function ImportPurchases({ busy, action, ask, reload, notify }) {
   function load(file) {
     if (!file) return
     action(async () => {
@@ -90,16 +102,25 @@ export function ImportPurchases({ busy, action, reload, notify }) {
         const [purchase_date, symbol, quantity, entry_price, currency, fees] = fields.map(v => v.replace(',', '.'))
         return { purchase_date, symbol, quantity, entry_price, currency, fees }
       })
-      if (!window.confirm('Importer ' + rows.length + ' achat(s) ? Chaque symbole peut consommer du quota.')) return
-      const result = await api.request('/positions/import', { method: 'POST', body: { rows } })
-      notify(result.imported + ' achat(s) importé(s) · ' + result.skipped + ' doublon(s) ignoré(s).')
-      reload()
+      const symbols = [...new Set(rows.map(row => row.symbol))]
+      ask({
+        title: rows.length === 1 ? 'Importer un achat ?' : 'Importer ' + rows.length + ' achats ?',
+        detail: <>
+          <p><strong>{file.name}</strong><br />{symbols.slice(0, 5).join(', ')}{symbols.length > 5 && '…'}</p>
+          <p>Chaque symbole peut consommer une partie du quota de données.</p>
+        </>,
+        label: 'Importer',
+        work: async () => {
+          const result = await api.request('/positions/import', { method: 'POST', body: { rows } })
+          notify(result.imported + ' achat(s) importé(s) · ' + result.skipped + ' doublon(s) ignoré(s).')
+          reload()
+        },
+      })
     })
   }
-  return <details className="card pad">
-    <summary>Importer des achats CSV</summary>
+  return <div className="stack">
     <p>De 1 à 50 achats en devise de cotation. Les lignes CSV identiques comptent une seule fois. Les achats saisis manuellement restent distincts.</p>
     <p className="muted" style={{ overflowWrap: 'anywhere' }}>{header}<br />2025-03-10;AAPL;2;180;USD;1</p>
     <input style={{ maxWidth: '100%' }} aria-label="Fichier CSV" type="file" accept=".csv" disabled={busy} onChange={e => { load(e.target.files[0]); e.target.value = '' }} />
-  </details>
+  </div>
 }

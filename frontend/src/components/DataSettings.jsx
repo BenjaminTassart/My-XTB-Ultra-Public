@@ -1,6 +1,7 @@
 import { orderKey } from '../dashboard.js'
 import React, { useState } from 'react'
 import { api } from '../api.js'
+import { InfoTip, Section, Sheet } from './UI.jsx'
 
 const options = {
   favorites: ['Les favoris', 'Les favoris seront supprimés sur tous tes appareils.'],
@@ -25,7 +26,9 @@ export default function DataSettings({ onDeleted }) {
     } catch (e) { setMessage(e.message) } finally { setBusy(false) }
   }
   async function erase(e) {
-    e.preventDefault(); setBusy(true); setMessage('')
+    e.preventDefault()
+    if (busy || confirm !== 'SUPPRIMER') return
+    setBusy(true); setMessage('')
     try {
       await api.request('/data/delete', { method: 'POST', body: { scope, confirmation: confirm } })
       if (scope === 'favorites' || scope === 'personal') {
@@ -34,17 +37,39 @@ export default function DataSettings({ onDeleted }) {
       setConfirm(''); setOpen(false); setMessage('Suppression effectuée.'); onDeleted()
     } catch (e) { setMessage(e.message) } finally { setBusy(false) }
   }
-  return <div className="card pad">
-    <p>Exporter les favoris, positions, opérations, liquidités, valorisations, alertes, déclenchements et résumés IA dans un fichier JSON, sans clé API ni code d’accès.</p>
-    <button className="btn" disabled={busy} onClick={exportData}>Exporter mes données</button>
-    <p className="muted">Conserve le fichier en lieu sûr : il contient ton portefeuille. Cet export ne remplace pas une sauvegarde complète de la base. Il n’y a pas encore d’import automatique.</p>
-    <button className="btn danger" disabled={busy} onClick={() => { setOpen(!open); setConfirm('') }}>Supprimer des données…</button>
-    {open && <form className="portfolio-form" onSubmit={erase}>
-      <label>Données à supprimer<select className="input" value={scope} disabled={busy} onChange={e => { setScope(e.target.value); setConfirm('') }}>{Object.entries(options).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}</select></label>
-      <p className="banner">{options[scope][1]} Cette action est irréversible dans l’application. Exporte tes données avant de continuer.</p>
-      <label>Saisir SUPPRIMER pour confirmer<input className="input" value={confirm} disabled={busy} autoComplete="off" onChange={e => setConfirm(e.target.value)} /></label>
-      <div className="chips"><button className="btn danger" disabled={busy || confirm !== 'SUPPRIMER'}>Confirmer la suppression</button><button className="btn" type="button" disabled={busy} onClick={() => setOpen(false)}>Annuler</button></div>
-    </form>}
-    {message && <p className="banner" role="status">{message}</p>}
-  </div>
+  function close() {
+    setOpen(false)
+    setConfirm('')
+    setMessage('')
+  }
+  return <Section title="Mes données" actions={<InfoTip title="Que contient l’export ?">
+    <p>Le fichier JSON contient tes favoris, positions, opérations, liquidités, valorisations, alertes, déclenchements et résumés IA. Il exclut les clés API et le code d’accès.</p>
+    <p>Garde cette copie en lieu sûr. L’application ne propose pas de restauration automatique de cet export.</p>
+  </InfoTip>}>
+    <div className="choices">
+      <button className="btn" disabled={busy} onClick={exportData}>Exporter mes données</button>
+      <button className="btn danger" aria-haspopup="dialog" disabled={busy}
+        onClick={() => { setOpen(true); setMessage(''); setScope('favorites') }}>Supprimer des données…</button>
+    </div>
+    {open && <Sheet title="Supprimer des données" onClose={close} busy={busy}>
+      <form className="portfolio-form" onSubmit={erase}>
+        <label>Données à supprimer
+          <select className="input" value={scope} disabled={busy}
+            onChange={e => { setScope(e.target.value); setConfirm(''); setMessage('') }}>
+            {Object.entries(options).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <p className="banner">{options[scope][1]} Cette action est irréversible. Exporte tes données avant de continuer.</p>
+        <label>Saisir SUPPRIMER pour confirmer
+          <input className="input" value={confirm} disabled={busy} autoComplete="off" onChange={e => setConfirm(e.target.value)} />
+        </label>
+        {message && <p role="alert">{message}</p>}
+        <div className="chips">
+          <button type="button" className="btn" disabled={busy} onClick={close}>Annuler</button>
+          <button className="btn danger" disabled={busy || confirm !== 'SUPPRIMER'}>Confirmer la suppression</button>
+        </div>
+      </form>
+    </Sheet>}
+    {!open && message && <p className="banner" role="status">{message}</p>}
+  </Section>
 }

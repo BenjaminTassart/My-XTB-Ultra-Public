@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { compare, readIndex } from '../benchmark.js'
 import { num, signedPct } from '../format.js'
+import { Skeleton } from './UI.jsx'
 
 const funds = {
   EUR: { 'CW8.PA': 'MSCI World', 'ESE.PA': 'S&P 500', 'CAC.PA': 'CAC 40' },
@@ -25,7 +26,7 @@ function Chart({ points, label }) {
         <text x="58" y={y(n) + 4} fontSize="13" fill="var(--muted)" textAnchor="end">{num(n, 1)}</text>
       </g>)}
       <line x1={x(current.day)} x2={x(current.day)} y1="8" y2="150" stroke="var(--muted)" />
-      {['portfolio', 'reference'].map((key, i) => <g key={key} stroke={i ? '#cf8128' : '#368bdf'}>
+      {['portfolio', 'reference'].map((key, i) => <g key={key} stroke={i ? '#9185c3' : '#368bdf'}>
         <polyline fill="none" strokeWidth="2.8" strokeDasharray={i ? '7 4' : 'none'}
           points={points.map(p => x(p.day) + ',' + y(p[key])).join(' ')} />
         <circle cx={x(current.day)} cy={y(current[key])} r="4" fill="var(--surface)" strokeWidth="2" />
@@ -82,6 +83,7 @@ export default function Benchmark({ curve, currency }) {
       {currency === 'USD' && <p className="muted">Pour le CAC 40, passe en euros ou importe une série en USD.</p>}
       <button className="btn" disabled={pending} onClick={() => load()}>{pending ? 'Chargement…' : 'Comparer les rendements'}</button>
     </>}
+    {pending && <Skeleton label="Chargement de l’indice…" />}
     {error && <p role="alert">{error}</p>}
     {series && <>
       <p className="muted" style={{ overflowWrap: 'anywhere' }}>Source · {series.source}</p>

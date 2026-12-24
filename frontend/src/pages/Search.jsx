@@ -1,104 +1,237 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Logo } from '../components/StockSheet.jsx'
-import Catalog from '../components/Catalog.jsx'
+import Comparison from '../components/Comparison.jsx'
+import { combineListings, resolve, search } from '../catalog.js'
+import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
+import Icon from '../components/Icon.jsx'
 import { compact } from '../format.js'
 
 const PRESETS = [ ['all', 'Tous'], ['value', 'Valorisation modérée'], ['growth', 'Profil croissance'], ['dividend', 'Dividendes'], ['margin', 'Marge nette'] ]
 const DESCRIPTIONS = {
-  all: 'Tri par capitalisation décroissante en dollars.',
+  all: 'Les titres avec capitalisation sont classés par taille, puis les autres par nom.',
   value: 'PER entre 0 et 20, P/B entre 0 et 3. Les valeurs nulles ou négatives sont exclues.',
   growth: 'PEG entre 0 et 2 et ROE supérieur à 15 %, plafonné à 1 000 %. Ce profil ne mesure pas directement la croissance du chiffre d’affaires.',
   margin: 'Marge nette supérieure à 10 % et inférieure ou égale à 100 %.',
   dividend: 'Rendement du dividende déclaré supérieur ou égal à 2 %. Les données manquantes sont exclues.',
 }
 
-function StockList({ sector, region, preset, onOpen }) {
-  const [data, setData] = useState(null)
-  const [items, setItems] = useState([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [next, setNext] = useState(null)
-  const sentinel = useRef(null)
-  const active = useRef(true)
-  const pending = useRef(false)
-  async function load(offset = 0) {
-    if (pending.current) return
-    pending.current = true; setLoading(true); setError('')
-    try {
-      const query = new URLSearchParams({ sector, region, preset, offset: String(offset) })
-      const d = await api.request('/screener?' + query)
-      if (!active.current) return
-      setData(d); setNext(d.next_offset)
-      setItems(old => offset === 0 ? d.items : [...new Map([...old, ...d.items].map(i => [i.symbol, i])).values()])
-    } catch (e) { if (active.current) setError(e.message) }
-    finally { pending.current = false; if (active.current) setLoading(false) }
+const defaults = { kind: '', place: '', sector: '', region: 'all', preset: 'all' }
+const sectorIcons = {
+  Technology: 'chip', 'Communication Services': 'radio', 'Consumer Cyclical': 'bag',
+  'Consumer Defensive': 'cart', Healthcare: 'health', 'Financial Services': 'bank',
+  Industrials: 'factory', Energy: 'bolt', 'Basic Materials': 'cube', 'Real Estate': 'building', Utilities: 'plug',
+}
+
+function Filters({ filters, sectors, places, onApply, onClose }) {
+  const [values, set] = useState(filters)
+  function field(key) {
+    return { value: values[key], onChange: e => set({ ...values, [key]: e.target.value }) }
   }
-  useEffect(() => { active.current = true; load(); return () => { active.current = false } }, [])
+  return <Sheet title="Filtrer" onClose={onClose}>
+    <form className="portfolio-form" onSubmit={e => { e.preventDefault(); onApply(values) }}>
+      <label>Type de titre<select className="input" {...field('kind')}>
+        <option value="">Tous les titres</option><option value="Action">Actions</option><option>ETF</option>
+      </select></label>
+      <label>Place de cotation<select className="input" {...field('place')}>
+        <option value="">Toutes les places</option>
+        {places.map(place => <option key={place}>{place}</option>)}
+      </select></label>
+      <h3>Sélection cotée aux États-Unis</h3>
+      <label>Secteur<select className="input" {...field('sector')}>
+        <option value="">Tous les secteurs</option>
+        {sectors.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+      </select></label>
+      <label>Pays du siège<select className="input" {...field('region')}>
+        <option value="all">Toutes les zones</option><option value="US">États-Unis</option><option value="other">Hors États-Unis</option>
+      </select></label>
+      <label>Filtre financier<select className="input" {...field('preset')}>
+        {PRESETS.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+      </select></label>
+      <small className="muted">{DESCRIPTIONS[values.preset]}</small>
+      {(values.sector || values.region !== 'all' || values.preset !== 'all') &&
+        (values.kind === 'ETF' || (values.place && values.place !== 'États-Unis')) &&
+        <small className="warning">Les filtres de la sélection américaine excluent les ETF et les autres places.</small>}
+      <div className="chips">
+        <button className="btn primary">Appliquer</button>
+        <button type="button" className="btn" onClick={() => set(defaults)}>Réinitialiser</button>
+      </div>
+    </form>
+  </Sheet>
+}
+
+function useListings({ sector, region, preset }, revision) {
+  const [catalog, setCatalog] = useState(null)
+  const [failure, setFailure] = useState('')
+  const [sectors, setSectors] = useState([])
+  const [saved, setSaved] = useState(null)
+  const key = new URLSearchParams({ sector, region, preset }).toString()
   useEffect(() => {
-    if (next == null || loading || error || !sentinel.current || !('IntersectionObserver' in window)) return
-    const observer = new IntersectionObserver(entries => { if (entries[0].isIntersecting) load(next) }, { rootMargin: '200px' })
-    observer.observe(sentinel.current)
-    return () => observer.disconnect()
-  }, [next, loading, error])
-  return <>
-    {data && <p className="muted">{data.total} résultat(s) · {data.loaded}/{data.universe_size} titres chargés, dont {data.fresh ?? 0} actualisés depuis moins de 24 h. {data.failed > 0 ? `${data.failed} titre(s) avec un échec d’actualisation.` : ''}</p>}
-    {error && <div className="banner error" role="alert">{error}<button className="chip" onClick={() => load(next ?? 0)}>Réessayer</button></div>}
-    {items.map(s => <button className="row" key={s.symbol} onClick={() => onOpen(s.symbol)}>
-      <Logo src={s.logo} label={s.symbol} />
-      <div className="row-main"><div className="row-title">{s.name || s.symbol}</div><div className="row-sub">{s.symbol} · {s.country || 'Pays non renseigné'}</div>
-        <small className="muted">Données enregistrées le {new Date(s.updated_at * 1000).toLocaleString('fr-FR')}{s.outdated ? ' · à actualiser' : ''}{s.refresh_error ? ' · dernier chargement en échec' : ''}</small>
-      </div><div className="row-end"><div className="big">{compact(s.marketCap)} $</div><small className="muted">Capitalisation</small></div>
-    </button>)}
-    {!loading && data && items.length === 0 && <div className="card empty">Aucun titre chargé ne correspond à ces critères. Charge un lot ou essaie un autre filtre.</div>}
-    {loading && <div className="spinner">Chargement de la liste…</div>}
-    <div ref={sentinel} />
-    {next != null && <button className="btn" disabled={loading} onClick={() => load(next)}>Charger les suivants</button>}
-  </>
+    let active = true
+    setFailure('')
+    api.request('/catalog').then(d => { if (active) setCatalog(d.items) })
+      .catch(e => { if (active) setFailure(e.message) })
+    return () => { active = false }
+  }, [revision])
+  useEffect(() => {
+    let active = true
+    // Le serveur filtre les ratios. Lire aussi la fin de la sélection pour
+    // retrouver un symbole après la première page, sans appel fournisseur.
+    async function read() {
+      const items = []
+      let offset = 0
+      do {
+        const d = await api.request('/screener?' + key + '&offset=' + offset)
+        if (!active) return
+        if (!offset) setSectors(d.sectors)
+        items.push(...d.items)
+        if (!(d.next_offset > offset)) break
+        offset = d.next_offset
+      } while (active)
+      setSaved({ key, items })
+    }
+    setSaved(null)
+    read().catch(e => { if (active) setSaved({ key, items: [], error: e.message }) })
+    return () => { active = false }
+  }, [key, revision])
+  const ready = saved?.key === key
+  const restricted = Boolean(sector || region !== 'all' || preset !== 'all')
+  const items = useMemo(() => combineListings(catalog || [], ready ? saved.items : [], restricted),
+    [catalog, saved, ready, restricted])
+  return {
+    items, sectors, restricted, loading: !ready || (!catalog && !failure),
+    error: failure || (ready && saved.error),
+    places: [...new Set(catalog?.map(i => i.place) || [])].sort(),
+  }
 }
 
 export default function Search({ onOpen }) {
-  const [sector, setSector] = useState('')
-  const [region, setRegion] = useState('all')
-  const [preset, setPreset] = useState('all')
-  const [meta, setMeta] = useState(null)
-  const [version, setVersion] = useState(0)
+  const heading = useRef(null)
+  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState(defaults)
+  const [filtering, showFilters] = useState(false)
+  const [comparing, setComparing] = useState(false)
+  const [selection, select] = useState([])
+  const [rows, setRows] = useState([])
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  useEffect(() => {
-    let alive = true
-    api.request('/screener').then(d => { if (alive) setMeta(d) }).catch(e => { if (alive) setNotice(e.message) })
-    return () => { alive = false }
-  }, [version])
-  async function refresh() {
-    setBusy(true); setNotice('')
+  const [revision, retry] = useState(0)
+  const [limit, setLimit] = useState(12)
+  const [hint, setHint] = useState('')
+  const { items, sectors, restricted, loading, error, places } = useListings(filters, revision)
+  const active = Object.keys(defaults).filter(key => filters[key] !== defaults[key])
+  const labels = {
+    sector: sectors.find(s => s.id === filters.sector)?.label || filters.sector,
+    kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
+    preset: PRESETS.find(([id]) => id === filters.preset)[1],
+  }
+  const results = query.trim() ? search(items, query, filters.kind, filters.place)
+    : items.filter(i => (!filters.kind || i.kind === filters.kind) && (!filters.place || i.place === filters.place))
+  function apply(next) {
+    setFilters(next); showFilters(false); setLimit(12); setHint('')
+  }
+  function change(text) {
+    setQuery(text); setHint(''); setLimit(12)
+  }
+  function choose(symbol) {
+    if (!comparing) return onOpen(symbol)
+    if (busy) return
+    if (selection.length === 4 && !selection.includes(symbol)) return setHint('Retire un titre pour en sélectionner un autre.')
+    setRows([]); setHint('')
+    select(selection.includes(symbol) ? selection.filter(s => s !== symbol) : [...selection, symbol])
+  }
+  function submit(e) {
+    e.preventDefault()
+    const symbol = resolve(results, query)
+    if (symbol && (results.length || !active.length)) choose(symbol)
+    else setHint(results.length ? 'Plusieurs résultats. Choisis une ligne.' : 'Vérifie le symbole et les filtres.')
+  }
+  async function compare() {
+    setBusy(true)
     try {
-      const d = await api.request('/screener/refresh', { method: 'POST' })
-      setNotice(d.busy ? 'Un chargement est déjà en cours.' : `${d.updated} titre(s) actualisé(s) sur ${d.attempted} tentative(s), ${d.calls} appel(s). ${d.denied ? d.denied + ' refus de l’offre gratuite. ' : ''}${d.warnings.at(-1) || ''}`)
-      setVersion(v => v + 1)
-    } catch (e) { setNotice(e.message) } finally { setBusy(false) }
+      setRows(await Promise.all(selection.map(async symbol => {
+        try { return await api.stock(symbol) }
+        catch (e) { return { symbol, error: e.message } }
+      })))
+    } finally { setBusy(false) }
   }
   return <>
-    <h1>Recherche</h1>
-    <Catalog onOpen={onOpen} />
-    <p className="muted">Hors États-Unis, la recherche par symbole propose le cours et un graphique quotidien sur demande pour Paris (.PA), Londres (.L), XETRA (.DE) et Toronto (.TO). Les positions à Londres sont désactivées tant que les unités de cotation restent incertaines.</p>
-    <h2>Explorer par secteur</h2>
-    <p className="muted">Sélection de titres cotés aux États-Unis, couvrant onze secteurs. Ce n’est pas l’ensemble du marché. Les filtres utilisent uniquement les données déjà enregistrées.</p>
-    <div className="chips" role="group" aria-label="Secteur">
-      <button className="chip" aria-pressed={sector === ''} onClick={() => setSector('')}>Tous les secteurs</button>
-      {meta?.sectors.map(s => <button className="chip" key={s.id} aria-pressed={sector === s.id} onClick={() => setSector(s.id)}>{s.label}</button>)}
+    <header className="head-row">
+      <h1>Recherche</h1>
+      <button className="chip" aria-pressed={comparing} disabled={busy}
+        onClick={() => { setComparing(!comparing); select([]); setRows([]); setHint('') }}>
+        <Icon name="compare" />{comparing ? 'Terminer' : 'Comparer'}
+      </button>
+    </header>
+    <div className="stack">
+      <div className="search-bar">
+        <form className="form" onSubmit={submit} role="search">
+          <Icon name="search" />
+          <input type="search" value={query} placeholder="Nom, symbole, ISIN…" aria-label="Symbole boursier, nom ou ISIN"
+            autoCorrect="off" autoComplete="off" onChange={e => change(e.target.value)} />
+          {query.trim() && <button className="link" disabled={busy}>{comparing ? 'Choisir' : 'Voir'}</button>}
+        </form>
+        <button className="btn" onClick={() => showFilters(true)} aria-label="Filtrer"><Icon name="filter" /><span>Filtrer</span></button>
+      </div>
+      {active.length > 0 && <div className="chips">{active.map(key =>
+        <button key={key} className="chip" onClick={() => apply({ ...filters, [key]: defaults[key] })}>
+          {labels[key]}<Icon name="close" />
+        </button>)}</div>}
+      {comparing && <div className="card pad">
+        <div className="head-row"><strong>{selection.length ? 'Sélection · ' + selection.length + '/4' : 'Sélectionne 2 à 4 titres'}</strong>
+          <button className="btn primary" disabled={busy || selection.length < 2} onClick={compare}>Comparer</button>
+        </div>
+        {!!selection.length && <div className="chips">{selection.map(symbol =>
+          <button key={symbol} disabled={busy} className="chip" aria-label={'Retirer ' + symbol} onClick={() => choose(symbol)}>{symbol}<Icon name="close" /></button>)}</div>}
+        {busy && <Skeleton />}
+        {!!rows.length && <Comparison rows={rows} onOpen={onOpen} />}
+      </div>}
+      {hint && <p role="status">{hint}</p>}
+      {error && <div className="banner" role="alert">Liste partielle. {error} <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button></div>}
+      {!query.trim() && !active.length && !!sectors.length && <section>
+        <div className="head-row"><h2>Secteurs</h2>
+          <InfoTip title="Couverture des secteurs"><p>Les secteurs et les filtres financiers portent sur une sélection d’actions cotées aux États-Unis. Seuls les titres déjà actualisés peuvent être filtrés.</p></InfoTip>
+        </div>
+        <div className="sectors" role="group" aria-label="Secteur">
+          {sectors.map(s => <button key={s.id} onClick={() => apply({ ...filters, sector: s.id })}>
+            <Icon name={sectorIcons[s.id] || 'chart'} />{s.label}
+          </button>)}
+          <button onClick={() => { heading.current.focus({ preventScroll: true }); heading.current.scrollIntoView() }}>
+            <Icon name="list" />Voir les titres
+          </button>
+        </div>
+      </section>}
+      <section>
+        <div className="head-row"><h2 ref={heading} tabIndex={-1}>{query.trim() || restricted ? 'Résultats' : 'Tous les titres'}</h2>
+          <small className="muted" aria-live="polite">{!loading && results.length + (results.length > 1 ? ' titres' : ' titre')}</small>
+          <InfoTip title="Recherche et données">
+            <p>Recherche par nom, symbole ou ISIN disponible. Pour un titre absent de la liste, saisis son symbole complet sans filtre et ouvre sa fiche.</p>
+            <p>Les capitalisations sont exprimées en dollars. Elles sont affichées par taille décroissante hors recherche par nom. Les titres sans capitalisation suivent.</p>
+            <p>Pour Paris, Londres, XETRA et Toronto, le graphique quotidien peut nécessiter un chargement manuel. Les positions sur Londres sont désactivées tant que l’unité de cotation est incertaine.</p>
+          </InfoTip>
+        </div>
+        {!!results.length && <div className="list card search-results">
+          {results.slice(0, limit).map(item => {
+            const checked = selection.includes(item.symbol)
+            return <ListRow key={item.symbol} onClick={() => choose(item.symbol)} title={item.name}
+              icon={<Logo src={item.logo} label={item.symbol} />} subtitle={[item.symbol, item.kind, item.place].filter(Boolean).join(' · ')}
+              aria-label={comparing ? 'Comparer ' + item.symbol + ' · ' + item.name : undefined}
+              disabled={comparing && (busy || (selection.length >= 4 && !checked))} aria-pressed={comparing ? checked : undefined}
+              end={comparing ? <span className="choice">{checked && <Icon name="check" />}</span>
+                : item.marketCap != null ? <><b>{compact(item.marketCap)} $</b><small className="muted">Capitalisation</small></> : <Icon name="arrow" />}>
+              {item.isin && <small className="muted">{item.isin}</small>}
+              {item.updated_at && <small className="muted">{[item.country && 'Siège ' + item.country, new Date(item.updated_at * 1000).toLocaleDateString('fr-FR')].filter(Boolean).join(' · ')}</small>}
+              {item.outdated || item.refresh_error ? <small className="warning">{item.refresh_error ? 'Actualisation en échec' : 'Données à actualiser'}</small> : null}
+            </ListRow>
+          })}
+        </div>}
+        {loading && <Skeleton />}
+        {!loading && !results.length && <Empty action={active.length ? 'Effacer les filtres' : 'Effacer la recherche'}
+          onClick={() => active.length ? apply(defaults) : change('')}>
+          {active.length ? 'Aucun titre enregistré ne correspond à ces filtres.' : 'Aucun résultat dans le catalogue. Tu peux essayer le symbole exact avec « Voir ».'}
+        </Empty>}
+        {limit < results.length && <button className="btn" onClick={() => setLimit(n => n + 12)}>Plus de titres</button>}
+      </section>
     </div>
-    <div className="portfolio-form">
-      <label>Pays du siège, selon le fournisseur<select className="input" value={region} onChange={e => setRegion(e.target.value)}><option value="all">Toutes les zones</option><option value="US">États-Unis</option><option value="other">Hors États-Unis (cotations américaines)</option></select></label>
-    </div>
-    <div className="chips" role="group" aria-label="Filtres prêts à l’emploi">{PRESETS.map(([id, label]) => <button className="chip" key={id} aria-pressed={preset === id} onClick={() => setPreset(id)}>{label}</button>)}</div>
-    <p className="muted">{DESCRIPTIONS[preset]} Ces critères servent à explorer les données, pas à recommander un achat.</p>
-    <div className="card pad" style={{ marginBottom: 20 }}>
-      <p className="muted">{meta ? `${meta.fresh ?? 0}/${meta.universe_size} titres actualisés depuis moins de 24 h · budget recherche : ${meta.daily_calls}/${meta.daily_budget} appels aujourd’hui (UTC).` : 'Lecture de la couverture…'} La consultation des listes ne consomme aucun appel financier.</p>
-      <button className="btn" disabled={busy} onClick={refresh}>{busy ? 'Chargement du lot…' : 'Charger / actualiser jusqu’à 5 titres'}</button>
-      <p className="muted">Le chargement d’un lot peut prendre plusieurs minutes. Une fois enregistrés, les titres sont filtrés localement. Les titres les moins récemment essayés passent en premier.</p>
-      {notice && <div className="banner" role="status">{notice}</div>}
-    </div>
-    <StockList key={`${sector}:${region}:${preset}:${version}`} sector={sector} region={region} preset={preset} onOpen={onOpen} />
+    {filtering && <Filters filters={filters} sectors={sectors} places={places} onApply={apply} onClose={() => showFilters(false)} />}
   </>
 }
