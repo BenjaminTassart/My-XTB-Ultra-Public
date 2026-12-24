@@ -616,7 +616,8 @@ def dashboard_fixture(page, visual_mode=False):
                 price=642.125, currency="EUR", direction="above", triggered_at=1700000000, market_time="2023-11-14")]})
         if path == "/api/alerts":
             return route.fulfill(json={"items": [dict(id=1, symbol="MC.PA", threshold=650,
-                                                      currency="EUR", direction="above")]})
+                                                       currency="EUR", direction="above")],
+                                       "checks": dict(scheduled=dict(at=1700000000, status="ok", overdue=True))})
         if path == "/api/news":
             if not failed:
                 failed.append(True)
@@ -689,6 +690,13 @@ def dashboard(browser, width):
     page.get_by_label("Mois suivant").click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     page.get_by_role("button", name="Alertes", exact=True).click()
+    page.get_by_text("Retard supérieur à 90 min", exact=False).wait_for()
+    automatic = page.get_by_role("checkbox", name="Rattraper les contrôles à l’ouverture")
+    assert not automatic.is_checked()
+    automatic.check()
+    assert page.evaluate("localStorage.getItem('xtb_alert_recovery')") == "1"
+    automatic.uncheck()
+    assert page.evaluate("localStorage.getItem('xtb_alert_recovery')") is None
     page.get_by_text("Historique des déclenchements", exact=True).click()
     page.get_by_text("Cours observé 642,125 EUR", exact=False).wait_for()
     page.get_by_text("MC.PA ≥ 640 EUR", exact=True).wait_for()

@@ -18,6 +18,7 @@ from . import config, db, operations, service, providers, validation, runtime
 from .errors import ProviderError
 
 check_lock = threading.Lock()
+recovery_lock = threading.Lock()
 
 
 class Assignment(BaseModel):
@@ -290,13 +291,15 @@ def record_trigger(conn, alert, quote, when):
 
 
 @operations.track("alerts")
-def check_alerts(automatic=False):
+def check_alerts(automatic=False, *, recovery=False):
     if not check_lock.acquire(blocking=False):
         return {'busy': True}
     try:
         result = {'rearmed': 0, 'triggered': 0, 'sent': 0, 'warnings': []}
         pending = [a for a in db.records(db.alerts) if a['triggered_at'] is None or a['recurring']]
-        adaptive = automatic and config.ADAPTIVE_ALERTS
+        if recovery and not pending:
+            return {'recovery_skipped': True}
+        adaptive = (automatic or recovery) and config.ADAPTIVE_ALERTS
         due = {a['symbol'] for a in pending if not adaptive or not defer_remote_check(a)}
         result['deferred'] = sum(a['symbol'] not in due for a in pending)
         quotes = load_quotes(a['symbol'] for a in pending if a['symbol'] in due)
@@ -570,7 +573,8 @@ def router(require_code, clean_symbol):
 
     @r.get('/alerts')
     def get_alerts():
-        return {'items': db.records(db.alerts), 'adaptive': config.ADAPTIVE_ALERTS}
+        return {'items': db.records(db.alerts), 'adaptive': config.ADAPTIVE_ALERTS,
+                'checks': operations.alert_checks()}
 
     @r.get('/alerts/{ident}/history')
     def alert_history(ident: uuid.UUID):
@@ -593,6 +597,18 @@ def router(require_code, clean_symbol):
     @r.post('/alerts/check')
     def manual_check():
         return check_alerts()
+
+    @r.post('/alerts/recover')
+    def recover_alerts():
+        # Garder le verrou jusqu’à la publication du statut par le décorateur.
+        if not recovery_lock.acquire(blocking=False):
+            return {'busy': True}
+        try:
+            if not operations.recovery_due(operations.alert_checks(), datetime.now(timezone.utc)):
+                return {'recovery_skipped': True}
+            return check_alerts(recovery=True)
+        finally:
+            recovery_lock.release()
 
     @r.get('/push/config')
     def push_config():

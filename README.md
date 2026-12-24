@@ -366,3 +366,11 @@ Dans Portefeuille, choisir un nom au-dessus du total. Les montants, l’historiq
 Ouvrir Résultats puis choisir Trimestres ou Années. Le graphique utilise jusqu’à huit publications déjà chargées. Le menu propose les mesures ayant au moins deux valeurs utilisables. Toucher une barre pour consulter sa date et son montant ou utiliser les flèches du clavier, Début et Fin. Les périodes sans donnée exploitable sont indiquées par un tiret.
 
 Le graphique des montants reste dans la devise de publication la plus récente, même si les détails sont affichés dans une autre devise. Les montants publiés dans une devise différente sont exclus du graphique. La marge nette est calculée sur le résultat net et un chiffre d’affaires strictement positif. Sa variation est exprimée en points de pourcentage. Pour les trimestres, la comparaison privilégie la même période de l’année précédente lorsqu’elle est identifiée. Le choix de la mesure et la navigation entre les barres ne demandent aucun nouvel appel au fournisseur.
+
+## Suivi et rattrapage des alertes
+
+Dans Portefeuille → Alertes, le dernier contrôle planifié est affiché séparément d’une vérification manuelle ou demandée par l’appareil. Un créneau attendu depuis plus de 90 minutes sans passage est signalé si des alertes sont actives.
+
+L’option « Rattraper les contrôles à l’ouverture » est désactivée par défaut et se règle sur chaque appareil. Une fois activée, elle demande une vérification à l’ouverture ou au retour au premier plan en session authentifiée. Le serveur l’accepte du lundi au vendredi de 7 h 07 à 21 h 37 UTC, seulement si le passage automatique est absent ou en retard, si aucun contrôle n’a été enregistré depuis 30 minutes et si une alerte est active. Les limites des fournisseurs, le mode économique et les règles de notification habituelles s’appliquent.
+
+Ce rattrapage vérifie le dernier cours admissible. Il ne reconstitue pas les franchissements passés entre deux relevés et ne remplace pas l’heure du dernier passage GitHub. Fermer l’application arrête les demandes de cet appareil.

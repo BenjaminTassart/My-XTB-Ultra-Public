@@ -17,6 +17,7 @@ import { money, quantity, signedPct, trend } from '../format.js'
 
 import TradeForm, { empty } from '../components/TradeForm.jsx'
 
+import AlertChecks from '../components/AlertChecks.jsx'
 import { accountOf, missingBalances, portfolioNames, portfolioView } from '../dashboard.js'
 
 function Destination({ names, value, onChange, disabled }) {
@@ -151,8 +152,9 @@ function Positions({ data, onOpen, onAdd }) {
   </>
 }
 
-function Alerts({ alerts, adaptive, busy, onCheck, onAdd, onEdit, onRemove }) {
+function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemove }) {
   return <>
+    <AlertChecks checks={checks} active={alerts.some(a => a.triggered_at == null || a.recurring)} />
     <div className="head-row">
       <button className="btn" disabled={busy} onClick={onCheck}><Icon name="refresh" />Vérifier maintenant</button>
       <InfoTip title="Fonctionnement des alertes">
@@ -222,8 +224,18 @@ export default function Portfolio({ intent }) {
     setData(null); setAlerts(null); setLoadError('')
     const failed = e => { if (active) setLoadError(e.message) }
     api.request('/portfolio?currency=' + currency).then(p => { if (active) setData(p) }).catch(failed)
-    api.request('/alerts').then(a => { if (active) setAlerts(a) }).catch(failed)
-    return () => { active = false }
+    let request = 0
+    const loadAlerts = () => {
+      const current = ++request
+      api.request('/alerts').then(a => { if (active && current === request) setAlerts(a) })
+        .catch(e => { if (current === request) failed(e) })
+    }
+    loadAlerts()
+    window.addEventListener('xtb-alerts-checked', loadAlerts)
+    return () => {
+      active = false
+      window.removeEventListener('xtb-alerts-checked', loadAlerts)
+    }
   }, [currency, revision])
   const names = portfolioNames(data)
   const selected = names.includes(filter) ? filter : ''
@@ -315,7 +327,7 @@ export default function Portfolio({ intent }) {
       {tab === 'positions' && view && <Positions key={selected} data={view}
         onOpen={lot => open({ type: 'lot', lot })} onAdd={() => edit('positions')} />}
       {tab === 'alerts' && selected && <small className="muted">Alertes de tous les portefeuilles</small>}
-      {tab === 'alerts' && (alerts ? <Alerts alerts={alerts.items} adaptive={alerts.adaptive} busy={busy} onCheck={check}
+      {tab === 'alerts' && (alerts ? <Alerts alerts={alerts.items} adaptive={alerts.adaptive} checks={alerts.checks} busy={busy} onCheck={check}
         onAdd={() => edit('alerts')} onEdit={a => edit('alerts', a)} onRemove={a => remove('alerts', a)} /> : !loadError && <Skeleton />)}
       {tab === 'activity' && view && <>
         <History key={currency + ':' + selected} selected={selected} currency={currency} data={view} busy={busy} action={action}
