@@ -16,10 +16,11 @@ from . import catalog, config, data_management, db, news, operations, portfolio,
 from .access import require_code, router as auth_router
 from .errors import ProviderError
 from .tasks import router as tasks_router
+from .alert_fallback import router as fallback_router
 
 
 logger = logging.getLogger("uvicorn.error.xtb")
-TASKS = {"/api/tasks/valuation": "valuation", "/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
+TASKS = {"/api/tasks/fallback-alerts": "fallback-alerts", "/api/tasks/valuation": "valuation", "/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
 
 
 @asynccontextmanager
@@ -34,6 +35,7 @@ app = FastAPI(title="My XTB Ultra", lifespan=lifespan)
 
 app.include_router(auth_router)
 app.include_router(tasks_router)
+app.include_router(fallback_router)
 
 
 @app.middleware("http")

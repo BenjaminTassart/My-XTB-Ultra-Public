@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { recoveryKey } from '../alertRecovery.js'
 
 const states = { ok: 'terminé', warning: 'avec avertissements', error: 'en échec', unknown: 'état inconnu' }
+const backup = { ...states, idle: 'aucune alerte active', recent: 'contrôle récent déjà enregistré',
+  busy: 'contrôle déjà en cours', pending: 'en attente de réponse', timeout: 'réponse non confirmée' }
 const time = seconds => new Date(seconds * 1000).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 
 export default function AlertChecks({ checks, active }) {
@@ -16,16 +18,25 @@ export default function AlertChecks({ checks, active }) {
       setError('')
     } catch { setError('Impossible de conserver ce choix sur cet appareil.') }
   }
-  const { scheduled, last } = checks || {}
+  const { scheduled, last, fallback, checked } = checks || {}
   const delayed = !scheduled || scheduled.overdue
+  const covered = checked?.status === 'ok' && !checked.overdue
+  const manual = last && last.at > Math.max(scheduled?.at || 0, checked?.at || 0)
   return <section className="card pad">
     <strong>Suivi des vérifications</strong>
-    <p className={active && (delayed || scheduled.status !== 'ok') ? 'warning' : 'muted'} role="status">
-      {scheduled ? 'Dernier passage planifié le ' + time(scheduled.at) + ' · ' + states[scheduled.status]
-        : 'Aucun passage planifié enregistré.'}
-      {active && scheduled?.overdue && ' Retard supérieur à 90 min. Tu peux vérifier les alertes maintenant.'}
+    <p className={active && !covered && (delayed || scheduled.status !== 'ok') ? 'warning' : 'muted'} role="status">
+      {scheduled ? 'GitHub · ' + time(scheduled.at) + ' · ' + states[scheduled.status]
+        : 'Aucun passage GitHub enregistré.'}
+      {active && scheduled?.overdue && ' Retard supérieur à 90 min.'}
+      {active && delayed && !covered && ' Tu peux vérifier les alertes maintenant.'}
     </p>
-    {last && (!scheduled || last.at > scheduled.at) && <p className={last.status === 'ok' ? 'muted' : 'warning'}>
+    {fallback && <p className={['warning', 'error', 'timeout', 'unknown'].includes(fallback.status) || (active && fallback.overdue) ? 'warning' : 'muted'}>
+      Secours Supabase · {time(fallback.at)} · {backup[fallback.status] || backup.unknown}
+      {active && fallback.overdue && ' · passage attendu en retard'}
+    </p>}
+    {checked && checked.at < (fallback?.at || 0) - 5 &&
+      <p className="muted">Dernière vérification par le secours le {time(checked.at)} · {states[checked.status]}</p>}
+    {manual && <p className={last.status === 'ok' ? 'muted' : 'warning'}>
       Dernier contrôle hors planning le {time(last.at)} · {states[last.status]}
     </p>}
     <label><input type="checkbox" checked={enabled} onChange={change} />Rattraper les contrôles à l’ouverture</label>
