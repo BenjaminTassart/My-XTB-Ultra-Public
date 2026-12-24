@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from . import db
@@ -36,7 +37,7 @@ def track(name):
             counts = {}
             try:
                 result = fn(*args, **kwargs)
-                if result.get("busy"):
+                if result.get("busy") or result.get("recovery_skipped"):
                     status = None
                 else:
                     status = "warning" if result.get("warnings") else "ok"
@@ -69,3 +70,31 @@ def latest(prefix="task:"):
                 entry["overdue"] = overdue(name, row[1], datetime.now(timezone.utc))
             tasks[name] = {**entry, "at": row[1]}
     return tasks
+
+
+def alert_checks():
+    """Lire les deux dates ensemble, sans exposer de symbole ni de notification."""
+    records = {'last': None, 'scheduled': None}
+    keys = {'task:alerts': 'last', 'task:auto:alerts': 'scheduled'}
+    with db.engine.connect() as c:
+        rows = c.execute(select(db.cache).where(db.cache.c.key.in_(keys))).mappings()
+        for row in rows:
+            try:
+                payload = json.loads(row['payload'])
+            except (TypeError, ValueError):
+                payload = None
+            status = payload.get('status') if isinstance(payload, dict) else payload
+            records[keys[row['key']]] = dict(at=row['fetched_at'],
+                status=status if status in ('ok', 'warning', 'error') else 'unknown')
+    if records['scheduled']:
+        records['scheduled']['overdue'] = overdue('alerts', records['scheduled']['at'], datetime.now(timezone.utc))
+    return records
+
+
+def recovery_due(checks, now):
+    if now.weekday() >= 5 or not 7 * 60 + 7 <= now.hour * 60 + now.minute <= 21 * 60 + 37:
+        return False
+    last = checks['last']
+    scheduled = checks['scheduled']
+    return ((not last or now.timestamp() - last['at'] >= 1800)
+            and (not scheduled or overdue('alerts', scheduled['at'], now)))

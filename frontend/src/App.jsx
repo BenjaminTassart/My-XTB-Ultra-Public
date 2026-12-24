@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api } from './api.js'
 import Nav from './components/Nav.jsx'
+import { onAlertRecovery } from './alertRecovery.js'
 import LoginGate from './components/LoginGate.jsx'
 import { Skeleton } from './components/UI.jsx'
 import StockSheet from './components/StockSheet.jsx'
@@ -95,6 +96,13 @@ export default function App() {
       window.removeEventListener('xtb-unauthorized', onUnauth)
     }
   }, [])
+
+  useEffect(() => {
+    if (auth !== 'ok') return
+    return onAlertRecovery(document, localStorage,
+      () => api.request('/alerts/recover', { method: 'POST' }),
+      () => window.dispatchEvent(new Event('xtb-alerts-checked')))
+  }, [auth])
 
   if (auth === 'checking') return <Connecting />
   if (auth === 'down') {
