@@ -437,3 +437,11 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .statement-bars i.zero { min-height: 3px; transform: translateY(-1px); }
 .statement-bars button:is([aria-pressed=true], :focus-visible, :hover) i { opacity: 1; }
 .statement-bars + .head-row { margin-bottom: 6px; }
+
+.report-menu { border-block: 1px solid var(--border); }
+.report-menu .chips { margin: 8px 0 16px; }
+.report-menu summary span { margin-left: auto; padding-inline: 8px; }
+.archive-note { margin-block: 14px; padding-left: 14px; border-left: 3px solid var(--line-2); }
+.archive-note p, .archive-note a { font-size: .9rem; }
+.archive-note p { margin: 6px 0; color: var(--muted); }
+.archive-note a { display: inline-block; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }

@@ -136,10 +136,11 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
         </details>}
       </div>
       <div hidden={tab !== 'results'}>
-        {requested && (etf ? <p>Les résultats d’entreprise ne s’appliquent pas à cet ETF.</p> : <Results symbol={symbol} />)}
+        {requested && (etf ? <p>Les résultats d’entreprise ne s’appliquent pas à cet ETF.</p> : <Results symbol={symbol} annualOnly={data.instrument?.annual_archive} />)}
       </div>
       {tab === 'indicators' && (etf ? <p>Les ratios d’entreprise ne s’appliquent pas à cet ETF.</p> :
-        <Indicators data={data} capital={data.marketCap == null ? null : compact(cv(data.marketCap)) + (shown ? ' ' + shown : '')} />)}
+        <><Indicators data={data} capital={data.marketCap == null ? null : compact(cv(data.marketCap)) + (shown ? ' ' + shown : '')} />
+          {data.instrument?.annual_archive && <button className="btn" onClick={() => changeTab('results')}>Voir les marges et bénéfices annuels</button>}</>)}
     </>}
   </Sheet>
 }

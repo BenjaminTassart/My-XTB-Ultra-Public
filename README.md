@@ -374,3 +374,9 @@ Dans Portefeuille → Alertes, le dernier contrôle planifié est affiché sépa
 L’option « Rattraper les contrôles à l’ouverture » est désactivée par défaut et se règle sur chaque appareil. Une fois activée, elle demande une vérification à l’ouverture ou au retour au premier plan en session authentifiée. Le serveur l’accepte du lundi au vendredi de 7 h 07 à 21 h 37 UTC, seulement si le passage automatique est absent ou en retard, si aucun contrôle n’a été enregistré depuis 30 minutes et si une alerte est active. Les limites des fournisseurs, le mode économique et les règles de notification habituelles s’appliquent.
 
 Ce rattrapage vérifie le dernier cours admissible. Il ne reconstitue pas les franchissements passés entre deux relevés et ne remplace pas l’heure du dernier passage GitHub. Fermer l’application arrête les demandes de cet appareil.
+
+## Comptes annuels européens
+
+Dans Recherche → Comptes annuels européens, ouvrir Air Liquide, LVMH, Orange, Rubis, SAP ou TotalEnergies. Les liens vers les documents des émetteurs et les dates figurent dans chaque vue. On peut aussi passer par Résultats sur la fiche. Ces archives sont consultables sans cours, conversion ni requête au fournisseur de marché.
+
+La sélection contient 15 exercices jusqu’au 31 décembre 2025, intégrés manuellement dans `backend/app/annual_reports.py`. Elle ne suit pas les annonces en temps réel. Les montants utilisent la devise publiée, le résultat net part du groupe et le bénéfice dilué par action. Les trimestres et les consensus absents ne sont pas estimés. Le résumé facultatif reste déclenché sur demande. Si la couverture mondiale FMP est activée, le parcours habituel du fournisseur est conservé.

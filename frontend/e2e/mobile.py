@@ -279,6 +279,44 @@ def references(browser, width, height, theme):
     page.close()
 
 
+def accounts_without_quote(browser):
+    page = browser.new_page(viewport={"width": 320, "height": 640}, has_touch=True, service_workers="block")
+    page.set_default_timeout(5000)
+    reads = []
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        reads.append(path)
+        if path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if path == "/api/catalog":
+            return route.fulfill(json={"items": [dict(symbol="TEST.PA", name="Exemple", kind="Action",
+                                  place="Paris", annual_archive=True)]})
+        if path == "/api/results/TEST.PA":
+            assert parse_qs(urlparse(route.request.url).query)["period"] == ["annual"]
+            return route.fulfill(json=dict(source="Rapport annuel", earnings=[],
+                archive=dict(url="https://example.org/report", note=""), rows=[
+                    dict(date="2025-12-31", period="FY", currency="USD", revenue=20000000, netIncome=3000000, eps=1),
+                    dict(date="2024-12-31", period="FY", currency="USD", revenue=10000000, netIncome=1000000, eps=.5)]))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=search")
+    page.locator("summary").filter(has_text="Comptes annuels européens").click()
+    trigger = page.get_by_role("button", name="Exemple", exact=True)
+    trigger.click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Mesure affichée").select_option("margin")
+    assert "15,00 %" in dialog.locator(".statement-value").inner_text()
+    assert dialog.get_by_role("link").get_attribute("href") == "https://example.org/report"
+    assert not dialog.get_by_text("Trimestres", exact=True).count()
+    assert dialog.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert not any(path.startswith(("/api/stock/", "/api/fx", "/api/history/")) for path in reads)
+    page.keyboard.press("Escape")
+    assert trigger.evaluate("el => document.activeElement === el")
+    page.close()
+
+
 def interactions(browser):
     """Régressions reproduites à 320 px avec la fiche et le portefeuille dépliés."""
     page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True,
@@ -898,6 +936,7 @@ if __name__ == "__main__":
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactions(browser)
+        accounts_without_quote(browser)
         confirmations(browser)
         accounts(browser)
         first_visit(browser)
