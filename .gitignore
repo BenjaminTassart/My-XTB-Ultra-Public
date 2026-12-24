@@ -8,3 +8,4 @@ frontend/dist/
 
 *backup*.json
 *sauvegarde*.json
+.xtb-*.tmp
