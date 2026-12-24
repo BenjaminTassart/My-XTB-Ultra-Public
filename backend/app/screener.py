@@ -3,6 +3,7 @@ import json
 import math
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -124,10 +125,15 @@ def estimate_calls(symbols):
 
 
 @operations.track("screener")
-def refresh(*, automatic=False):
+def refresh(*, automatic=False, only_if_overdue=False):
     if not _lock.acquire(blocking=False):
         return {'busy': True, 'updated': 0, 'warnings': []}
     try:
+        if only_if_overdue:
+            # Un passage manuel peut aussi avoir couvert le créneau entre-temps.
+            previous = db.cache_get('task:screener')
+            if previous and not operations.overdue('screener', previous[1], datetime.now(timezone.utc)):
+                return {'recovery_skipped': True, 'busy': False, 'warnings': [], 'calls': 0, 'updated': 0}
         existing = {r['symbol']: r for r in db.records(db.screener)}
         now = time.time()
         eligible = [s for s in SYMBOLS if s not in existing or now - existing[s]['attempted_at'] >= TTL]

@@ -108,6 +108,9 @@ limité à cette adresse Render et ne requiert aucun secret dans GitHub.
 Dans Actions → Tâches planifiées, choisir `main` et le traitement à lancer. Pour vérifier
 les trois traitements ensemble après une modification de `tasks.yml` sur le dépôt
 d’origine, inclure `[run-tasks]` dans le message du commit qui arrive sur `main`.
+Pour rattraper seulement une recherche en retard, sélectionner `recover-screener` dans Actions.
+Après une modification de `tasks.yml`, le marqueur `[recover-screener]` sur `main` lance ce même contrôle seul, avec priorité sur `[run-tasks]`.
+Un passage manuel ou automatique depuis le dernier créneau échu depuis au moins 90 minutes évite un doublon. Le rattrapage traite un seul lot et partage les limites de la recherche habituelle.
 Ces exécutions sont réelles et utilisent les quotas habituels. Consulter **Paramètres → Avancé →
 Santé des traitements** pour vérifier l’heure et le résultat de chaque passage.
 
