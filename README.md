@@ -148,6 +148,12 @@ livres/pence. Les estimations SEC restent limitées aux émetteurs référencés
 Les graphiques convertis utilisent un taux constant. Les quotas affichés mesurent les
 appels locaux et ne garantissent pas la disponibilité chez le fournisseur.
 
+### Lecture du graphique d’un titre
+
+Les périodes se comptent en mois ou années calendaires depuis la dernière séance disponible. Seules les durées couvertes par l’historique sont proposées. Le bouton « Tout » donne accès aux séances restantes lorsque la série est plus courte que cinq ans. Changer de période ou parcourir les séances avec les flèches ne consomme aucun appel supplémentaire.
+
+Sur cinq ans ou sur une série complète de plus de 300 séances, les cours sont regroupés par semaine civile. La variation se calcule entre les clôtures de la première et de la dernière séance de la période. La fourchette inclut tous les plus hauts et plus bas journaliers. Les moyennes mobiles et le RSI restent calculés sur les données quotidiennes.
+
 ## Sauvegarde et restauration
 
 L’export de Paramètres contient les données personnelles. La sauvegarde complète inclut

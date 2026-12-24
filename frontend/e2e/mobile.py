@@ -106,6 +106,15 @@ def check(browser, width):
     assert chart.get_attribute("aria-valuenow") == "1"
     chart.press("ArrowRight")
     assert chart.get_attribute("aria-valuenow") == "2"
+    page.get_by_role("button", name="Séance précédente").click()
+    assert chart.get_attribute("aria-valuenow") == "1"
+    assert "Clôture" in page.locator(".session-value").inner_text()
+    page.get_by_role("button", name="Séance suivante").click()
+    assert chart.get_attribute("aria-valuenow") == "2"
+    assert "2 séances" not in page.locator(".session-value").inner_text()
+    page.get_by_role("button", name="Revenir à la variation sur la période").click()
+    assert "2 séances" in page.locator(".session-value").inner_text()
+    assert "12,00" in page.locator(".price-band").inner_text()
     page.get_by_text("Options du graphique").click()
     page.get_by_role("button", name="Chandeliers").click()
     page.get_by_text("Options du graphique").click()
@@ -265,6 +274,16 @@ def references(browser, width, height, theme):
         if screen == "recherche":
             page.get_by_role("button", name="Technologie").wait_for()
             page.locator(".search-results").get_by_text("LVMH").wait_for()
+            # Un secteur à deux chiffres doit garder son compteur sur une ligne.
+            counter = page.get_by_role("button", name="Consommation discrétionnaire").locator(".sector-count")
+            assert counter.evaluate("""el => {
+                const previous = el.textContent
+                el.textContent = '12'
+                const fits = el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1
+                    && el.parentNode.scrollWidth <= el.parentNode.clientWidth
+                el.textContent = previous
+                return fits
+            }""")
         if screen == "parametres":
             page.locator(".settings .skeleton").wait_for(state="detached")
             if width == 390:

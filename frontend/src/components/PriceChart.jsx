@@ -2,12 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { num, signedPct } from '../format.js'
 import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
-import { rsi, sma } from '../indicators.js'
+import { dailyIndicators, priceWindow, windows } from '../historyWindow.js'
+import Icon from './Icon.jsx'
 
-const RANGES = [
-  { id: '1M', days: 22 }, { id: '3M', days: 63 }, { id: '6M', days: 126 },
-  { id: '1A', days: 252 }, { id: '5A', days: Infinity },
-]
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22
 const COLORS = { sma50: 'var(--line-1)', sma200: 'var(--line-2)' }
@@ -41,39 +38,26 @@ export default function PriceChart({ symbol, factor }) {
     setHist(null); setError(null); setHover(null)
     api.history(symbol).then((d) => {
       if (!alive) return
-      setRange(d.source === 'alphavantage' ? 'Tout' : '3M')
+      const options = windows(d.points)
+      const preferred = d.source === 'alphavantage' ? 'Tout' : '3M'
+      setRange(options.find(r => r.id === preferred)?.id || options.at(-1)?.id)
       setHist(d)
     }).catch((e) => alive && setError(e))
     return () => { alive = false }
   }, [symbol, attempt])
 
-  const rows = useMemo(() => {
-    if (!hist || hist.points.length < 2) return null
-    const pts = hist.points
-    const closes = pts.map((p) => p[4])
-    const s50 = sma(closes, 50), s200 = sma(closes, 200), r = rsi(closes, 14)
-    const days = range === 'Tout' ? pts.length : RANGES.find((x) => x.id === range).days
-    const start = Math.max(0, pts.length - (Number.isFinite(days) ? days : pts.length))
-    const group = days > 252 ? 5 : 1 // sur 5 ans : une bougie par semaine
-    const f = (v) => (v == null ? null : v * factor)
-    const out = []
-    for (let i = start; i < pts.length; i += group) {
-      const end = Math.min(i + group, pts.length) - 1
-      let hi = -Infinity, lo = Infinity
-      for (let j = i; j <= end; j++) { hi = Math.max(hi, pts[j][2]); lo = Math.min(lo, pts[j][3]) }
-      out.push({ date: pts[end][0], o: f(pts[i][1]), h: f(hi), l: f(lo), c: f(pts[end][4]),
-                 s50: f(s50[end]), s200: f(s200[end]), rsi: r[end] })
-    }
-    return out
-  }, [hist, range, factor])
+  const ranges = useMemo(() => hist ? windows(hist.points) : [], [hist])
+  const indicators = useMemo(() => hist ? dailyIndicators(hist.points) : null, [hist])
+  const view = useMemo(() => {
+    const selection = ranges.find(r => r.id === range)
+    return selection && priceWindow(hist.points, selection, factor, indicators)
+  }, [hist, ranges, range, factor, indicators])
+  const rows = view?.rows
 
   if (error) return <div className="banner" role="alert">{error.message}<button className="link" onClick={() => retry(n => n + 1)}>Réessayer</button></div>
   if (!hist) return <Skeleton label="Chargement du graphique…" />
   if (!rows || rows.length < 2) return <div className="banner">Historique insuffisant pour ce titre.</div>
 
-  const ranges = hist.source === 'alphavantage'
-    ? [...RANGES.filter(r => r.days < hist.points.length), { id: 'Tout' }]
-    : RANGES
   const n = rows.length
   const vals = []
   rows.forEach((r) => {
@@ -95,12 +79,13 @@ export default function PriceChart({ symbol, factor }) {
   const y = (v) => T + (1 - (v - min) / (max - min)) * (PH - T - B)
   const y2 = (v) => 4 + (1 - v / 100) * (RH - 8)
 
-  const first = rows[0].c, last = rows[n - 1].c
+  const { first, last, high, low, count, firstDate, weekly } = view
+  const level = high > low ? (last - low) * 100 / (high - low) : 50
   const trendColor = last >= first ? 'var(--up)' : 'var(--down)'
   const line = path(rows, x, y, 'c')
   const area = `${line}L${x(n - 1).toFixed(1)},${PH - B}L${x(0).toFixed(1)},${PH - B}Z`
   const labelIdx = n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
-  const longRange = range === '1A' || range === '5A'
+  const longRange = range === '1A' || weekly || firstDate.slice(0, 4) !== rows.at(-1).date.slice(0, 4)
 
   function onMove(e) {
     const box = ref.current.getBoundingClientRect()
@@ -122,13 +107,16 @@ export default function PriceChart({ symbol, factor }) {
   }
 
   const h = hover != null ? rows[hover] : null
+  const current = hover ?? n - 1
+  const dateLabel = row => row.begin === row.date ? fmtDate(row.date, true)
+    : fmtDate(row.begin, true) + ' – ' + fmtDate(row.date, true)
 
   return (
     <div className="chart-section">
       <div className="chart-info">
         {h ? (
           <>
-            <span className="muted">{fmtDate(h.date, true)}</span>{' '}
+            <span className="muted">{dateLabel(h)}</span>{' '}
             {candles
               ? <span>O {price(h.o)} · H {price(h.h)} · B {price(h.l)} · C <b>{price(h.c)}</b></span>
               : <b>{price(h.c)}</b>}
@@ -145,8 +133,8 @@ export default function PriceChart({ symbol, factor }) {
 
       <svg ref={ref} viewBox={`0 0 ${W} ${PH}`} className="chart" role="slider" tabIndex={0}
            aria-valuemin={1} aria-valuemax={n} aria-valuenow={(hover ?? n - 1) + 1}
-           aria-valuetext={fmtDate((h || rows[n - 1]).date, true) + ' · ' + price(h?.c ?? last)}
-           onKeyDown={navigate} onBlur={() => setHover(null)}
+           aria-valuetext={dateLabel(h || rows[n - 1]) + ' · ' + price(h?.c ?? last)}
+           onKeyDown={navigate} onBlur={e => { if (!e.relatedTarget?.closest('.session-nav')) setHover(null) }}
            aria-label={`Graphique du cours de ${symbol}`} onPointerDown={onMove} onPointerMove={onMove} onPointerLeave={leave} onPointerCancel={() => setHover(null)}>
         {ticks.map((label, k) => (
           <g key={k}>
@@ -176,6 +164,8 @@ export default function PriceChart({ symbol, factor }) {
         {showSma && <path d={path(rows, x, y, 's50')} fill="none" stroke={COLORS.sma50} strokeWidth="1.3" />}
         {showSma && <path d={path(rows, x, y, 's200')} fill="none" stroke={COLORS.sma200} strokeWidth="1.3" />}
         {h && <line x1={x(hover)} x2={x(hover)} y1={T} y2={PH - B} className="cross" />}
+        {!candles && <circle cx={x(current)} cy={y(rows[current].c)} r={h ? 3.6 : 2.8}
+          fill={h ? 'var(--text)' : trendColor} stroke="var(--surface)" strokeWidth="1.2" />}
       </svg>
 
       {showRsi && (
@@ -194,6 +184,24 @@ export default function PriceChart({ symbol, factor }) {
 
       <SegmentedControl label="Période" className="periods" value={range}
         options={ranges.map(r => [r.id, r.id])} onChange={value => { setRange(value); setHover(null) }} />
+      <div className="session-nav">
+        <button type="button" className="icon-btn" aria-label={weekly ? 'Semaine précédente' : 'Séance précédente'}
+          disabled={current === 0} onClick={() => setHover(current - 1)}><Icon name="arrow" /></button>
+        <button type="button" className="session-value" aria-live="polite" aria-atomic="true"
+          aria-label={h ? 'Revenir à la variation sur la période' : 'Afficher la dernière clôture'}
+          onClick={() => setHover(h ? null : n - 1)}>
+          <span>{h ? dateLabel(h) : count + ' séances'}</span>
+          <strong>{h ? 'Clôture · ' + price(h.c) : fmtDate(firstDate, false) + ' – ' + fmtDate(rows.at(-1).date, false)}</strong>
+        </button>
+        <button type="button" className="icon-btn" aria-label={weekly ? 'Semaine suivante' : 'Séance suivante'}
+          disabled={current === n - 1} onClick={() => setHover(current + 1)}><Icon name="arrow" /></button>
+      </div>
+      <div className="price-band" aria-label="Fourchette de la période">
+        <div><small>Plus bas</small><strong>{price(low)}</strong></div>
+        <div><small>Plus haut</small><strong>{price(high)}</strong></div>
+        <div className="band-track" aria-hidden="true"><i style={{ left: level + '%' }} /></div>
+        <small>Dernière clôture · {price(last)}</small>
+      </div>
       <div className="chart-controls">
         <details>
           <summary>Options du graphique</summary>
@@ -211,7 +219,8 @@ export default function PriceChart({ symbol, factor }) {
           {hist.source === 'alphavantage' && <p>{hist.points.length} séances · cours non ajustés des divisions et dividendes.</p>}
           {hist.source === 'twelvedata' && <p>Historique quotidien fourni par Twelve Data, jusqu’à 5 ans.</p>}
           <p>Cours journaliers{factor !== 1 ? ', convertis au taux du jour' : ''}.
-            {range === '5A' ? ' Une bougie par semaine sur 5 ans.' : ''}</p>
+            {weekly ? ' Chaque point représente la fin d’une semaine civile de cotation.' : ''}</p>
+          <p>La variation compare la première et la dernière clôture disponibles sur la période. La fourchette inclut les extrêmes de toutes les séances affichées.</p>
         </InfoTip>
       </div>
       {hist.stale && <p className="warning">Historique en cache. Le fournisseur est momentanément indisponible.</p>}
