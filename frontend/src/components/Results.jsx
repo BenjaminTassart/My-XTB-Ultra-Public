@@ -1,21 +1,35 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { money, compactMoney, signedPct, trend } from '../format.js'
+import { money, compactMoney, signedPct, trend, num } from '../format.js'
 import { useRate } from '../currency.js'
 import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 
-function Publication({ row: r }) {
+import StatementChart from './StatementChart.jsx'
+import { netMargin, marginChange } from '../statements.js'
+
+function Publication({ row: r, delta }) {
+  const margin = netMargin(r)
   const { rate, currency, note, stale } = useRate(r.currency)
   return <div className="card pad portfolio-item">
-    <strong>{r.period} · période close le {r.date} · {currency || 'devise non renseignée'}</strong>
+    <strong>{r.period === 'FY' ? 'Exercice' : r.period.replace(/^Q/, 'T')} · {r.date.split('-').reverse().join('/')} · {currency || 'devise non renseignée'}</strong>
     {note && <p className={stale ? 'warning' : 'muted'}>{note} · pour la lecture uniquement.</p>}
     {[['revenue', 'Chiffre d’affaires'], ['netIncome', 'Résultat net'], ['eps', 'Bénéfice par action dilué']].map(([key, label]) => <div className="setting" key={key}>
       <span>{label}</span><span title={r[key] == null ? 'Non fourni' : money(r[key] * rate, currency)}>
         {r[key] == null ? 'Non fourni' : key === 'eps' ? money(r[key] * rate, currency) : compactMoney(r[key] * rate, currency)}
-        <br /><small className={trend(r[key + 'Growth'])}>{signedPct(r[key + 'Growth'])}</small>
-        {r.yearAgoDate && <><br /><small className={trend(r[key + 'YoY'])}>Sur un an · {signedPct(r[key + 'YoY'])}</small></>}
+        {Number.isFinite(r[key + 'Growth']) && <small className={trend(r[key + 'Growth'])}>
+          {r.period === 'FY' ? 'Sur un an' : 'Sur un trimestre'} · {signedPct(r[key + 'Growth'])}
+        </small>}
+        {Number.isFinite(r[key + 'YoY']) && <small className={trend(r[key + 'YoY'])}>Sur un an · {signedPct(r[key + 'YoY'])}</small>}
       </span>
     </div>)}
+    {margin != null && <div className="setting">
+      <span>Marge nette</span>
+      <span>{num(margin)} %
+        {delta && <small className={trend(delta.points)}>
+          {delta.annual ? 'Sur un an' : 'Sur un trimestre'} · {delta.points > 0 ? '+' : ''}{num(delta.points)} pt
+        </small>}
+      </span>
+    </div>}
   </div>
 }
 
@@ -54,6 +68,8 @@ export default function Results({ symbol }) {
       <h2>Résultats financiers</h2>
       {data && <InfoTip title="Source et calcul des variations">
         <p className="muted">Source · {data.source}. Montants abrégés en k, M et Md. Montant complet au survol. Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée. Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
+        <p>La marge nette correspond au résultat net divisé par le chiffre d’affaires, exprimé en pourcentage. Sa variation est en points de pourcentage. Une base de chiffre d’affaires nulle ou négative empêche le calcul.</p>
+        <p>Choisis une barre pour consulter une période. Le graphique garde la devise publiée. Les montants des autres devises sont écartés.</p>
         {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
       </InfoTip>}
     </div>
@@ -69,10 +85,14 @@ export default function Results({ symbol }) {
             Afficher les comptes {data.alternative_period === 'annual' ? 'annuels' : 'trimestriels'} disponibles
           </button>}
         </div>}
-        {data.rows[0] && <Publication key={period + data.rows[0].date} row={data.rows[0]} />}
+        {data.rows.length > 1 && <StatementChart key={period + symbol} rows={data.rows} period={period} />}
+        {data.rows[0] && <>
+          <h3>Dernière publication</h3>
+          <Publication key={period + data.rows[0].date} row={data.rows[0]} delta={marginChange(data.rows, 0, period)} />
+        </>}
         {data.rows.length > 1 && <details key={period}>
           <summary>Voir les {data.rows.length - 1} {period === 'annual' ? 'années précédentes' : 'trimestres précédents'}</summary>
-          {data.rows.slice(1).map(r => <Publication key={r.date} row={r} />)}
+          {data.rows.slice(1).map((r, i) => <Publication key={r.date} row={r} delta={marginChange(data.rows, i + 1, period)} />)}
         </details>}
         <div className="head-row"><h2>Résultats face au consensus</h2>
           <InfoTip title="Comment lire le consensus ?"><p>Les dates d’annonce diffèrent des fins de période. FMP publie les montants sans préciser la devise. Les bénéfices ajustés du consensus peuvent différer des comptes.</p></InfoTip>

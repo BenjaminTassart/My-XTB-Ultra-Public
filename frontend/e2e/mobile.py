@@ -37,8 +37,14 @@ def api(route):
             "symbol": symbol, "lots": [{"portfolio": "Principal", "quantity": 1}],
             "alerts": [dict(currency="EUR", threshold=650, direction="above")] if symbol == "MC.PA" else []})
     if path == "/api/results/MC.PA":
-        return route.fulfill(json={"source": "FMP", "earnings": [], "rows": [dict(
-            period="T3", date="2026-09-30", revenue=9000000, currency="EUR")]})
+        rows = [dict(period=p, date=d, revenue=r, netIncome=n, currency="EUR", eps=e)
+                for p, d, r, n, e in [
+                    ("Q3", "2026-09-30", 12000000, 1800000, 1.25), ("Q2", "2026-06-30", 9000000, 900000, 1.10),
+                    ("Q1", "2026-03-31", 8000000, None, None), ("Q4", "2025-12-31", 8500000, 1300000, 1.05),
+                    ("Q3", "2025-09-30", 10000000, 1000000, 1.15), ("Q2", "2025-06-30", 8200000, 920000, .92),
+                    ("Q1", "2025-03-31", 7200000, 510000, .51), ("Q4", "2024-12-31", 6600000, -330000, -.33)]]
+        rows[0].update(yearAgoDate="2025-09-30", revenueYoY=20, netIncomeYoY=80, revenueGrowth=33.333)
+        return route.fulfill(json={"source": "FMP", "earnings": [], "rows": rows})
     if path == "/api/stock/RUI.PA":
         return route.fulfill(json={"symbol": "RUI.PA", "currency": "EUR", "price": 24, "indicators": []})
     if path == "/api/history/RUI.PA":
@@ -103,8 +109,27 @@ def check(browser, width):
     page.get_by_text("Options du graphique").click()
     page.get_by_role("button", name="Chandeliers").click()
     page.get_by_text("Options du graphique").click()
+    results_calls = []
+    page.on("request", lambda r: results_calls.append(r.url) if "/api/results/" in r.url else None)
     page.get_by_role("button", name="Résultats", exact=True).click()
-    page.get_by_text("Chiffre d’affaires", exact=True).wait_for()
+    page.locator(".portfolio-item").first.get_by_text("Chiffre d’affaires", exact=True).wait_for()
+    metric = page.get_by_label("Mesure affichée")
+    metric.select_option("margin")
+    bars = page.locator(".statement-bars button")
+    assert bars.count() == 8 and bars.nth(5).is_disabled()
+    assert "15,00 %" in page.locator(".statement-value").inner_text()
+    assert "+5,00 pt" in page.locator(".portfolio-item").first.inner_text()
+    bars.last.press("Home")
+    assert "-5,00 %" in page.locator(".statement-value").inner_text()
+    bars.first.press("End")
+    bars.last.press("ArrowLeft")
+    bars.nth(6).press("ArrowLeft")
+    assert bars.nth(4).get_attribute("aria-pressed") == "true"
+    metric.select_option("netIncome")
+    bars.first.click()
+    assert "31/12/2024" in page.locator(".statement-value").inner_text()
+    assert len(results_calls) == 1
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
     page.get_by_role("button", name="Indicateurs", exact=True).click()
     page.get_by_text("Aucun indicateur", exact=False).wait_for()
     page.get_by_role("button", name="Aperçu", exact=True).click()

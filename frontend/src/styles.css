@@ -410,3 +410,24 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
   .sheet-head .logo { display: none; }
   .stock-sheet .tabs button { padding-inline: 4px; }
 }
+
+/* Résultats publiés, du plus ancien au plus récent. */
+.statement-chart { margin-block: 16px; }
+.statement-chart select { background-color: var(--surface); }
+.statement-value { display: grid; gap: 2px; margin-block: 16px; }
+.statement-value strong { font-size: 1.65rem; line-height: 1.2; letter-spacing: -.025em; }
+.statement-bars { display: flex; position: relative; height: 112px; margin-bottom: 8px; }
+.statement-bars::before { content: ''; position: absolute; inset: var(--zero) 0 auto; border-top: 1px solid var(--muted); }
+.statement-bars button {
+  position: relative; flex: 1; min-width: 0; border: 0; padding: 0; color: var(--muted);
+  border-radius: 6px; background: transparent;
+}
+.statement-bars button[aria-pressed=true] { background: color-mix(in srgb, var(--line-2) 12%, transparent); }
+.statement-bars i {
+  position: absolute; inset-inline: 16%; max-width: 60px; margin-inline: auto; background: var(--line-2);
+  border-radius: 4px 4px 0 0; opacity: .48; min-height: 1px;
+}
+.statement-bars i.loss { background: var(--down); border-radius: 0 0 4px 4px; }
+.statement-bars i.zero { min-height: 3px; transform: translateY(-1px); }
+.statement-bars button:is([aria-pressed=true], :focus-visible, :hover) i { opacity: 1; }
+.statement-bars + .head-row { margin-bottom: 6px; }
