@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Logo } from '../components/StockSheet.jsx'
+import Results from '../components/Results.jsx'
 import Comparison from '../components/Comparison.jsx'
 import { combineListings, filterListings, resolve, search } from '../catalog.js'
 import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
@@ -107,6 +108,7 @@ export default function Search({ onOpen }) {
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(defaults)
   const [filtering, showFilters] = useState(false)
+  const [archive, showArchive] = useState(null)
   const [comparing, setComparing] = useState(false)
   const [selection, select] = useState([])
   const [rows, setRows] = useState([])
@@ -123,6 +125,7 @@ export default function Search({ onOpen }) {
   }
   const results = query.trim() ? search(items, query, filters.kind, filters.place)
     : items.filter(i => (!filters.kind || i.kind === filters.kind) && (!filters.place || i.place === filters.place))
+  const reports = results.filter(r => r.annual_archive)
   function apply(next) {
     setFilters(next); showFilters(false); setLimit(12); setHint('')
   }
@@ -198,6 +201,12 @@ export default function Search({ onOpen }) {
           </button>
         </div>
       </section>}
+      {!comparing && !!reports.length && <details className="report-menu">
+        <summary>Comptes annuels européens <span className="muted">{reports.length}</span></summary>
+        <p className="muted">Ouvre une publication sans demander de cours.</p>
+        <div className="chips">{reports.map(item =>
+          <button key={item.symbol} className="chip" onClick={() => showArchive(item)}>{item.name}</button>)}</div>
+      </details>}
       <section>
         <div className="head-row"><h2 ref={heading} tabIndex={-1}>{query.trim() || active.length ? 'Résultats' : 'Tous les titres'}</h2>
           <small className="muted" aria-live="polite">{!loading && results.length + (results.length > 1 ? ' titres' : ' titre')}</small>
@@ -232,6 +241,9 @@ export default function Search({ onOpen }) {
         {limit < results.length && <button className="btn" onClick={() => setLimit(n => n + 12)}>Plus de titres</button>}
       </section>
     </div>
+    {archive && <Sheet title={archive.name} className="stock-sheet" onClose={() => showArchive(null)}>
+      <Results symbol={archive.symbol} annualOnly />
+    </Sheet>}
     {filtering && <Filters filters={filters} sectors={sectors} places={places} onApply={apply} onClose={() => showFilters(false)} />}
   </>
 }

@@ -7,9 +7,10 @@ import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 import StatementChart from './StatementChart.jsx'
 import { netMargin, marginChange } from '../statements.js'
 
-function Publication({ row: r, delta }) {
+function Publication({ row: r, delta, archive }) {
   const margin = netMargin(r)
-  const { rate, currency, note, stale } = useRate(r.currency)
+  const fx = useRate(archive ? null : r.currency)
+  const { rate, currency, note, stale } = archive ? { rate: 1, currency: r.currency } : fx
   return <div className="card pad portfolio-item">
     <strong>{r.period === 'FY' ? 'Exercice' : r.period.replace(/^Q/, 'T')} · {r.date.split('-').reverse().join('/')} · {currency || 'devise non renseignée'}</strong>
     {note && <p className={stale ? 'warning' : 'muted'}>{note} · pour la lecture uniquement.</p>}
@@ -42,8 +43,8 @@ function SummaryText({ text }) {
 }
 
 const labels = { beat: 'Au-dessus du consensus', miss: 'Sous le consensus', inline: 'Conforme au consensus' }
-export default function Results({ symbol }) {
-  const [period, setPeriod] = useState('quarter')
+export default function Results({ symbol, annualOnly = false }) {
+  const [period, setPeriod] = useState(annualOnly ? 'annual' : 'quarter')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [summaryError, setSummaryError] = useState('')
@@ -67,17 +68,22 @@ export default function Results({ symbol }) {
     <div className="head-row">
       <h2>Résultats financiers</h2>
       {data && <InfoTip title="Source et calcul des variations">
-        <p className="muted">Source · {data.source}. Montants abrégés en k, M et Md. Montant complet au survol. Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée. Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
+        <p className="muted">Source · {data.source}. Montants abrégés en k, M et Md. Montant complet au survol. {data.archive ? 'Les montants conservent la devise des comptes.' : 'Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée.'} Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
         <p>La marge nette correspond au résultat net divisé par le chiffre d’affaires, exprimé en pourcentage. Sa variation est en points de pourcentage. Une base de chiffre d’affaires nulle ou négative empêche le calcul.</p>
         <p>Choisis une barre pour consulter une période. Le graphique garde la devise publiée. Les montants des autres devises sont écartés.</p>
         {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
       </InfoTip>}
     </div>
-    <SegmentedControl label="Période des résultats" value={period} disabled={busy} onChange={setPeriod}
-      options={[[ 'quarter', 'Trimestres' ], [ 'annual', 'Années' ]]} />
+    {!annualOnly && <SegmentedControl label="Période des résultats" value={period} disabled={busy} onChange={setPeriod}
+      options={[[ 'quarter', 'Trimestres' ], [ 'annual', 'Années' ]]} />}
       {error && <div className="banner error" role="alert">{error}<button className="chip" disabled={busy} onClick={() => setVersion(v => v + 1)}>Réessayer</button></div>}
       {!data && !error && <Skeleton label="Chargement des résultats…" />}
       {data && <>
+        {data.archive && <div className="archive-note">
+          <strong>Comptes annuels · {data.rows.at(-1).date.slice(0, 4)}–{data.rows[0].date.slice(0, 4)}</strong>
+          <p>Archive mise à jour manuellement. Le résultat net et la marge correspondent à la part du groupe. {data.archive.note}</p>
+          <a className="link" href={data.archive.url} target="_blank" rel="noopener noreferrer">{data.source} ↗</a>
+        </div>}
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
         {!data.rows.length && <div className="card pad">
           <p>Aucun compte {period === 'annual' ? 'annuel' : 'trimestriel'} disponible pour ce titre auprès des sources actuelles.</p>
@@ -87,14 +93,15 @@ export default function Results({ symbol }) {
         </div>}
         {data.rows.length > 1 && <StatementChart key={period + symbol} rows={data.rows} period={period} />}
         {data.rows[0] && <>
-          <h3>Dernière publication</h3>
-          <Publication key={period + data.rows[0].date} row={data.rows[0]} delta={marginChange(data.rows, 0, period)} />
+          <h3>{data.archive ? 'Dernier exercice de l’archive' : 'Dernière publication'}</h3>
+          <Publication key={period + data.rows[0].date} row={data.rows[0]} archive={data.archive} delta={marginChange(data.rows, 0, period)} />
         </>}
         {data.rows.length > 1 && <details key={period}>
-          <summary>Voir les {data.rows.length - 1} {period === 'annual' ? 'années précédentes' : 'trimestres précédents'}</summary>
-          {data.rows.slice(1).map((r, i) => <Publication key={r.date} row={r} delta={marginChange(data.rows, i + 1, period)} />)}
+          <summary>{data.rows.length === 2 ? (period === 'annual' ? 'Voir l’année précédente' : 'Voir le trimestre précédent')
+            : 'Voir les ' + (data.rows.length - 1) + (period === 'annual' ? ' années précédentes' : ' trimestres précédents')}</summary>
+          {data.rows.slice(1).map((r, i) => <Publication key={r.date} row={r} archive={data.archive} delta={marginChange(data.rows, i + 1, period)} />)}
         </details>}
-        <div className="head-row"><h2>Résultats face au consensus</h2>
+        {!data.archive && <><div className="head-row"><h2>Résultats face au consensus</h2>
           <InfoTip title="Comment lire le consensus ?"><p>Les dates d’annonce diffèrent des fins de période. FMP publie les montants sans préciser la devise. Les bénéfices ajustés du consensus peuvent différer des comptes.</p></InfoTip>
         </div>
         {!data.earnings.length && <p className="muted">{data.consensus_warning || 'Consensus indisponible.'} Cela n’empêche pas le résumé des comptes publiés.</p>}
@@ -103,6 +110,7 @@ export default function Results({ symbol }) {
           <strong>Annonce du {e.date}</strong>
           {[['eps', 'Bénéfice par action'], ['revenue', 'Chiffre d’affaires']].map(([key, label]) => <p key={key}>{label} : {compactMoney(e[key + 'Actual'])} · attendu {compactMoney(e[key + 'Estimated'])}<br /><small className={trend(e[key + 'Surprise'])}>{labels[e[key + 'Result']] || 'Comparaison indisponible'} · {signedPct(e[key + 'Surprise'])}</small></p>)}
         </div>)}
+        </>}
         <h2>Lecture IA des résultats</h2>
         {summaryError && <p className="banner error" role="alert">{summaryError}</p>}
         {data.summary ? <div className="card pad">
@@ -115,7 +123,7 @@ export default function Results({ symbol }) {
           <p className="muted">Un nouvel appel Gemini sera compté. Le texte existant est conservé si l’essai échoue.</p>
           <p className="muted">Lecture automatique à vérifier avec les chiffres publiés. Ce texte ne constitue pas une recommandation d’investissement.</p>
         </div> : <>
-          <p className="muted">Analyse des deux dernières publications au clic uniquement. Seuls les chiffres publics sont transmis à Gemini, jamais ton portefeuille. Le texte est ensuite conservé.</p>
+          <p className="muted">{data.archive ? 'Analyse des deux derniers exercices de cette archive au clic uniquement.' : 'Analyse des deux dernières publications au clic uniquement.'} Seuls les chiffres publics sont transmis à Gemini, jamais ton portefeuille. Le texte est ensuite conservé.</p>
           {data.summary_unavailable && <p className="muted">{data.summary_unavailable}</p>}
           <button className="btn primary" disabled={busy || data.stale || data.rows.length < 2 || !!data.summary_unavailable} onClick={() => summarize()}>{busy ? 'Analyse en cours…' : summaryError ? 'Réessayer le résumé IA' : 'Générer le résumé IA'}</button>
         </>}

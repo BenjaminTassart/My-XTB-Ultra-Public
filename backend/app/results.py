@@ -12,7 +12,7 @@ import requests
 
 from . import runtime
 from fastapi import APIRouter, Depends
-from . import catalog, config, db, providers, quota
+from . import annual_reports, catalog, config, db, providers, quota
 from .cache import cached, key_lock
 from .errors import ProviderError
 
@@ -144,6 +144,12 @@ def announcements(symbol):
 def report(symbol, period):
     if catalog.is_etf(symbol):
         raise ProviderError('inconnu', 'fmp', 'Les résultats d’entreprise ne sont pas applicables aux ETF.')
+    if period == 'annual' and annual_reports.available(symbol):
+        filing = annual_reports.FILINGS[symbol]
+        return dict(symbol=symbol, period=period, rows=with_growth(filing.rows(), period),
+                    earnings=[], consensus_stale=False, consensus_warning=None,
+                    alternative_period=None, stale=False, warnings=[], source=filing.source,
+                    archive={'url': filing.url, 'note': filing.note})
     if providers.is_foreign(symbol):
         raise ProviderError('payant', 'fmp', 'Résultats détaillés non couverts gratuitement pour cette bourse.')
     warnings = []
@@ -177,6 +183,13 @@ def report(symbol, period):
         warnings.append(e.message)
         consensus_warning = ('Comparaison aux estimations des analystes indisponible avec cette offre.'
                              if e.kind == 'payant' else 'Comparaison aux estimations indisponible : ' + e.message)
+    return {'symbol': symbol, 'period': period, 'rows': with_growth(rows, period), 'earnings': earnings,
+            'stale': stale, 'warnings': warnings, 'source': source,
+            'consensus_warning': consensus_warning, 'consensus_stale': consensus_stale,
+            'alternative_period': alternative_period}
+
+
+def with_growth(rows, period):
     result = []
     for i, row in enumerate(rows):
         item = dict(row)
@@ -200,10 +213,7 @@ def report(symbol, period):
                     item[metric + 'YoY'] = ((row[metric] - base) / abs(base) * 100
                                            if base not in (None, 0) and row[metric] is not None else None)
         result.append(item)
-    return {'symbol': symbol, 'period': period, 'rows': result, 'earnings': earnings,
-            'stale': stale, 'warnings': warnings, 'source': source,
-            'consensus_warning': consensus_warning, 'consensus_stale': consensus_stale,
-            'alternative_period': alternative_period}
+    return result
 
 
 def summary_blocker(data):

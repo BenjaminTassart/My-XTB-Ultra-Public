@@ -190,6 +190,9 @@ def stock(symbol, use_sec=False):
             stale = stale or backup['stale']
         except ProviderError as e:
             metrics_note = 'Secours des indicateurs : ' + e.message
+    if limited and not any(i.get('value') is not None for i in indicators):
+        indicators = []
+        metrics_source = 'Ratios absents de la cotation'
     if q['source'] == 'twelvedata':
         warnings.append({'code': 'secours', 'message': 'Cours fourni par Twelve Data en secours de FMP. '
                          'Un secours est aussi prévu pour le graphique. Le profil, les indicateurs et les résultats peuvent rester indisponibles.'})

@@ -1,5 +1,5 @@
 """Répertoire local de recherche. L'inclusion ne garantit pas la disponibilité du cours."""
-from . import universe
+from . import annual_reports, universe
 
 # Libellés indépendants de l'ordre des secteurs et des réponses des fournisseurs.
 _NAMES = {
@@ -63,7 +63,7 @@ _SECTOR.update({symbol: key for key, members in _OTHER_SECTORS.items() for symbo
 
 ITEMS = {
     symbol: dict(symbol=symbol, name=name, isin=_ISINS.get(symbol), catalog_sector=_SECTOR.get(symbol),
-                 kind='ETF' if symbol in _ETFS else 'Action',
+                 kind='ETF' if symbol in _ETFS else 'Action', annual_archive=annual_reports.available(symbol),
                  place=_PLACES.get(symbol.partition('.')[2], 'États-Unis'))
     for symbol, name in ({s: s for s in universe.SYMBOLS} | _NAMES | _ETFS).items()
 }
