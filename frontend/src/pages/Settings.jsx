@@ -26,8 +26,8 @@ function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
       return <div key={id} className="task">
         <strong>{name}</strong>
         <p>{lastRun(tasks[id])}</p>
-        <p className="muted">Dernier passage planifié · {lastRun(auto)}</p>
-        {auto?.overdue && <p className="warning">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).</p>}
+        <p className="muted">{id === 'alerts' ? 'Dernier passage GitHub' : 'Dernier passage planifié'} · {lastRun(auto)}</p>
+        {auto?.overdue && <p className="warning">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).{id === 'alerts' && ' Le suivi du secours se trouve dans Portefeuille → Alertes.'}</p>}
         {counts?.attempted != null && <p className="muted">
           {counts.updated} titre(s) actualisé(s) sur {counts.attempted} · {counts.denied} refus · {counts.calls} appel(s) FMP
           {counts.remaining != null && ' · ' + counts.remaining + ' restant(s) après ce passage'}

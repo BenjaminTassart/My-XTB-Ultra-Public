@@ -2,11 +2,12 @@
 import os
 import re
 import secrets
+import time
 
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
-from . import config, portfolio, screener
+from . import config, db, portfolio, screener
 
 HOST = "my-xtb-ultra.onrender.com"
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -65,7 +66,16 @@ def cron_snapshot():
 
 @router.post("/check-alerts")
 def cron_check():
-    return portfolio.check_alerts(automatic=True)
+    if not portfolio.recovery_lock.acquire(blocking=False):
+        return {'busy': True, 'warnings': []}
+    try:
+        # Un passage GitHub en retard ne doit pas doubler le secours.
+        previous = db.cache_get('scheduler:alerts:checked')
+        if previous and 0 <= time.time() - previous[1] < 15 * 60:
+            return {'busy': False, 'warnings': [], 'recovery_skipped': True}
+        return portfolio.check_alerts(automatic=True)
+    finally:
+        portfolio.recovery_lock.release()
 
 
 @router.post("/refresh-screener")

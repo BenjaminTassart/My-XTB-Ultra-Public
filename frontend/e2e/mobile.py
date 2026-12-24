@@ -668,7 +668,9 @@ def dashboard_fixture(page, visual_mode=False):
         if path == "/api/alerts":
             return route.fulfill(json={"items": [dict(id=1, symbol="MC.PA", threshold=650,
                                                        currency="EUR", direction="above")],
-                                       "checks": dict(scheduled=dict(at=1700000000, status="ok", overdue=True))})
+                                       "checks": dict(scheduled=dict(at=1700000000, status="ok", overdue=True),
+                                                      fallback=dict(at=1700002220, status="ok", overdue=False),
+                                                      checked=dict(at=1700002220, status="ok", overdue=False))})
         if path == "/api/news":
             if not failed:
                 failed.append(True)
@@ -742,6 +744,8 @@ def dashboard(browser, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     page.get_by_role("button", name="Alertes", exact=True).click()
     page.get_by_text("Retard supérieur à 90 min", exact=False).wait_for()
+    page.get_by_text("Secours Supabase ·", exact=False).wait_for()
+    assert not page.get_by_text("Tu peux vérifier les alertes maintenant.", exact=False).count()
     automatic = page.get_by_role("checkbox", name="Rattraper les contrôles à l’ouverture")
     assert not automatic.is_checked()
     automatic.check()

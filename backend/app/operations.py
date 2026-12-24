@@ -1,6 +1,7 @@
 """Dernier traitement terminé, sans symbole, message fournisseur ou identifiant."""
 import json
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -73,12 +74,22 @@ def latest(prefix="task:"):
 
 
 def alert_checks():
-    """Lire les deux dates ensemble, sans exposer de symbole ni de notification."""
+    """Lire les passages ensemble, sans exposer de symbole ni de notification."""
     records = {'last': None, 'scheduled': None}
-    keys = {'task:alerts': 'last', 'task:auto:alerts': 'scheduled'}
+    keys = {'task:alerts': 'last', 'task:auto:alerts': 'scheduled',
+            'scheduler:alerts:status': 'fallback', 'scheduler:alerts:checked': 'checked'}
     with db.engine.connect() as c:
         rows = c.execute(select(db.cache).where(db.cache.c.key.in_(keys))).mappings()
         for row in rows:
+            if row['key'].startswith('scheduler:'):
+                status = row['payload']
+                if status not in ('ok', 'warning', 'error', 'pending', 'busy', 'recent', 'idle'):
+                    status = 'unknown'
+                if status == 'pending' and time.time() - row['fetched_at'] > 300:
+                    status = 'timeout'
+                records[keys[row['key']]] = dict(at=row['fetched_at'], status=status,
+                    overdue=overdue('alerts', row['fetched_at'], datetime.now(timezone.utc) - timedelta(minutes=10)))
+                continue
             try:
                 payload = json.loads(row['payload'])
             except (TypeError, ValueError):
