@@ -1,3 +1,5 @@
+import { missingBalances } from './dashboard.js'
+
 // Les flux sont signés du point de vue de l’investisseur.
 // Un seul changement de signe garantit une solution unique dans la plage testée.
 function annualReturn(flows) {
@@ -21,9 +23,8 @@ function annualReturn(flows) {
 
 export function performance(items, data, rates = {}) {
   const openings = data.cash.filter(e => e.kind === 'OPEN')
-  const units = new Set(openings.map(e => e.currency))
-  if (!units.size || data.items.some(p => !units.has(p.currency === 'GBX' ? 'GBP' : p.currency)))
-    return { reason: 'Initialise les liquidités de chaque devise détenue.' }
+  if (!openings.length || missingBalances(data).length)
+    return { reason: 'Initialise les liquidités de chaque devise dans chaque portefeuille concerné.' }
   if (data.items.some(p => !p.purchase_date))
     return { reason: 'Renseigne la date de chaque achat pour calculer la performance.' }
   const since = openings.map(e => e.day).sort().at(-1)

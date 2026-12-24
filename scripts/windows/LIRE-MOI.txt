@@ -10,6 +10,11 @@ Garde le ZIP avec une copie de secours pour pouvoir relire ce format plus tard.
 
 2. Activer
 
+Si une version précédente est déjà installée, relance Installer.cmd depuis ce ZIP.
+Quand la console propose de remplacer les paramètres, appuie simplement sur Entrée
+pour les conserver. Lance ensuite Sauvegarder.cmd pour vérifier la nouvelle version.
+La v8 relit les anciennes archives et enregistre aussi les relevés par portefeuille.
+
 Ouvre Installer.cmd. Au premier lancement, l’outil télécharge ses dépendances Python
 et vérifie les fichiers reçus. Il ne crée aucun service cloud.
 
@@ -47,7 +52,7 @@ une copie chiffrée hors du PC. Aucune ancienne copie n’est supprimée automat
 Le Planificateur utilise ta session Windows à 21 h, heure locale. Si ton PC est éteint,
 le rattrapage est prévu à la prochaine ouverture de session ou dès disponibilité.
 Une connexion Internet est nécessaire. Après un échec, trois essais sont prévus à
-15 minutes d’intervalle. La sauvegarde lit les 13 tables du format v7, y compris les
+15 minutes d’intervalle. La sauvegarde lit les 14 tables du format v8, y compris les
 abonnements aux notifications et les caches. Elle exclut les variables de Render.
 Le contenu est relu, déchiffré et restauré en mémoire avant publication du fichier.
 Lors d’une évolution du schéma, mets à jour l’outil avec le dépôt de l’application.

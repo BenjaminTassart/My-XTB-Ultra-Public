@@ -158,54 +158,81 @@ def load_quotes(symbols):
     return dict(zip(symbols, runtime.batch(load, symbols)))
 
 
-def portfolio(currency):
-    items, total, complete = [], 0, True
-    with ledger.lock:
-        positions = ledger.lots()
-        entries = sorted(db.records(db.cash), key=lambda e: e['day'], reverse=True)
-    balances = cash.balances(entries, positions)
-    quotes = load_quotes(p['symbol'] for p in positions if p['quantity'])
-    for p in positions:
-        row = {**p, 'value': None, 'stale': False}
-        try:
-            if not p['quantity']:
-                row.update(value=0, unrealized=0, gain_pct=None)
-                items.append(row)
-                continue
-            result = quotes[p['symbol']]
-            if isinstance(result, ProviderError):
-                row['error'] = result.message
-                complete = False
-                items.append(row)
-                continue
-            q, stale = result
-            if q.get('currency') and q['currency'] != p['currency']:
-                raise ProviderError('reseau', q['source'], 'Devise différente de celle de la position.')
-            gain = float(ledger.decimal(q['price']) * ledger.decimal(p['quantity']) - ledger.decimal(p['remaining_cost']))
-            row.update(unrealized=gain, gain_pct=gain / p['remaining_cost'] * 100 if p['remaining_cost'] else None)
-            value, fx_stale, fx_date = converted(q['price'] * p['quantity'], p['currency'], currency)
-            row.update(**service.quote_info(q), fx_date=fx_date, fx_stale=fx_stale, quote_stale=stale, value=value, price=q['price'], stale=stale or fx_stale)
-            total += value
-        except ProviderError as e:
-            row['error'] = e.message
-            complete = False
-        items.append(row)
+def totals(items, balances, convert):
+    complete = all(p['value'] is not None for p in items)
+    subtotal = sum(p['value'] for p in items if p['value'] is not None)
     cash_total, cash_stale = 0, False
     for unit, amount in balances.items():
         if not amount:
             continue
         try:
-            value, stale, _ = converted(amount, unit, currency)
+            value, stale, _ = convert(amount, unit)
         except ProviderError:
             cash_total = None
             break
         cash_total += value
         cash_stale |= stale
-    return {'cash': entries, 'balances': balances, 'cash_total': cash_total,
-            'cash_stale': cash_stale, 'today': db.today(),
-            'net_value': total + cash_total if complete and cash_total is not None else None,
-            'items': items, 'total': total if complete else None, 'subtotal': total,
-            'complete': complete, 'currency': currency, 'stale': any(p['stale'] for p in items)}
+    return {'balances': balances, 'cash_total': cash_total, 'cash_stale': cash_stale,
+            'net_value': subtotal + cash_total if complete and cash_total is not None else None,
+            'total': subtotal if complete else None, 'subtotal': subtotal,
+            'complete': complete, 'stale': any(p['stale'] for p in items)}
+
+
+def portfolio(currency, portfolio_name=None):
+    with ledger.lock:
+        positions = ledger.lots()
+        entries = sorted(db.records(db.cash), key=lambda e: e['day'], reverse=True)
+    if portfolio_name is not None:
+        positions = [p for p in positions if p['portfolio_name'] == portfolio_name]
+        entries = [e for e in entries if e['portfolio_name'] == portfolio_name]
+    amounts = cash.by_account(entries, positions)
+    quotes = load_quotes(p['symbol'] for p in positions if p['quantity'])
+    rates = {}
+
+    def convert(amount, unit):
+        # Un même taux pour les lots, les soldes individuels et le total.
+        if unit not in rates:
+            try:
+                rates[unit] = converted(1, unit, currency)
+            except ProviderError as exc:
+                rates[unit] = exc
+        if isinstance(rates[unit], ProviderError):
+            raise rates[unit]
+        rate, stale, day = rates[unit]
+        return amount * rate, stale, day
+
+    items, grouped = [], {}
+    for p in positions:
+        row = {**p, 'value': None, 'stale': False}
+        items.append(row)
+        grouped.setdefault(p['portfolio_name'], []).append(row)
+        if not p['quantity']:
+            row.update(value=0, unrealized=0, gain_pct=None)
+            continue
+        try:
+            result = quotes[p['symbol']]
+            if isinstance(result, ProviderError):
+                raise result
+            q, stale = result
+            if q.get('currency') and q['currency'] != p['currency']:
+                raise ProviderError('reseau', q['source'], 'Devise différente de celle de la position.')
+            gain = float(ledger.decimal(q['price']) * ledger.decimal(p['quantity']) - ledger.decimal(p['remaining_cost']))
+            row.update(unrealized=gain, gain_pct=gain / p['remaining_cost'] * 100 if p['remaining_cost'] else None)
+            value, fx_stale, fx_date = convert(q['price'] * p['quantity'], p['currency'])
+            row.update(**service.quote_info(q), fx_date=fx_date, fx_stale=fx_stale, quote_stale=stale,
+                       value=value, price=q['price'], stale=stale or fx_stale)
+        except ProviderError as e:
+            row['error'] = e.message
+
+    wallets = {}
+    for (name, unit), amount in amounts.items():
+        if name is not None:
+            wallets.setdefault(name, {})[unit] = float(amount)
+            grouped.setdefault(name, [])
+    accounts = [dict(portfolio_name=name, **totals(lots, wallets.get(name, {}), convert))
+                for name, lots in grouped.items()]
+    return dict(items=items, cash=entries, currency=currency, today=db.today(), accounts=accounts,
+                **totals(items, cash.combined(amounts), convert))
 
 
 def send_notification(subscription, payload):
@@ -365,8 +392,13 @@ def router(require_code, clean_symbol):
     r = APIRouter(prefix='/api', dependencies=[Depends(require_code)])
 
     @r.get('/portfolio')
-    def get_portfolio(currency: Literal['EUR', 'USD'] = 'EUR'):
-        return portfolio(currency)
+    def get_portfolio(currency: Literal['EUR', 'USD'] = 'EUR', portfolio_name: ledger.PortfolioName | None = None):
+        result = portfolio(currency, portfolio_name)
+        if portfolio_name is None:
+            # Un historique reste consultable après retrait du dernier lot ou solde.
+            with db.engine.connect() as c:
+                result['history_names'] = list(c.scalars(select(db.portfolio_values.c.portfolio_name).distinct()))
+        return result
 
     @r.get('/portfolio/holding/{symbol}')
     def holding(symbol: str):
@@ -402,28 +434,42 @@ def router(require_code, clean_symbol):
     def remove_cash(ident: uuid.UUID):
         return cash.remove(str(ident))
 
+    @r.post('/cash/{ident}/allocate')
+    def allocate_cash(ident: uuid.UUID, body: cash.Allocation):
+        return cash.allocate(str(ident), body)
+
     @r.get('/valuations')
-    def history(currency: Literal['EUR', 'USD'] = 'EUR'):
-        with ledger.lock:
-            rows = [v for v in db.records(db.valuations) if v['currency'] == currency]
-            amounts = {v['day']: v['value'] for v in db.records(db.cash_values)
-                       if v['currency'] == currency}
-            prefix = f'journal:{currency}:'
-            with db.engine.begin() as c:
-                stored = dict(c.execute(select(db.cache.c.key, db.cache.c.payload)
-                              .where(db.cache.c.key.like(prefix + '%'))).all())
-                checks = journal_checks(c, amounts) if amounts else {}
+    def history(currency: Literal['EUR', 'USD'] = 'EUR', portfolio_name: ledger.PortfolioName | None = None):
+        with ledger.lock, db.engine.begin() as c:
+            if portfolio_name is not None:
+                t = db.portfolio_values
+                rows = [dict(v) for v in c.execute(select(t).where(
+                    t.c.currency == currency, t.c.portfolio_name == portfolio_name)).mappings()]
+                amounts = {v['day']: v['cash'] for v in rows if v['cash'] is not None}
+                stored = {v['day']: v.pop('journal') for v in rows}
+            else:
+                rows = [dict(v) for v in c.execute(select(db.valuations)
+                        .where(db.valuations.c.currency == currency)).mappings()]
+                amounts = dict(c.execute(select(db.cash_values.c.day, db.cash_values.c.value)
+                               .where(db.cash_values.c.currency == currency)).all())
+                prefix = f'journal:{currency}:'
+                stored = {key[len(prefix):]: payload for key, payload in c.execute(
+                    select(db.cache.c.key, db.cache.c.payload).where(db.cache.c.key.like(prefix + '%')))}
+            days = [r['day'] for r in rows] if portfolio_name is not None else amounts
+            checks = journal_checks(c, days, portfolio_name) if days else {}
         for row in rows:
-            if row['day'] in amounts:
-                previous = stored.get(prefix + row['day'])
-                row['verified'] = previous == checks[row['day']] if previous else None
-                row['cash'] = amounts[row['day']]
+            day = row['day']
+            if day in checks:
+                previous = stored.get(day)
+                row['verified'] = previous == checks[day] if previous else None
+            if day in amounts:
+                row['cash'] = amounts[day]
                 row['net_value'] = row['value'] + row['cash']
         return {'items': sorted(rows, key=lambda v: v['day'], reverse=True)}
 
     @r.post('/valuations')
-    def snapshot(currency: Literal['EUR', 'USD'] = 'EUR'):
-        return save_snapshot(currency)
+    def snapshot(currency: Literal['EUR', 'USD'] = 'EUR', portfolio_name: ledger.PortfolioName | None = None):
+        return save_snapshot(currency, portfolio_name=portfolio_name)
 
     def save(table, body, ident=None):
         data = body.model_dump()
@@ -578,53 +624,99 @@ def router(require_code, clean_symbol):
     return r
 
 
-def journal_checks(c, days):
-    # Une seule lecture du journal pour toutes les dates, sans appel de marché.
-    events = []
-    for table in (db.positions, db.ledger, db.cash):
-        records = list(c.execute(select(table)).mappings())
-        if table is db.ledger:
-            starts = {e['position_id']: e['day'] for e in records if e['kind'] == 'BUY'}
-        if table is db.positions:
-            # Le classement ne change pas les opérations ni les valorisations consolidées.
-            positions = [{k: v for k, v in row.items() if k != 'portfolio_name'} for row in records]
-            continue
-        for row in records:
-            events.append((row['day'] or '', table.name, row['id'], dict(row)))
-    for row in positions:
-        events.append((starts.get(row['id']) or '', 'positions', row['id'], dict(row)))
-    events.sort(reverse=True)
+def journal_events(c):
+    # Le journal global des anciennes versions ne contenait aucun nom de portefeuille.
+    groups = {None: []}
+    positions = {row['id']: dict(row) for row in c.execute(select(db.positions)).mappings()}
+    starts, openings = {}, {}
+
+    def append(day, table, row, name):
+        event = (day or '', table, row['id'], row)
+        groups[None].append(event)
+        if name is not None:
+            groups.setdefault(name, []).append(event)
+
+    for row in c.execute(select(db.cash)).mappings():
+        event = dict(row)
+        name = event.get('portfolio_name')
+        if name is None:
+            del event['portfolio_name']
+        elif event['kind'] == 'OPEN':
+            openings[name, event['currency']] = event['day']
+        append(event['day'], 'cash', event, name)
+    for row in c.execute(select(db.ledger)).mappings():
+        ident = row['position_id']
+        if row['kind'] == 'BUY':
+            starts[ident] = row['day']
+        append(row['day'], 'ledger', dict(row), positions.get(ident, {}).get('portfolio_name'))
+    for ident, row in positions.items():
+        name = row.pop('portfolio_name')
+        day = starts.get(ident) or ''
+        append(day, 'positions', row, name)
+        unit = 'GBP' if row['currency'] == 'GBX' else row['currency']
+        start = openings.get((name, unit))
+        if start:
+            # Un déplacement ne change le bilan global que si le suivi des espèces diffère.
+            groups[None].append((max(day, start), 'cash_start', ident, start))
+    return groups
+
+
+def fingerprints(events, days):
+    pending = sorted(events, reverse=True)
     digest = hashlib.sha256()
     checks = {}
     for day in sorted(days):
-        while events and events[-1][0] <= day:
-            digest.update(json.dumps(events.pop(), sort_keys=True).encode())
+        while pending and pending[-1][0] <= day:
+            digest.update(json.dumps(pending.pop(), sort_keys=True).encode())
         checks[day] = digest.hexdigest()
     return checks
 
 
-def save_snapshot(currency, automatic=False):
+def journal_checks(c, days, portfolio_name=None):
+    return fingerprints(journal_events(c).get(portfolio_name, []), days)
+
+
+def usable(data):
+    return not data['stale'] and not data['cash_stale'] and data['net_value'] is not None
+
+
+def save_snapshot(currency, automatic=False, portfolio_name=None):
     with ledger.lock:
         day = db.today()
-        data = portfolio(currency)
-        if not data['items'] and not data['cash'] and automatic:
+        data = portfolio(currency, portfolio_name)
+        empty = not data['items'] and not data['cash']
+        if empty and automatic:
             return None
-        if (not data['items'] and not data['cash'] or data['stale'] or data['cash_stale']
-                or data['net_value'] is None or day != db.today()):
+        valid = not empty and usable(data)
+        if day != db.today() or (not valid and not automatic):
             raise HTTPException(409, 'Valorisation vide, incomplète ou périmée.')
         key = dict(day=day, currency=currency)
         with db.engine.begin() as c:
-            marker = f'journal:{currency}:{day}'
-            values = dict(payload=journal_checks(c, [day])[day], fetched_at=time.time())
-            stmt = db.upsert(db.cache).values(key=marker, **values)
-            c.execute(stmt.on_conflict_do_update(index_elements=['key'], set_=values))
-            for table, value in [(db.valuations, data['total']), (db.cash_values, data['cash_total'])]:
-                if table is db.cash_values and not data['cash']:
-                    c.execute(delete(table).where(table.c.day == day, table.c.currency == currency))
+            events = journal_events(c)
+            for account in data['accounts']:
+                if not usable(account):
                     continue
-                stmt = db.upsert(table).values(**key, value=value)
-                c.execute(stmt.on_conflict_do_update(index_elements=['day', 'currency'],
-                                                     set_={'value': value}))
+                name = account['portfolio_name']
+                values = dict(value=account['total'], cash=account['cash_total'] if account['balances'] else None,
+                              journal=fingerprints(events.get(name, []), [day])[day])
+                stmt = db.upsert(db.portfolio_values).values(**key, portfolio_name=name, **values)
+                c.execute(stmt.on_conflict_do_update(index_elements=['portfolio_name', 'currency', 'day'],
+                                                     set_=values))
+            if portfolio_name is None and valid:
+                marker = f'journal:{currency}:{day}'
+                values = dict(payload=fingerprints(events[None], [day])[day], fetched_at=time.time())
+                stmt = db.upsert(db.cache).values(key=marker, **values)
+                c.execute(stmt.on_conflict_do_update(index_elements=['key'], set_=values))
+                for table, value in [(db.valuations, data['total']), (db.cash_values, data['cash_total'])]:
+                    if table is db.cash_values and not data['cash']:
+                        c.execute(delete(table).where(table.c.day == day, table.c.currency == currency))
+                        continue
+                    stmt = db.upsert(table).values(**key, value=value)
+                    c.execute(stmt.on_conflict_do_update(index_elements=['day', 'currency'],
+                                                         set_={'value': value}))
+        # Un autre portefeuille incomplet ne bloque pas les relevés individuels fiables.
+        if not valid:
+            raise HTTPException(409, 'Valorisation globale incomplète ou périmée.')
         return dict(key, value=data['total'])
 
 

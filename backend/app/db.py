@@ -50,6 +50,9 @@ def init():
         metadata.create_all(conn)
         if 'portfolio_name' not in {col['name'] for col in inspect(conn).get_columns('positions')}:
             conn.exec_driver_sql("ALTER TABLE positions ADD COLUMN portfolio_name VARCHAR(48) NOT NULL DEFAULT 'Principal'")
+        # Les montants antérieurs à la v8 sont communs, sans attribution implicite.
+        if 'portfolio_name' not in {col['name'] for col in inspect(conn).get_columns('cash')}:
+            conn.exec_driver_sql("ALTER TABLE cash ADD COLUMN portfolio_name VARCHAR(48)")
         columns = {col['name'] for col in inspect(conn).get_columns('alerts')}
         # Les alertes antérieures restent à usage unique, même si déjà déclenchées.
         if 'recurring' not in columns:
@@ -203,6 +206,7 @@ valuations = Table('valuations', metadata,
     Column('value', Float, nullable=False))
 
 cash = Table('cash', metadata,
+    Column('portfolio_name', String(48)),
     Column('id', String(36), primary_key=True),
     Column('day', String(10), nullable=False),
     Column('currency', String(3), nullable=False),
@@ -213,3 +217,11 @@ cash_values = Table('cash_values', metadata,
     Column('day', String(10), primary_key=True),
     Column('currency', String(3), primary_key=True),
     Column('value', Float, nullable=False))
+
+portfolio_values = Table('portfolio_values', metadata,
+    Column('portfolio_name', String(48), primary_key=True),
+    Column('currency', String(3), primary_key=True),
+    Column('day', String(10), primary_key=True),
+    Column('value', Float, nullable=False),
+    Column('cash', Float),
+    Column('journal', String(64), nullable=False))

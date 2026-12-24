@@ -28,7 +28,7 @@ def read_snapshot(engine):
                     conn.exec_driver_sql('BEGIN')
             tables = {table.name: [dict(r) for r in conn.execute(select(table)).mappings()]
                       for table in db.metadata.sorted_tables}
-    return {'format': 'my-xtb-ultra-full-backup', 'version': 7,
+    return {'format': 'my-xtb-ultra-full-backup', 'version': 8,
             'created_at': datetime.now(timezone.utc).isoformat(), 'tables': tables}
 
 

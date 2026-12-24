@@ -78,7 +78,7 @@ def fake_http(monkeypatch):
     monkeypatch.setattr(providers.requests, "get", fake_get)
     db.init()
     with db.engine.begin() as c:
-        for t in (db.favorites, db.cache, db.usage, db.cash, db.cash_values, db.ledger, db.valuations, db.positions, db.alert_events, db.alerts, db.subscriptions, db.deliveries, db.screener):
+        for t in (db.favorites, db.cache, db.usage, db.cash, db.cash_values, db.portfolio_values, db.ledger, db.valuations, db.positions, db.alert_events, db.alerts, db.subscriptions, db.deliveries, db.screener):
             c.execute(t.delete())
 
 

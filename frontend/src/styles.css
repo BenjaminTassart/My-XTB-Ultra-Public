@@ -308,7 +308,8 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .breakdown small { color: var(--muted); }
 .portfolio-nav, .account-filter { display: flex; align-items: center; gap: 8px; }
 .portfolio-nav { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
-.account-filter select { flex: 1; background-color: var(--surface); width: auto; }
+.account-filter { margin-bottom: 16px; }
+.account-filter select { min-width: 0; flex: 1; background-color: var(--surface); width: auto; }
 .tabs { display: flex; width: 100%; }
 .summary-controls { display: flex; gap: 8px; align-items: center; }
 .tabs button { font-weight: 500; }

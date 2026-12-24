@@ -6,7 +6,7 @@ import Cash from '../components/Cash.jsx'
 import { Allocation, Calendar } from '../components/Overview.jsx'
 import { Ledger, History, ImportPurchases } from '../components/Ledger.jsx'
 import QuoteInfo from '../components/QuoteInfo.jsx'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { useDisplayCurrency } from '../currency.js'
 import CurrencyToggle from '../components/CurrencyToggle.jsx'
@@ -17,7 +17,7 @@ import { money, quantity, signedPct, trend } from '../format.js'
 
 import TradeForm, { empty } from '../components/TradeForm.jsx'
 
-import { accountOf, portfolioHoldings } from '../dashboard.js'
+import { accountOf, missingBalances, portfolioNames, portfolioView } from '../dashboard.js'
 
 function Destination({ names, value, onChange, disabled }) {
   const [creating, setCreating] = useState(false)
@@ -36,16 +36,16 @@ function Destination({ names, value, onChange, disabled }) {
   </div>
 }
 
-function AccountFilter({ names, filter, onSelect, dividends = false }) {
+function AccountFilter({ names, filter, onSelect }) {
   return <div className="account-filter">
-    <select aria-label={dividends ? 'Filtrer les dividendes' : 'Filtrer les positions'}
+    <select aria-label="Portefeuille affiché"
       value={filter} onChange={e => onSelect(e.target.value)}>
       <option value="">Tous les portefeuilles</option>
       {names.map(name => <option key={name}>{name}</option>)}
     </select>
-    <InfoTip title={dividends ? 'Dividendes par portefeuille' : 'Valeurs et gains par lot'}>
-      <p>Le filtre sélectionne les positions, leur répartition et leurs dividendes. Le total en haut, les alertes, les liquidités et l’historique restent communs.</p>
-      {!dividends && <p>Chaque ligne représente un achat. Le gain latent est exprimé dans la devise du titre, frais d’achat déduits, hors dividendes et effet du change. Ouvre un lot pour le déplacer ou consulter son journal.</p>}
+    <InfoTip title="Sélection du portefeuille">
+      <p>La sélection s’applique au total, aux titres, aux liquidités, aux dividendes et à l’historique. Les alertes sont communes.</p>
+      <p>Le gain latent de chaque lot inclut ses frais d’achat et exclut le change et les dividendes. Ouvre le lot pour consulter son journal ou le déplacer.</p>
     </InfoTip>
   </div>
 }
@@ -101,6 +101,7 @@ const additions = [
 
 function Summary({ data, reload, busy }) {
   const withCash = data.cash.length > 0
+  const missing = withCash ? missingBalances(data) : []
   const incomplete = !data.complete || (withCash && data.cash_total == null)
   return <section className="portfolio-total">
     <div className="head-row">
@@ -115,6 +116,7 @@ function Summary({ data, reload, busy }) {
       <div><small>{data.complete ? 'Titres' : 'Titres valorisés'}</small><strong>{money(data.total ?? data.subtotal, data.currency)}</strong></div>
       <div><small>Liquidités suivies</small><strong>{money(data.cash_total, data.currency)}</strong></div>
     </div>}
+    {missing.length > 0 && <p className="warning">Liquidités non suivies pour {missing.join(', ')}.</p>}
     {!data.complete && <p className="warning">Les positions sans cours ou sans taux de change sont exclues.</p>}
     {withCash && data.cash_total == null && <p className="warning">Conversion des liquidités indisponible.</p>}
     {data.stale && <p className="warning">Estimation avec des cours ou taux périmés.</p>}
@@ -122,7 +124,7 @@ function Summary({ data, reload, busy }) {
   </section>
 }
 
-function Positions({ data, names, filter, onSelect, onOpen, onAdd }) {
+function Positions({ data, onOpen, onAdd }) {
   const [catalog, setCatalog] = useState({})
   useEffect(() => {
     let active = true
@@ -132,13 +134,8 @@ function Positions({ data, names, filter, onSelect, onOpen, onAdd }) {
     return () => { active = false }
   }, [])
   if (!data.items.length) return <Empty action="Ajouter une position" onClick={onAdd}>Aucune position enregistrée.</Empty>
-  const holdings = portfolioHoldings(data, filter)
-  const lots = holdings.items
+  const lots = data.items
   return <>
-    <AccountFilter names={names} filter={filter} onSelect={onSelect} />
-    {filter && <div><strong>Valeur des titres · {holdings.complete
-      ? money(holdings.total, data.currency) : 'Indisponible'}</strong>
-      {holdings.stale && <small className="warning"> · Données périmées</small>}</div>}
     <div className="list card positions">
       {lots.map(p => <ListRow key={p.id} onClick={() => onOpen(p)}
         icon={<Logo src={p.logo} label={p.symbol} />} title={p.name || catalog[p.symbol]?.name || p.symbol}
@@ -150,7 +147,7 @@ function Positions({ data, names, filter, onSelect, onOpen, onAdd }) {
         {p.fx_stale && <small className="warning">Taux périmé</small>}
       </ListRow>)}
     </div>
-    {holdings.complete && holdings.total > 0 && <Section><Allocation key={filter} data={holdings} /></Section>}
+    {data.complete && data.total > 0 && <Section><Allocation data={data} /></Section>}
   </>
 }
 
@@ -228,13 +225,14 @@ export default function Portfolio({ intent }) {
     api.request('/alerts').then(a => { if (active) setAlerts(a) }).catch(failed)
     return () => { active = false }
   }, [currency, revision])
-  const names = [...new Set((data?.items || []).map(accountOf))].sort((a, b) => a.localeCompare(b, 'fr'))
+  const names = portfolioNames(data)
   const selected = names.includes(filter) ? filter : ''
   const forNewLot = panel?.type === 'edit' && panel.form.kind === 'positions' && panel.form.id == null
   const importing = panel?.type === 'csv' || panel?.type === 'xtb'
   const destination = panel?.destination ?? (selected || 'Principal')
   const target = destination.trim().replace(/\s+/gu, ' ')
-  const dividendLots = data && tab === 'activity' ? portfolioHoldings(data, selected).items : []
+  const view = useMemo(() => portfolioView(data, selected), [data, selected])
+  const legacyUnits = data?.cash.filter(e => !e.portfolio_name && e.kind === 'OPEN').map(e => e.currency) || []
   const open = next => { setError(''); setMessage(''); setPanel(next) }
   const close = () => { setPanel(null); setError('') }
   const reload = () => { close(); setRevision(v => v + 1) }
@@ -244,12 +242,18 @@ export default function Portfolio({ intent }) {
     try { await work() } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   function assign(id, name) {
-    action(async () => {
+    const work = async () => {
       const result = await api.request('/positions/' + id + '/portfolio', { method: 'PUT', body: { name } })
-      setData(prev => ({ ...prev, items: prev.items.map(p => p.id === id ? { ...p, ...result } : p) }))
       setFilter(result.portfolio_name)
-      close()
-    })
+      reload()
+    }
+    const lot = data.items.find(p => p.id === id)
+    const unit = lot.currency === 'GBX' ? 'GBP' : lot.currency
+    if (data.cash.some(e => e.currency === unit && e.portfolio_name &&
+        [accountOf(lot), name.trim().replace(/\s+/gu, ' ')].includes(e.portfolio_name))) {
+      ask({ title: 'Déplacer le lot ' + lot.symbol + ' ?', label: 'Déplacer', work,
+        detail: <p>Le journal de ce lot passera de {accountOf(lot)} à {name}. Les soldes en {unit} seront recalculés. Les dépôts et retraits resteront à leur place. Certains anciens relevés pourront être signalés comme modifiés.</p> })
+    } else action(work)
   }
   function remove(kind, item) {
     const lot = kind === 'positions'
@@ -296,32 +300,38 @@ export default function Portfolio({ intent }) {
     {loadError && <div className="banner" role="alert">{loadError}<button className="chip" onClick={reload}>Réessayer</button></div>}
     {!panel && feedback}
     {message && <div className="banner" role="status" ref={feedbackRef}>{message}</div>}
-    {selected && <small className="muted">Bilan de tous les portefeuilles</small>}
-    {data ? <Summary data={data} busy={busy} reload={reload} /> : !loadError && <Skeleton label="Chargement du portefeuille…" />}
+    {names.length > 0 && <AccountFilter names={names} filter={selected} onSelect={setFilter} />}
+    {view && selected && !view.items.length && !view.cash.length
+      ? <p className="muted">Aucun avoir suivi. Les anciens relevés sont disponibles dans Activité.</p>
+      : view ? <Summary data={view} busy={busy} reload={reload} /> : !loadError && <Skeleton label="Chargement du portefeuille…" />}
+    {!!legacyUnits.length && <div className="banner">
+      Les soldes communs en {legacyUnits.join(', ')} figurent uniquement dans le total général.
+      <button className="chip" onClick={() => open({ type: 'cash' })}>Répartir les liquidités</button>
+    </div>}
     <div className="portfolio-nav">
       <SegmentedControl options={tabs} label="Rubriques du portefeuille" value={tab} onChange={setTab} className="tabs" />
     </div>
     <div className="stack">
-      {tab === 'positions' && data && <Positions data={data} names={names} filter={selected} onSelect={setFilter}
+      {tab === 'positions' && view && <Positions key={selected} data={view}
         onOpen={lot => open({ type: 'lot', lot })} onAdd={() => edit('positions')} />}
+      {tab === 'alerts' && selected && <small className="muted">Alertes de tous les portefeuilles</small>}
       {tab === 'alerts' && (alerts ? <Alerts alerts={alerts.items} adaptive={alerts.adaptive} busy={busy} onCheck={check}
         onAdd={() => edit('alerts')} onEdit={a => edit('alerts', a)} onRemove={a => remove('alerts', a)} /> : !loadError && <Skeleton />)}
-      {tab === 'activity' && data && <>
-        <History key={currency} currency={currency} data={data} busy={busy} action={action}
+      {tab === 'activity' && view && <>
+        <History key={currency + ':' + selected} selected={selected} currency={currency} data={view} busy={busy} action={action}
           initiallyOpen={intent === 'activity'} onAdd={() => edit('positions')} />
-        <div className="card list"><ListRow title="Liquidités" subtitle={data.cash.length ? money(data.cash_total, currency) : 'Renseigner un solde'}
+        <div className="card list"><ListRow title="Liquidités" subtitle={view.cash.length ? money(view.cash_total, currency) : 'Renseigner un solde'}
           end={<Icon name="arrow" />} onClick={() => open({ type: 'cash' })} /></div>
-        {!!data.items.length && <>
+        {!!view.items.length && <>
           <h2>Dividendes</h2>
-          <AccountFilter names={names} filter={selected} onSelect={setFilter} dividends />
-          <Calendar items={dividendLots} />
-          <DividendForecast key={selected} items={dividendLots} today={data.today || new Date().toISOString().slice(0, 10)} />
+          <Calendar items={view.items} />
+          <DividendForecast key={selected} items={view.items} today={view.today || new Date().toISOString().slice(0, 10)} />
         </>}
       </>}
     </div>
     {panel && <Sheet title={panelTitle} onClose={close} busy={busy} key={panel.type}>
       {feedback}
-      {(forNewLot || importing) && <Destination names={names} value={destination} disabled={busy}
+      {(forNewLot || importing || panel.type === 'cash') && <Destination names={names} value={destination} disabled={busy}
         onChange={value => setPanel(prev => ({ ...prev, destination: value }))} />}
       {panel.type === 'add' && additions.map(([kind, label, icon]) =>
         <ListRow title={label} key={kind} icon={<Icon name={icon} />} end={<Icon name="arrow" />}
@@ -333,7 +343,8 @@ export default function Portfolio({ intent }) {
         setMessage(conversion || 'Enregistrement effectué.')
         reload()
       }} />}
-      {panel.type === 'cash' && <Cash {...props} data={data} />}
+      {panel.type === 'cash' && <Cash {...props} data={data} destination={target} names={names}
+        onSaved={() => { setFilter(target); reload() }} />}
       {panel.type === 'csv' && <ImportPurchases {...props} destination={target} reload={afterImport} notify={setMessage} />}
       {panel.type === 'xtb' && <XtbImport {...props} destination={target} reload={afterImport} notify={setMessage} />}
     </Sheet>}

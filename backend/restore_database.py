@@ -10,10 +10,12 @@ from app import db
 def _load(source):
     data = json.loads(source if isinstance(source, bytes) else Path(source).read_text(encoding='utf-8'))
     if (not isinstance(data, dict) or data.get('format') != 'my-xtb-ultra-full-backup'
-            or type(data.get('version')) is not int or not 1 <= data['version'] <= 7
+            or type(data.get('version')) is not int or not 1 <= data['version'] <= 8
             or not isinstance(data.get('tables'), dict)):
         raise ValueError('Format ou version de sauvegarde incompatible.')
     tables = {t.name: t for t in db.metadata.sorted_tables}
+    if data['version'] < 8:
+        data['tables'].setdefault('portfolio_values', [])
     if data.get('version') in (1, 2, 3, 4):
         data['tables'].setdefault('alert_events', [])
     if data.get('version') in (1, 2):
@@ -25,6 +27,10 @@ def _load(source):
         raise ValueError('Format ou version de sauvegarde incompatible.')
     for name, table in tables.items():
         rows = data['tables'][name]
+        if name == 'cash' and data['version'] < 8 and isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict):
+                    row['portfolio_name'] = None
         if name == 'positions' and data['version'] < 7 and isinstance(rows, list):
             for row in rows:
                 if isinstance(row, dict):
