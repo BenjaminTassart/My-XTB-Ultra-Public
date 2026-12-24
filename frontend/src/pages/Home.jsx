@@ -1,4 +1,4 @@
-import { Section, ListRow, Skeleton } from '../components/UI.jsx'
+import { Empty, Section, ListRow, Skeleton } from '../components/UI.jsx'
 import { alertCondition } from '../percentageAlert.js'
 import { Balance } from '../components/Overview.jsx'
 import { orderKey } from '../dashboard.js'
@@ -38,7 +38,7 @@ function Panel({ path, children }) {
     <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>
   </div>
   if (!items) return <Skeleton />
-  return children(items)
+  return children(items, () => { setItems(null); retry(v => v + 1) })
 }
 
 
@@ -70,9 +70,9 @@ function Favorites({ items, onOpen, search }) {
     <div className="head-row">
       <h2>Favoris</h2>
       {items.length > 1 && <button className="link" onClick={() => edit(!editing)}>{editing ? 'Terminer' : 'Réorganiser'}</button>}
-      <button className="link" onClick={search}>+ Ajouter</button>
+      {items.length > 0 && <button className="link" onClick={search}>+ Ajouter</button>}
     </div>
-    {!items.length && <p className="muted">Ajoute un titre depuis sa fiche pour suivre son cours ici.</p>}
+    {!items.length && <Empty action="Rechercher un titre" onClick={search}>Ajoute un favori depuis sa fiche pour suivre son cours ici.</Empty>}
     {editing && <small className="muted">Ordre enregistré sur cet appareil.</small>}
     {failed && <p role="alert">Impossible de mémoriser cet ordre.</p>}
     {sorted.map((f, i) => editing ? <div className="detail" key={f.symbol}>
@@ -93,30 +93,32 @@ export default function Home({ version, onOpen, go }) {
     </header>
     <div className="dashboard">
       <Section className="hero" title="Valorisation" actions={<button className="link" onClick={() => go('portfolio')}>Portefeuille</button>}>
-        <Panel key={currency} path={'/valuations?currency=' + currency}>{items => <Balance items={items} currency={currency}/>}</Panel>
+        <Panel key={currency} path={'/valuations?currency=' + currency}>{items =>
+          <Balance items={items} currency={currency} onStart={() => go('portfolio', 'activity')} />}</Panel>
       </Section>
       <Section title="Alertes de prix" actions={<button className="link" onClick={() => go('portfolio', 'alerts')}>Gérer</button>}>
-        <Panel path="/alerts">{items => <>
+        <Panel path="/alerts">{items => items.length ? <>
           <div className="counts">
             <div><strong>{items.filter(a => !a.triggered_at).length}</strong>En attente</div>
             <div><strong>{items.filter(a => a.triggered_at).length}</strong>Déclenchées</div>
           </div>
-          {!items.length && <p className="muted">Choisis un seuil sur la fiche d’un titre pour créer ta première alerte.</p>}
           {items.slice(0, 3).map(a => <button className="detail" key={a.id} onClick={() => onOpen(a.symbol)}>
             <b>{a.symbol}</b><span>{alertCondition(a)}</span>
             <small className={a.triggered_at ? '' : 'muted'}>{a.triggered_at ? 'Atteint' : 'En attente'}</small>
           </button>)}
-        </>}</Panel>
+        </> : <Empty action="Créer une alerte" onClick={() => go('portfolio', { kind: 'alerts' })}>
+          Choisis le seuil de prix ou de variation à surveiller.
+        </Empty>}</Panel>
       </Section>
       <Section className="watch">
         <Panel key={version} path="/favorites">{items => <Favorites items={items} onOpen={onOpen} search={() => go('search')} />}</Panel>
       </Section>
       <Section className="news" title="Actualités">
-        <Panel path="/news">{items => items.length ? items.map(n =>
+        <Panel path="/news">{(items, refresh) => items.length ? items.map(n =>
           <a key={n.link} href={n.link} target="_blank" rel="noopener noreferrer">
             <div className="news-title">{n.title}</div>
             <div className="news-meta">{[n.source, timeAgo(n.ts)].filter(Boolean).join(' · ')}</div>
-          </a>) : <p className="muted">Aucune actualité pour le moment.</p>}</Panel>
+          </a>) : <Empty action="Actualiser les actualités" onClick={refresh}>Aucune actualité pour le moment.</Empty>}</Panel>
       </Section>
     </div>
   </>

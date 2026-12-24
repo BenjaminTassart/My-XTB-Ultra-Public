@@ -227,7 +227,17 @@ def references(browser, width, height, theme):
         if screen == "recherche":
             page.get_by_role("button", name="Technologie").wait_for()
             page.locator(".search-results").get_by_text("LVMH").wait_for()
+        if screen == "parametres":
+            page.locator(".settings .skeleton").wait_for(state="detached")
+            if width == 390:
+                logout = page.get_by_role("button", name="Se déconnecter").bounding_box()
+                assert logout["y"] + logout["height"] <= page.locator("nav").bounding_box()["y"]
         visual(page, screen, theme)
+        if screen == "parametres":
+            page.locator("summary").filter(has_text="Avancé").click()
+            page.get_by_text("Quotas du jour").wait_for()
+            page.get_by_text("5 / 40", exact=True).wait_for()
+            visual(page, "avance", theme)
     page.close()
 
 
@@ -308,6 +318,210 @@ def interactions(browser):
         return rect.top >= sheet.querySelector('.sheet-top').getBoundingClientRect().bottom &&
             rect.bottom <= sheet.getBoundingClientRect().bottom
     }""")
+    page.close()
+
+
+def first_visit(browser):
+    """Serveur lent, premières actions et chargement à la demande des paramètres."""
+    page = browser.new_page(viewport={"width": 390, "height": 844}, service_workers="block",
+                            color_scheme="dark", reduced_motion="reduce")
+    page.set_default_timeout(6000)
+    delayed, calls, errors = [], [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.clock.install()
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        calls.append(path)
+        if path == "/api/auth/check":
+            if calls.count(path) == 1:
+                return delayed.append(route)
+            return route.fulfill(json={"ok": True})
+        if path == "/api/portfolio":
+            return route.fulfill(json=dict(items=[], total=0, complete=True, currency="EUR",
+                                           cash=[], balances={}, net_value=0, cash_total=0))
+        if path == "/api/quota":
+            if calls.count(path) == 1:
+                return route.fulfill(status=503, json={"detail": "Compteurs indisponibles"})
+            return route.fulfill(json=dict(providers=[
+                dict(name="FMP", provider="fmp", used=250, limit=250, exhausted=True,
+                     reset_at="2026-01-03T00:00:00+00:00")],
+                automated_tasks={"screener": dict(status="deferred", at=1700000000, overdue=True)}))
+        if path == "/api/screener/refresh":
+            return route.fulfill(json=dict(updated=1, attempted=1, calls=2, warnings=[]))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_text("Connexion en cours…").wait_for()
+    page.clock.fast_forward(3500)
+    page.get_by_text("Le serveur Render se réveille", exact=False).wait_for()
+    delayed.pop().fulfill(status=503, json={})
+    page.get_by_role("button", name="Réessayer").click()
+    page.get_by_text("Ouvrir l’historique").click()
+    page.get_by_text("Aucun relevé en EUR", exact=False).wait_for()
+    page.get_by_text("Ajouter une position", exact=True).click()
+    page.get_by_label("Symbole", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    page.locator("nav").get_by_text("Accueil").click()
+    page.get_by_text("Créer une alerte", exact=True).click()
+    page.get_by_role("dialog", name="Ajouter une alerte").wait_for()
+    page.keyboard.press("Escape")
+    page.locator("nav").get_by_text("Accueil").click()
+    page.get_by_text("Rechercher un titre").click()
+    page.get_by_role("searchbox").wait_for()
+    page.locator("nav").get_by_text("Paramètres").click()
+    settings = page.locator(".settings")
+    settings.get_by_role("button", name="Clair").click()
+    assert page.locator("html").get_attribute("data-theme") == "light"
+    settings.get_by_role("button", name="Système").click()
+    assert page.locator("html").get_attribute("data-theme") == "dark"
+    assert page.evaluate("localStorage.getItem('xtb_theme')") == "system"
+    assert "/api/quota" not in calls
+    assert not settings.get_by_text("Santé des traitements").is_visible()
+    settings.locator("summary").filter(has_text="Avancé").click()
+    settings.get_by_text("Compteurs indisponibles").wait_for()
+    settings.get_by_text("Actualiser les états et les compteurs").click()
+    settings.get_by_text("250 / 250").wait_for()
+    settings.get_by_text("Reporté au prochain budget UTC", exact=False).wait_for()
+    settings.get_by_text("Aucun appel enregistré depuis", exact=False).wait_for()
+    settings.get_by_text("Actualiser jusqu’à 5 titres").click()
+    settings.get_by_text("1 titre(s) actualisé(s)", exact=False).wait_for()
+    settings.get_by_text("250 / 250").wait_for()
+    assert calls.count("/api/screener/refresh") == 1 and calls.count("/api/quota") == 3
+    settings.locator("summary").filter(has_text="Avancé").click()
+    assert not settings.get_by_text("Quotas du jour").is_visible()
+    settings.get_by_text("Supprimer des données…").click()
+    submit = page.get_by_text("Confirmer la suppression")
+    assert submit.is_disabled()
+    page.get_by_label("Saisir SUPPRIMER").fill("SUPPRIMER")
+    assert submit.is_enabled()
+    page.get_by_label("Données à supprimer").select_option("positions")
+    assert submit.is_disabled()
+    page.get_by_role("button", name="Annuler").click()
+    assert "/api/data/delete" not in calls
+    assert not errors, errors
+    page.close()
+
+
+def xtb_example():
+    """Un classeur minimal à deux lots fictifs, sans dépendance de test externe."""
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    rows = [
+        ["Position", "Symbol", "Type", "Volume", "Open time", "Open price", "Commission"],
+        ["100", "MC.FR", "Buy", "1", "2026-01-02", "600", "0"],
+        ["101", "RUI.FR", "Buy", "2", "2026-01-03", "30", "1"],
+    ]
+    content = BytesIO()
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    with ZipFile(content, "w") as archive:
+        archive.writestr("xl/workbook.xml", f'<workbook xmlns:r="{rel}"><sheets>'
+                         '<sheet name="Open Positions" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        archive.writestr("xl/_rels/workbook.xml.rels", f'<Relationships><Relationship Id="rId1" '
+                         f'Type="{rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+        sheet = ""
+        for i, row in enumerate(rows, 1):
+            cells = "".join(f'<c r="{col}{i}" t="inlineStr"><is><t>{v}</t></is></c>'
+                            for col, v in zip("ABCDEFG", row))
+            sheet += f'<row r="{i}">{cells}</row>'
+        archive.writestr("xl/worksheets/sheet1.xml", f'<worksheet><sheetData>{sheet}</sheetData></worksheet>')
+    return content.getvalue()
+
+
+def confirmations(browser):
+    """Annuler doit préserver le panneau et la saisie sans aucune écriture."""
+    page = browser.new_page(viewport={"width": 320, "height": 568}, service_workers="block", reduced_motion="reduce")
+    page.set_default_timeout(5000)
+    errors, writes = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/api/**", dashboard_fixture(page, visual_mode=True))
+
+    def capture(route):
+        req = route.request
+        if req.method == "GET":
+            return route.fallback()
+        writes.append((req.method, urlparse(req.url).path, req.post_data_json))
+        return route.fulfill(json={"imported": 1, "skipped": 0, "created": 1, "sold": 0})
+
+    page.route("**/api/**", capture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
+    confirm = page.locator(".confirmation")
+    lot = page.locator(".positions .row").filter(has_text="MC.PA")
+    lot.click()
+    delete = page.get_by_role("button", name="Supprimer", exact=True)
+    delete.click()
+    confirm.get_by_text("Supprimer le lot MC.PA ?").wait_for()
+    assert "Principal" in confirm.inner_text()
+    assert confirm.evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.keyboard.press("Escape")
+    confirm.wait_for(state="detached")
+    assert delete.evaluate("el => el === document.activeElement")
+    page.get_by_text("Opérations (1)").click()
+    page.get_by_text("Retirer", exact=True).click()
+    assert "Dividende" in confirm.inner_text() and "MC.PA" in confirm.inner_text()
+    confirm.get_by_text("Annuler").click()
+    assert not writes
+    page.get_by_text("Retirer", exact=True).click()
+    confirm.get_by_text("Retirer", exact=True).click()
+    page.locator("dialog").wait_for(state="detached")
+    assert writes == [("DELETE", "/api/positions/0/movements/0", None)]
+
+    lot.click()
+    delete.click()
+    confirm.get_by_text("Supprimer", exact=True).click()
+    page.get_by_text("Lot MC.PA supprimé.").wait_for()
+    assert writes[-1][:2] == ("DELETE", "/api/positions/0")
+    page.get_by_role("button", name="Alertes", exact=True).click()
+    delete.click()
+    assert "MC.PA ≥ 650 EUR" in confirm.inner_text()
+    confirm.get_by_text("Supprimer", exact=True).click()
+    page.get_by_text("Alerte MC.PA supprimée.").wait_for()
+    assert writes[-1][:2] == ("DELETE", "/api/alerts/1")
+    page.get_by_role("button", name="Activité").click()
+    page.get_by_role("button", name="Liquidités").click()
+    delete.click()
+    assert "Solde initial" in confirm.inner_text() and "100,00" in confirm.inner_text()
+    confirm.get_by_text("Supprimer", exact=True).click()
+    page.locator("dialog").wait_for(state="detached")
+    assert writes[-1][:2] == ("DELETE", "/api/cash/1")
+
+    add = page.get_by_role("button", name="Ajouter", exact=True)
+    add.click()
+    page.get_by_text("Importer des achats CSV").click()
+    upload = page.get_by_label("Fichier CSV")
+    csv = {"name": "achats.csv", "mimeType": "text/csv",
+           "buffer": b"date;symbol;quantity;price;currency;fees\n2026-01-01;ABC;2;1,5;EUR;0"}
+    upload.set_input_files(csv)
+    confirm.get_by_text("achats.csv").wait_for()
+    assert "ABC" in confirm.inner_text()
+    confirm.get_by_text("Annuler").click()
+    assert len(writes) == 4
+    upload.set_input_files(csv)
+    confirm.get_by_text("Importer", exact=True).click()
+    page.get_by_text("1 achat(s) importé(s)", exact=False).wait_for()
+    assert writes[-1][:2] == ("POST", "/api/positions/import")
+    assert writes[-1][2]["rows"][0]["entry_price"] == "1.5"
+
+    add.click()
+    page.get_by_text("Importer un relevé XTB", exact=False).click()
+    page.get_by_label("Historique Excel XTB").set_input_files({
+        "name": "releve.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "buffer": xtb_example()})
+    check = page.get_by_role("checkbox", name="RUI.PA", exact=False)
+    check.check()
+    selection = page.get_by_text("Importer la sélection (1/50)")
+    selection.click()
+    confirm.get_by_text("releve.xlsx").wait_for()
+    confirm.get_by_text("Annuler").click()
+    assert check.is_checked() and len(writes) == 5
+    selection.click()
+    confirm.get_by_text("Importer", exact=True).click()
+    page.locator("dialog").wait_for(state="detached")
+    assert len(writes) == 6 and writes[-1][:2] == ("POST", "/api/positions/import-xtb")
+    assert [r["reference"] for r in writes[-1][2]["rows"]] == ["101"]
+    assert not errors, errors
     page.close()
 
 
@@ -524,6 +738,8 @@ if __name__ == "__main__":
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactions(browser)
+        confirmations(browser)
+        first_visit(browser)
         for width in (320, 390, 1280):
             benchmark(browser, width)
             check(browser, width)

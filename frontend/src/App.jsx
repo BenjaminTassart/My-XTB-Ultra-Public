@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api } from './api.js'
 import Nav from './components/Nav.jsx'
 import LoginGate from './components/LoginGate.jsx'
+import { Skeleton } from './components/UI.jsx'
 import StockSheet from './components/StockSheet.jsx'
 import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
@@ -11,6 +12,24 @@ import Settings from './pages/Settings.jsx'
 function currentTab() {
   const tab = new URLSearchParams(location.search).get('tab')
   return ['portfolio', 'search', 'settings'].includes(tab) ? tab : 'home'
+}
+
+function Connecting() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 3000)
+    return () => clearTimeout(timer)
+  }, [])
+  return <div className="center">
+    <div className="login">
+      <img width="64" height="64" src="/icon.svg" alt="" />
+      <h1>My XTB Ultra</h1>
+      <p className="muted" role="status">{slow
+        ? 'Le serveur Render se réveille peut-être. La connexion continue, tu peux laisser cette page ouverte.'
+        : 'Connexion en cours…'}</p>
+      <Skeleton label="Vérification de la session…" />
+    </div>
+  </div>
 }
 
 export default function App() {
@@ -77,13 +96,13 @@ export default function App() {
     }
   }, [])
 
-  if (auth === 'checking') return <div className="center muted">Connexion…</div>
+  if (auth === 'checking') return <Connecting />
   if (auth === 'down') {
     return (
       <div className="center">
         <div className="login">
           <h1>My XTB Ultra</h1>
-          <p className="muted">Le serveur ne répond pas. Il se réveille peut-être (jusqu'à une minute sur l'offre gratuite).</p>
+          <p role="alert">Le serveur ne répond pas. Vérifie ta connexion et réessaie dans un instant.</p>
           <button className="btn primary" onClick={() => check()}>Réessayer</button>
         </div>
       </div>

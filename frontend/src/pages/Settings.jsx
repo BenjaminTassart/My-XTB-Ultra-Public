@@ -1,94 +1,129 @@
-import SearchSettings from '../components/SearchSettings.jsx'
 import React, { useEffect, useState } from 'react'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import DataSettings from '../components/DataSettings.jsx'
+import SearchSettings from '../components/SearchSettings.jsx'
+import { InfoTip, Section, SegmentedControl, Skeleton } from '../components/UI.jsx'
 import { getTheme, setTheme } from '../theme.js'
 import { api } from '../api.js'
+
+const taskNames = {
+  alerts: 'Vérification des alertes',
+  screener: 'Actualisation de la recherche',
+  valuation: 'Valorisation quotidienne',
+}
+const states = { deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
+const localTime = seconds => new Date(seconds * 1000).toLocaleString('fr-FR')
+
+function lastRun(task) {
+  return task ? (states[task.status] || 'État inconnu') + ' · ' + localTime(task.at) : 'Aucune exécution enregistrée'
+}
+
+function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
+  return <Section plain title="Santé des traitements">
+    {Object.entries(taskNames).map(([id, name]) => {
+      const auto = automated[id]
+      const counts = auto?.counts
+      return <div key={id} className="task">
+        <strong>{name}</strong>
+        <p>{lastRun(tasks[id])}</p>
+        <p className="muted">Dernier passage planifié · {lastRun(auto)}</p>
+        {auto?.overdue && <p className="warning">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).</p>}
+        {counts?.attempted != null && <p className="muted">
+          {counts.updated} titre(s) actualisé(s) sur {counts.attempted} · {counts.denied} refus · {counts.calls} appel(s) FMP
+          {counts.remaining != null && ' · ' + counts.remaining + ' restant(s) après ce passage'}
+        </p>}
+      </div>
+    })}
+  </Section>
+}
+
+function Quotas({ providers }) {
+  return <Section plain title="Quotas du jour" actions={<InfoTip title="Comment lire les compteurs ?">
+    <p>Ces compteurs sont tenus par l’application. Le solde chez le fournisseur peut différer.</p>
+    <p>Un ancien refus a pu être compté comme une limite atteinte. La remise à zéro locale ne garantit pas la reprise des appels.</p>
+    <p>Les horaires sont affichés dans le fuseau de cet appareil.</p>
+  </InfoTip>}>
+    {!providers.length && <p className="muted">Aucun compteur disponible.</p>}
+    {providers.map(q => <div className="quota" key={q.provider}>
+      <div className="setting">
+        <strong>{q.name}</strong>
+        <span className={q.exhausted ? 'warning' : 'muted'}>{q.used} / {q.limit}</span>
+      </div>
+      <div className={'meter' + (q.exhausted ? ' full' : '')}>
+        <div style={{ width: (q.limit > 0 ? Math.min(100, q.used / q.limit * 100) : 0) + '%' }} />
+      </div>
+      <p className="muted">Remise à zéro locale le {new Date(q.reset_at).toLocaleString('fr-FR')}</p>
+      {q.exhausted && <p className="warning">{q.provider_blocked ? 'Appels suspendus par le fournisseur.' : 'Limite locale atteinte.'} Les données en cache restent affichées.</p>}
+      {q.provider_blocked && q.retry_at && <p className="muted">Nouvel essai possible après le {localTime(q.retry_at)}, dans la limite du compteur local.</p>}
+      {q.last_refusal && <p className="muted">Dernier refus le {localTime(q.last_refusal_at)} · {q.last_refusal}</p>}
+    </div>)}
+  </Section>
+}
+
+function AdvancedSettings() {
+  const [revision, update] = useState(0)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const refresh = () => update(v => v + 1)
+  useEffect(() => {
+    let active = true
+    setData(null)
+    setError('')
+    api.quota().then(d => { if (active) setData(d) }).catch(e => { if (active) setError(e.message) })
+    return () => { active = false }
+  }, [revision])
+  const runtime = data?.runtime
+  return <div className="stack">
+    <SearchSettings revision={revision} onRefresh={refresh} />
+    <button className="btn" disabled={!data && !error} onClick={refresh}>Actualiser les états et les compteurs</button>
+    {error && <p role="alert">{error}</p>}
+    {!data && !error && <Skeleton label="Chargement des traitements et des quotas…" />}
+    {data && <>
+      <Tasks tasks={data.tasks} automated_tasks={data.automated_tasks} />
+      <Quotas providers={data.providers} />
+    </>}
+    {runtime && <details>
+      <summary>Performances depuis le démarrage du serveur</summary>
+      <p>Cache · {runtime.cache.hit || 0} lectures directes · {runtime.cache.miss || 0} recherches sans donnée fraîche · {runtime.cache.stale || 0} recours à une valeur périmée</p>
+      {Object.entries(runtime.providers).filter(([, p]) => p.calls).map(([name, p]) =>
+        <p key={name}>{name} · {p.calls} appels · {p.mean_ms} ms en moyenne · {p.errors} erreurs HTTP ou réseau</p>)}
+      <p className="muted">Mesures locales au processus. Une réponse HTTP réussie peut contenir un refus du fournisseur.</p>
+    </details>}
+  </div>
+}
 
 export default function Settings({ onLogout, onDataChanged }) {
   const [theme, chooseTheme] = useState(getTheme)
   const [notificationVersion, setNotificationVersion] = useState(0)
-  const [revision, update] = useState(0)
-  const [runtime, setRuntime] = useState(null)
-  const [tasks, setTasks] = useState({})
-  const [automated, setAutomated] = useState({})
-  const [quota, setQuota] = useState(null)
+  const [advancedLoaded, setAdvancedLoaded] = useState(false)
   const [error, setError] = useState('')
-  const refresh = () => { update(v => v + 1); setError(''); return api.quota().then(d => { setQuota(d.providers); setTasks(d.tasks || {}); setAutomated(d.automated_tasks || {}); setRuntime(d.runtime) }).catch(e => setError(e.message)) }
-
-  useEffect(() => { refresh() }, [])
 
   async function logout() {
     try { await api.logout(); onLogout() }
     catch (e) { setError(e.message) }
   }
 
-  return (
-    <>
-      <h1>Paramètres</h1>
-      <h2>Apparence</h2>
-      <div className="card pad"><label>Thème de cet appareil<select className="input" value={theme} onChange={e => { chooseTheme(e.target.value); setTheme(e.target.value) }}><option value="dark">Sombre</option><option value="light">Clair</option><option value="system">Selon l’appareil</option></select></label><p className="muted">Ce choix est conservé sur cet appareil.</p></div>
-      <h2>Notifications</h2>
+  return <>
+    <h1>Paramètres</h1>
+    <div className="settings stack">
+      <Section title="Thème de cet appareil">
+        <SegmentedControl label="Thème de cet appareil" value={theme} className="tabs"
+          options={[['dark', 'Sombre'], ['light', 'Clair'], ['system', 'Système']]}
+          onChange={value => { chooseTheme(value); setTheme(value) }} />
+      </Section>
       <NotificationSettings key={notificationVersion} />
-      <h2>Mes données</h2>
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />
-
-      <SearchSettings revision={revision} onRefresh={refresh} />
-      <h2>Santé des traitements</h2>
-      <div className="card pad">
-        {Object.entries({ alerts: 'Vérification des alertes', screener: 'Actualisation de la recherche', valuation: 'Valorisation quotidienne' }).map(([id, label]) => {
-          const task = tasks[id]
-          const auto = automated[id]
-          const state = { deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
-          return <p key={id}><strong>{label}</strong><br />{task
-            ? state[task.status] + ' · ' + new Date(task.at * 1000).toLocaleString('fr-FR')
-            : 'Aucune exécution enregistrée'}<br />
-            <small>Dernier appel via la tâche planifiée · {auto
-              ? state[auto.status] + ' · ' + new Date(auto.at * 1000).toLocaleString('fr-FR')
-              : 'Aucun appel enregistré'}</small>
-            {auto?.overdue && <><br /><strong className="down">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).</strong></>}
-            {auto?.counts?.attempted != null && <><br /><small>{auto.counts.updated} titre(s) actualisé(s) sur {auto.counts.attempted} · {auto.counts.denied} refus · {auto.counts.calls} appel(s) FMP{auto.counts.remaining != null && ' · ' + auto.counts.remaining + ' restant(s) après ce passage'}</small></>}
-          </p>
-        })}
-      </div>
-      <h2 style={{ marginTop: 6 }}>Quota des API gratuites (aujourd'hui)</h2>
-      <button className="btn" onClick={refresh}>Actualiser les états et les compteurs</button>
-      {error && <p className="down" role="alert">{error}</p>}
-      <p className="muted">Compteurs locaux, pas le solde du compte fournisseur. Les anciennes valeurs peuvent inclure un refus compté comme un quota plein.</p>
-      {!quota && !error && <div className="spinner">Chargement…</div>}
-      {quota && quota.map((q) => (
-        <div className="card pad" key={q.provider} style={{ marginBottom: 10 }}>
-          <div className="setting" style={{ padding: 0, border: 0 }}>
-            <span>{q.name}</span>
-            <span className={q.exhausted ? 'down' : 'muted'}>{q.used} / {q.limit}</span>
-          </div>
-          <div className={'meter' + (q.exhausted ? ' full' : '')}>
-            <div style={{ width: (q.limit > 0 ? Math.min(100, (q.used / q.limit) * 100) : 0) + '%' }} />
-          </div>
-          <p className="muted">Remise à zéro locale : {new Date(q.reset_at).toLocaleString('fr-FR')} (heure de cet appareil).</p>
-          {q.exhausted && <p className="down">{q.provider_blocked ? 'Limite signalée par le fournisseur : les appels sont temporairement suspendus.' : 'Limite locale atteinte.'} Les données en cache restent affichées.</p>}
-          {q.provider_blocked && q.retry_at && <p className="muted">Nouvel essai possible après {new Date(q.retry_at * 1000).toLocaleString('fr-FR')}, dans la limite du compteur quotidien local.</p>}
-          {q.last_refusal && <p className="muted" style={{ overflowWrap: 'anywhere' }}>Dernier refus enregistré ({new Date(q.last_refusal_at * 1000).toLocaleString('fr-FR')}) : {q.last_refusal}</p>}
-          {q.provider_blocked && <p className="muted">La remise à zéro locale ne garantit pas que le fournisseur autorisera de nouveaux appels.</p>}
-        </div>
-      ))}
-
-      {runtime && <details className="card pad">
-        <summary>Performances depuis le démarrage du serveur</summary>
-        <p>Cache · {runtime.cache.hit || 0} lectures directes · {runtime.cache.miss || 0} recherches sans donnée fraîche · {runtime.cache.stale || 0} recours à une valeur périmée</p>
-        {Object.entries(runtime.providers).filter(([, p]) => p.calls).map(([name, p]) =>
-          <p key={name}>{name} · {p.calls} appels · {p.mean_ms} ms en moyenne · {p.errors} erreurs HTTP ou réseau</p>)}
-        <p className="muted">Mesures locales au processus. Une réponse HTTP réussie peut contenir un refus du fournisseur.</p>
-      </details>}
-      <h2>Accès</h2>
+      <details className="card pad advanced" onToggle={e => { if (e.currentTarget.open) setAdvancedLoaded(true) }}>
+        <summary><span>Avancé<small className="muted">Recherche, traitements et quotas</small></span></summary>
+        {advancedLoaded && <AdvancedSettings />}
+      </details>
       <div className="card pad">
         <div className="setting">
-          <span>Session sur cet appareil</span>
+          <span>Session</span>
           <button className="btn" onClick={logout}>Se déconnecter</button>
         </div>
+        {error && <p role="alert">{error}</p>}
       </div>
-
-
-    </>
-  )
+    </div>
+  </>
 }

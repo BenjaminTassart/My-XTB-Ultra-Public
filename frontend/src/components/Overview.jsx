@@ -1,4 +1,4 @@
-import { InfoTip } from './UI.jsx'
+import { Empty, InfoTip } from './UI.jsx'
 import { Concentration } from './Risk.jsx'
 import React, { useId, useState } from 'react'
 import { allocation, dividends, timeline } from '../dashboard.js'
@@ -8,7 +8,7 @@ function date(day, options = { dateStyle: 'medium' }) {
   return new Date(day).toLocaleDateString('fr-FR', { ...options, timeZone: 'UTC' })
 }
 
-export function Balance({ items, currency }) {
+export function Balance({ items, currency, onStart }) {
   const id = useId()
   const [selected, select] = useState(null)
   const [titlesOnly, setTitlesOnly] = useState(false)
@@ -17,8 +17,9 @@ export function Balance({ items, currency }) {
   const points = timeline(net ? totals.map(i => ({ ...i, value: i.net_value })) : items)
   const point = points.find(p => p.day === selected) || points.at(-1)
   if (!point) return <div className="intro">
-    <strong>Suis la valeur de tes titres</strong>
-    <p>Enregistre un premier relevé en {currency} dans l’historique du portefeuille.</p>
+    <Empty action={onStart && 'Ouvrir l’historique'} onClick={onStart}>
+      Enregistre un premier relevé en {currency} pour suivre ton portefeuille.
+    </Empty>
   </div>
   const path = points.map(p => p.x + ',' + p.y).join(' ')
   return <>

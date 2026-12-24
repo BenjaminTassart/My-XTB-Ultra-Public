@@ -2,8 +2,8 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon.jsx'
 
-export function Section({ title, actions, className = '', children }) {
-  return <section className={'card pad ' + className}>
+export function Section({ title, actions, className = '', children, plain = false }) {
+  return <section className={plain ? className : 'card pad ' + className}>
     {title && <div className="head-row"><h2>{title}</h2>{actions}</div>}
     {children}
   </section>
@@ -28,7 +28,7 @@ export function SegmentedControl({ label, options, value, onChange, className = 
   </div>
 }
 
-export function Sheet({ title, label, children, onClose, actions, className = '', busy = false }) {
+export function Sheet({ title, label, descriptionId, children, onClose, actions, className = '', busy = false }) {
   const ref = useRef(null)
   const id = useId()
   useLayoutEffect(() => {
@@ -41,6 +41,7 @@ export function Sheet({ title, label, children, onClose, actions, className = ''
     }
   }, [])
   return createPortal(<dialog className="backdrop" ref={ref} aria-label={label} aria-labelledby={label ? undefined : id}
+    aria-describedby={descriptionId}
     onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) onClose() }}
     onClick={event => { if (!busy && event.currentTarget === event.target) onClose() }}>
     <div className={'sheet ' + className}>
@@ -52,6 +53,17 @@ export function Sheet({ title, label, children, onClose, actions, className = ''
       {children}
     </div>
   </dialog>, document.body)
+}
+
+export function Confirmation({ title, detail, label = 'Supprimer', danger = false, onCancel, onConfirm }) {
+  const descriptionId = useId()
+  return <Sheet title={title} descriptionId={descriptionId} className="confirmation" onClose={onCancel}>
+    <div id={descriptionId}>{detail}</div>
+    <div className="confirm-actions">
+      <button type="button" className="btn" onClick={onCancel}>Annuler</button>
+      <button type="button" className={danger ? 'btn danger' : 'btn primary'} onClick={onConfirm}>{label}</button>
+    </div>
+  </Sheet>
 }
 
 export function InfoTip({ title, children }) {

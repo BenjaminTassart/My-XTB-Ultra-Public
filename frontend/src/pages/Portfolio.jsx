@@ -12,7 +12,7 @@ import { useDisplayCurrency } from '../currency.js'
 import CurrencyToggle from '../components/CurrencyToggle.jsx'
 import Icon from '../components/Icon.jsx'
 import { Logo } from '../components/StockSheet.jsx'
-import { Section, SegmentedControl, Sheet, InfoTip, Empty, Skeleton, ListRow } from '../components/UI.jsx'
+import { Confirmation, Section, SegmentedControl, Sheet, InfoTip, Empty, Skeleton, ListRow } from '../components/UI.jsx'
 import { money, quantity, signedPct, trend } from '../format.js'
 
 import TradeForm, { empty } from '../components/TradeForm.jsx'
@@ -157,7 +157,7 @@ function Alerts({ alerts, adaptive, busy, onCheck, onAdd, onEdit, onRemove }) {
   </>
 }
 
-function LotDetails({ p, data, names, busy, action, reload, assign, edit, remove }) {
+function LotDetails({ p, data, names, busy, action, ask, reload, assign, edit, remove }) {
   return <>
     <div className="price">{money(p.value, data.currency)}</div>
     <p>{quantity(p.quantity)} titres · entrée {money(p.entry_price, p.currency)}</p>
@@ -168,7 +168,7 @@ function LotDetails({ p, data, names, busy, action, reload, assign, edit, remove
     <LotPortfolio key={accountOf(p)} lot={p} busy={busy} onAssign={assign} />
     <Exchange key={data.currency} p={p} currency={data.currency} />
     <h3>Journal</h3>
-    <Ledger p={p} action={action} busy={busy} reload={reload} />
+    <Ledger p={p} action={action} ask={ask} busy={busy} reload={reload} />
     <div className="chips">
       {p.quantity > 0 && p.entry_price > 0 && <button className="chip" disabled={busy} onClick={() => edit('alerts', {
         symbol: p.symbol, currency: p.currency, basis: p.entry_price, percent: '', direction: 'below'
@@ -182,8 +182,10 @@ function LotDetails({ p, data, names, busy, action, reload, assign, edit, remove
 
 export default function Portfolio({ intent }) {
   const [currency] = useDisplayCurrency()
-  const [tab, setTab] = useState(() => intent?.kind || (intent === 'alerts' || new URLSearchParams(location.search).get('view') === 'alerts' ? 'alerts' : 'positions'))
+  const [tab, setTab] = useState(() => intent?.kind || (typeof intent === 'string' ? intent :
+    new URLSearchParams(location.search).get('view') === 'alerts' ? 'alerts' : 'positions'))
   const [panel, setPanel] = useState(() => intent?.kind ? { type: 'edit', form: { ...empty, ...intent } } : null)
+  const [confirmation, ask] = useState(null)
   const [data, setData] = useState(null)
   const [alerts, setAlerts] = useState(null)
   const [filter, setFilter] = useState('')
@@ -223,8 +225,24 @@ export default function Portfolio({ intent }) {
     })
   }
   function remove(kind, item) {
-    if (!window.confirm('Supprimer ' + item.symbol + (kind === 'positions' ? ' et son journal ?' : ' et son historique d’alerte ?'))) return
-    action(async () => { await api.request('/' + kind + '/' + item.id, { method: 'DELETE' }); reload() })
+    const lot = kind === 'positions'
+    ask({
+      title: lot ? 'Supprimer le lot ' + item.symbol + ' ?' : 'Supprimer l’alerte ' + item.symbol + ' ?',
+      detail: lot ? <>
+        <p>{accountOf(item)} · {quantity(item.initial_quantity)} titre(s) à {money(item.entry_price, item.currency)}
+          {item.purchase_date && ' · ' + item.purchase_date}</p>
+        <p>Le lot et toutes les opérations de son journal seront supprimés définitivement.</p>
+      </> : <>
+        <p>{item.symbol} {alertCondition(item)}</p>
+        <p>Cette alerte et son historique de déclenchement seront supprimés définitivement.</p>
+      </>,
+      danger: true,
+      work: async () => {
+        await api.request('/' + kind + '/' + item.id, { method: 'DELETE' })
+        setMessage(lot ? 'Lot ' + item.symbol + ' supprimé.' : 'Alerte ' + item.symbol + ' supprimée.')
+        reload()
+      },
+    })
   }
   function check() {
     action(async () => {
@@ -238,7 +256,7 @@ export default function Portfolio({ intent }) {
     : panel?.type === 'lot' ? panel.lot.symbol
       : ({ add: 'Ajouter', cash: 'Liquidités' })[panel?.type] || additions.find(([kind]) => kind === panel?.type)?.[1]
   const feedback = error && <div className="banner" role="alert" ref={feedbackRef}>{error}</div>
-  const props = { busy, action, reload }
+  const props = { busy, action, ask, reload }
   return <>
     <header className="head-row">
       <h1>Portefeuille</h1>
@@ -257,7 +275,8 @@ export default function Portfolio({ intent }) {
       {tab === 'alerts' && (alerts ? <Alerts alerts={alerts.items} adaptive={alerts.adaptive} busy={busy} onCheck={check}
         onAdd={() => edit('alerts')} onEdit={a => edit('alerts', a)} onRemove={a => remove('alerts', a)} /> : !loadError && <Skeleton />)}
       {tab === 'activity' && data && <>
-        <History key={currency} currency={currency} data={data} busy={busy} action={action} />
+        <History key={currency} currency={currency} data={data} busy={busy} action={action}
+          initiallyOpen={intent === 'activity'} onAdd={() => edit('positions')} />
         <div className="card list"><ListRow title="Liquidités" subtitle={data.cash.length ? money(data.cash_total, currency) : 'Renseigner un solde'}
           end={<Icon name="arrow" />} onClick={() => open({ type: 'cash' })} /></div>
         {!!data.items.length && <>
@@ -282,5 +301,9 @@ export default function Portfolio({ intent }) {
       {panel.type === 'csv' && <ImportPurchases {...props} notify={setMessage} />}
       {panel.type === 'xtb' && <XtbImport {...props} notify={setMessage} />}
     </Sheet>}
+    {confirmation && <Confirmation {...confirmation} onCancel={() => ask(null)} onConfirm={() => {
+      ask(null)
+      action(confirmation.work)
+    }} />}
   </>
 }

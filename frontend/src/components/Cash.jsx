@@ -5,7 +5,7 @@ import { money } from '../format.js'
 
 const labels = { OPEN: 'Solde initial', DEPOSIT: 'Dépôt', WITHDRAW: 'Retrait' }
 
-export default function Cash({ data, action, busy, reload }) {
+export default function Cash({ data, action, ask, busy, reload }) {
   const [unit, setUnit] = useState(data.currency)
   const opening = data.cash.find(e => e.currency === unit && e.kind === 'OPEN')
   const rows = Object.entries(data.balances)
@@ -18,10 +18,19 @@ export default function Cash({ data, action, busy, reload }) {
     })
   }
   function remove(e) {
-    if (!window.confirm('Supprimer ce mouvement et recalculer le solde actuel ?')) return
-    action(async () => {
-      await api.request('/cash/' + e.id, { method: 'DELETE' })
-      reload()
+    ask({
+      title: 'Supprimer ce mouvement ?',
+      detail: <>
+        <p>{labels[e.kind]} · {money(Number(e.amount), e.currency)} · {e.day}</p>
+        <p>{e.kind === 'OPEN'
+          ? 'Supprimer le solde initial arrête le suivi des liquidités en ' + e.currency + '.'
+          : 'Le solde en ' + e.currency + ' sera recalculé après la suppression.'}</p>
+      </>,
+      danger: true,
+      work: async () => {
+        await api.request('/cash/' + e.id, { method: 'DELETE' })
+        reload()
+      },
     })
   }
   return <div className="stack">

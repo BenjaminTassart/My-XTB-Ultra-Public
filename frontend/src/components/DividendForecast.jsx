@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { dividendForecast } from '../dividendForecast.js'
 import { money, pct } from '../format.js'
+import { Skeleton } from './UI.jsx'
 
 function Announcements({ symbols }) {
   const [selected, select] = useState('')
@@ -31,6 +32,7 @@ function Announcements({ symbols }) {
     <button type="button" className="btn" disabled={loading} onClick={load}>
       {loading ? 'Recherche…' : 'Consulter les annonces'}
     </button>
+    {loading && <Skeleton label="Chargement des annonces…" />}
     <div aria-live="polite">{result?.symbol === symbol && (result.error
       ? <p className="down">{result.error}</p>
       : result.items.length ? result.items.map(row =>

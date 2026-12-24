@@ -5,6 +5,14 @@ des graphiques, des résultats financiers, des alertes de prix et une recherche 
 Le serveur FastAPI sert aussi l’interface React en production. Un seul code donne accès à
 l’ensemble du portefeuille. Chaque personne qui le connaît peut exporter ou supprimer les données.
 
+## Se repérer dans l’application
+
+- **Portefeuille** affiche la valeur consolidée puis les positions. Ouvrir un lot pour retrouver son journal. Le bouton **Ajouter** regroupe les positions, alertes et imports. **Activité** rassemble les relevés, les liquidités et les dividendes.
+- **Recherche** permet de saisir un nom, un symbole ou un ISIN. La fiche regroupe le graphique, les lots ouverts et les alertes dans **Aperçu**. Les données comptables et les ratios ont leurs propres onglets.
+- **Paramètres** propose le thème de l’appareil, les notifications, l’export et la suppression. Ouvrir **Avancé** pour consulter les compteurs ou actualiser la sélection de titres.
+
+Après une première visite, si le navigateur a conservé l’interface publique, celle-ci peut s’afficher à l’ouverture de la page d’accueil pendant le réveil du serveur. L’accès aux données attend toujours la vérification de la session. Le service worker ne conserve aucune réponse de l’API.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.
@@ -100,7 +108,7 @@ limité à cette adresse Render et ne requiert aucun secret dans GitHub.
 Dans Actions → Tâches planifiées, choisir `main` et le traitement à lancer. Pour vérifier
 les trois traitements ensemble après une modification de `tasks.yml` sur le dépôt
 d’origine, inclure `[run-tasks]` dans le message du commit qui arrive sur `main`.
-Ces exécutions sont réelles et utilisent les quotas habituels. Consulter **Paramètres →
+Ces exécutions sont réelles et utilisent les quotas habituels. Consulter **Paramètres → Avancé →
 Santé des traitements** pour vérifier l’heure et le résultat de chaque passage.
 
 Sur une copie du dépôt, définir `XTB_BASE_URL` avec l’origine HTTPS sans chemin, puis
@@ -126,7 +134,7 @@ Un cours daté à la journée peut être accepté pour la journée UTC en cours.
 
 ## Couverture et quotas
 
-Le screener démarre avec 55 titres américains, 11 secteurs et quatre filtres prédéfinis.
+La recherche par secteur démarre avec 55 titres américains, 11 secteurs et quatre filtres prédéfinis. L’actualisation manuelle et le budget quotidien se trouvent dans Paramètres → Avancé → Données de recherche.
 Chaque actualisation vise cinq réussites, avec dix tentatives et vingt appels FMP au maximum. Un refus lié au titre laisse sa place au suivant. Une erreur réseau, de clé ou de quota interrompt le lot. Le budget de recherche est de 40 appels
 par jour avec une réserve de 50 appels FMP pour les autres usages. La liste est paginée
 par 50. Les filtres lisent la base locale. Ajouter des symboles allonge le cycle de mise à jour.
@@ -190,9 +198,13 @@ Après la compilation, le test navigateur vérifie la connexion, la navigation e
 action aux largeurs 320, 390 et 1280 pixels avec une API simulée. Depuis `frontend`,
 dans un environnement Python de test, lancer `python -m pip install playwright==1.62.0`,
 `python -m playwright install chromium`, puis `python e2e/mobile.py`.
+Le scénario simule aussi une connexion lente, les confirmations de suppression et les
+imports CSV et XTB. Les vérifications visuelles couvrent 320, 390, 768 et 1440 pixels
+dans les thèmes sombre, clair et système. Définir `VISUAL_DIR` pour enregistrer les captures.
+
 ## Étape 8 — Appels API et performances
 
-Depuis les paramètres, ouvrir **Performances depuis le démarrage du serveur** pour lire les temps HTTP moyens, les erreurs réseau et HTTP et les accès au cache. Ces compteurs agrégés sont réinitialisés au redémarrage. Les quotas quotidiens restent enregistrés en base.
+Dans Paramètres → Avancé, ouvrir **Performances depuis le démarrage du serveur** pour lire les temps HTTP moyens, les erreurs réseau et HTTP et les accès au cache. Ces compteurs agrégés sont réinitialisés au redémarrage. Les quotas quotidiens restent enregistrés en base.
 
 - Les lots de favoris, de cours du portefeuille, d’alertes et d’actualités partagent quatre threads. Les plafonds par fournisseur sont propres au processus. Une réponse déjà mise en cache peut être légèrement plus rapide en série sur SQLite local.
 - Pour les cours et historiques américains, Twelve Data prend le relais de FMP en cas de quota, panne réseau, restriction payante ou symbole inconnu si sa clé est renseignée. Les restrictions payantes sont retenues six heures par symbole et type de donnée. Le secours consomme son propre quota. Les titres des places étrangères reconnues sont exclus de ce basculement.
@@ -206,7 +218,7 @@ Chaque achat constitue un lot distinct. Les positions antérieures sont conserv�
 
 - Saisir les frais dans la devise de cotation. Les frais d’achat se répartissent au prorata des titres vendus et détenus. Le gain réalisé correspond au produit des ventes après frais diminué du coût des titres vendus. Le gain latent est rapporté au coût restant, sauf si celui-ci est nul. Les dividendes sont affichés séparément après les frais saisis. Ces calculs par lot excluent la fiscalité et la performance de change.
 - Pour corriger une vente ou un dividende, le retirer du journal puis le ressaisir. La modification de l’achat initial est verrouillée tant qu’il existe des opérations. Supprimer un lot efface aussi son journal. Les valorisations passées sont conservées sauf suppression globale des positions ou des données personnelles.
-- L’import CSV accepte jusqu’à 50 achats par fichier en devise de cotation, au format ci-dessous. Les achats identiques importés sont dédupliqués, y compris après correction dans le portefeuille et réimport des valeurs corrigées. Une correction faite uniquement dans le fichier CSV reste un nouvel achat. Deux achats identiques réellement distincts doivent être saisis manuellement. Un import invalide n’ajoute aucun lot, mais la vérification des titres peut consommer du quota.
+- Portefeuille → Ajouter → Importer des achats CSV accepte jusqu’à 50 achats par fichier en devise de cotation, au format ci-dessous. Les achats identiques importés sont dédupliqués, y compris après correction dans le portefeuille et réimport des valeurs corrigées. Une correction faite uniquement dans le fichier CSV reste un nouvel achat. Deux achats identiques réellement distincts doivent être saisis manuellement. Un import invalide n’ajoute aucun lot, mais la vérification des titres peut consommer du quota.
 
 ```csv
 date;symbol;quantity;price;currency;fees
@@ -219,7 +231,7 @@ La série des titres seuls inclut les achats et ventes. Aucun historique antéri
 
 Le catalogue local est indépendant du screener. Il comprend 98 titres par défaut, dont neuf ETF, et douze ISIN renseignés. Les symboles supplémentaires du screener y apparaissent aussi. Les noms et les identifiants sont maintenus manuellement dans `backend/app/catalog.py`. La saisie directe d’un symbole reste disponible. Aucun appel de marché pour filtrer le catalogue. La présence d’un instrument ne garantit ni sa couverture par un fournisseur ni son éligibilité à un plan d’épargne.
 
-- Dans Recherche, saisir un nom, un symbole ou un ISIN renseigné. Filtrer par type et par place, puis ajouter de deux à quatre titres à la comparaison. Le bouton Comparer charge les fiches via les routes et quotas habituels. Une fiche indisponible ne bloque pas les autres.
+- Dans Recherche, saisir un nom, un symbole ou un ISIN renseigné. Ouvrir « Filtrer » pour choisir la place ou le type de titre. Activer « Comparer », sélectionner deux à quatre lignes, puis appuyer sur « Comparer » dans la sélection pour charger les fiches avec les quotas habituels. Une fiche indisponible ne bloque pas les autres.
 - Comparer les historiques est facultatif. Le graphique utilise les seules dates de clôture communes aux séries disponibles, en base 100 sur une fenêtre maximale de 21, 63, 252 ou 1 260 variations. Il mesure le mouvement du cours dans la devise du titre, sans conversion ni réinvestissement des dividendes. Des fournisseurs différents peuvent appliquer des ajustements différents.
 - Les ratios supplémentaires proviennent des deux réponses FMP déjà utilisées. Les caches précédents expirent naturellement sous 24 h. Les données absentes ne sont pas estimées. Les ETF du catalogue ne déclenchent pas de recherche de ratios ni de résultats d’entreprise.
 - La comparaison sur un an des résultats trimestriels demande une seule période compatible, même devise, même libellé et écart de 340 à 390 jours. Une base nulle ne produit pas de pourcentage. Les résumés existants restent accessibles et la nouvelle consigne Gemini s’applique lors d’une génération explicite.
@@ -233,9 +245,9 @@ Références Euronext pour les ETF de Paris, vérifiées en décembre 2026 :
 
 ## Étape 12 — Liquidités et valorisation quotidienne
 
-Dans Portefeuille → Liquidités, saisir le solde de début de journée UTC avant les opérations du jour, pour chaque devise à suivre. Un solde nul est accepté. Les achats datés à partir de cette date réduisent le solde. Les ventes et dividendes le créditent, frais déduits. Les achats sans date et les devises sans solde initial sont exclus du calcul des espèces. Les cotations en pence alimentent le solde en livres. Pour un change manuel, saisir un retrait et un dépôt dans les devises concernées. Les soldes négatifs sont signalés. Corriger une opération recalcule le solde actuel sans réécrire les jours passés.
+Dans Portefeuille → Activité → Liquidités, saisir le solde de début de journée UTC avant les opérations du jour, pour chaque devise à suivre. Un solde nul est accepté. Les achats datés à partir de cette date réduisent le solde. Les ventes et dividendes le créditent, frais déduits. Les achats sans date et les devises sans solde initial sont exclus du calcul des espèces. Les cotations en pence alimentent le solde en livres. Pour un change manuel, saisir un retrait et un dépôt dans les devises concernées. Les soldes négatifs sont signalés. Corriger une opération recalcule le solde actuel sans réécrire les jours passés.
 
-Avec les tâches GitHub activées sur main, POST /api/tasks/valuation est prévu chaque jour à 22 h 17 UTC. Chaque devise d’affichage (EUR et USD) est traitée séparément. Un cours ou taux manquant ou périmé empêche de remplacer le relevé concerné. Le bouton manuel actualise la devise affichée. Les relevés du même jour UTC sont remplacés, sans doublon. Vérifier le dernier passage dans Paramètres → Santé des traitements.
+Avec les tâches GitHub activées sur main, POST /api/tasks/valuation est prévu chaque jour à 22 h 17 UTC. Chaque devise d’affichage (EUR et USD) est traitée séparément. Un cours ou taux manquant ou périmé empêche de remplacer le relevé concerné. Le bouton manuel actualise la devise affichée. Les relevés du même jour UTC sont remplacés, sans doublon. Vérifier le dernier passage dans Paramètres → Avancé → Santé des traitements.
 
 La courbe avec liquidités commence au premier relevé qui en contient. Les versements et retraits modifient le total, qui ne mesure donc pas le rendement. Les nouveaux enregistrements utilisent les tables cash et cash_values, créées au démarrage et incluses dans la sauvegarde complète v3. Les sauvegardes v1 et v2 restent restaurables.
 
@@ -247,7 +259,7 @@ La simulation par lot demande le taux d’achat exprimé dans la devise affiché
 
 ## Étape 14 — Comparaison du rendement
 
-Dans Portefeuille → Historique de valorisation, la comparaison apparaît avec le rendement lorsque deux relevés vérifiables avec liquidités existent. Choisir la référence, puis charger ses clôtures. En EUR, les ETF proposés sont CW8.PA (MSCI World), ESE.PA (S&P 500) et CAC.PA (CAC 40). En USD, URTH et SPY couvrent les deux premiers. Ces cours approchent les indices. Les frais, distributions, ajustements du fournisseur et heures de clôture peuvent créer des écarts. La couverture dépend des fournisseurs et du quota.
+Dans Portefeuille → Activité → Historique de valorisation, la comparaison apparaît avec le rendement lorsque deux relevés vérifiables avec liquidités existent. Choisir la référence, puis charger ses clôtures. En EUR, les ETF proposés sont CW8.PA (MSCI World), ESE.PA (S&P 500) et CAC.PA (CAC 40). En USD, URTH et SPY couvrent les deux premiers. Ces cours approchent les indices. Les frais, distributions, ajustements du fournisseur et heures de clôture peuvent créer des écarts. La couverture dépend des fournisseurs et du quota.
 
 Pour utiliser les valeurs de l’indice directement, importer un CSV local de 500 Ko maximum en devise d’affichage, avec des dates uniques et des clôtures positives. Exemple fictif en EUR :
 
@@ -261,7 +273,7 @@ La courbe du portefeuille enchaîne les rendements avant de retenir les dates co
 
 ## Étape 15 — Import du relevé XTB
 
-Dans Portefeuille → Importer un relevé XTB, choisir la devise du compte (EUR ou USD) puis un historique xStation au format .xlsx de 3 Mo maximum. La lecture se fait dans le navigateur. Vérifier les lignes proposées, cocher jusqu’à 50 lots ou mouvements et confirmer. Seules les données sélectionnées sont transmises à l’API. Le serveur dérive des clés stables des références sans conserver les identifiants bruts. Utiliser un seul compte XTB par portefeuille.
+Dans Portefeuille → Ajouter → Importer un relevé XTB, choisir la devise du compte (EUR ou USD) puis un historique xStation au format .xlsx de 3 Mo maximum. La lecture se fait dans le navigateur. Vérifier les lignes proposées, cocher jusqu’à 50 lots ou mouvements et confirmer. Seules les données sélectionnées sont transmises à l’API. Le serveur dérive des clés stables des références sans conserver les identifiants bruts. Utiliser un seul compte XTB par portefeuille.
 
 - Les colonnes des positions sont Position, Symbol, Type, Volume, Open time, Open price et Commission, plus Close time et Close price pour les clôtures. Plusieurs libellés français sont acceptés. Les dates conservent le jour du relevé. Les suffixes US, FR, DE, NL, IT et ES sont convertis en symboles du portefeuille.
 - Ne sélectionner que les actions et ETF au comptant. Un CFD sans swap peut ressembler à un achat de titres. La commission totale est imputée à l’achat. Si les frais ne sont pas nuls, la devise du compte doit correspondre à celle du titre.
@@ -272,7 +284,7 @@ Dans Portefeuille → Importer un relevé XTB, choisir la devise du compte (EUR 
 
 ## Étape 16 — Risques et concentration
 
-Dans Portefeuille → Répartition par titre, le bloc Concentration regroupe les lots identiques, hors liquidités. Le nombre équivalent de titres de même poids est l’inverse de la somme des poids au carré. La simulation applique la baisse choisie au premier titre uniquement. Les devises sont celles des cotations, sans décomposition des ETF. Aucun indicateur de concentration n’est calculé sur une valorisation incomplète ou périmée.
+Dans Portefeuille → Positions → Répartition par titre, le bloc Concentration regroupe les lots identiques, hors liquidités. Le nombre équivalent de titres de même poids est l’inverse de la somme des poids au carré. La simulation applique la baisse choisie au premier titre uniquement. Les devises sont celles des cotations, sans décomposition des ETF. Aucun indicateur de concentration n’est calculé sur une valorisation incomplète ou périmée.
 
 Dans Historique de valorisation → Risques, la baisse maximale utilise la courbe de rendement TWR, corrigée des apports et retraits. Chaque point est comparé au plus haut observé jusque-là. Les relevés manquants peuvent masquer des baisses. Les dates indiquent le sommet, le creux et le premier retour au niveau du sommet lorsqu’il existe.
 
@@ -280,7 +292,7 @@ La volatilité et le ratio de Sharpe utilisent la dernière série ininterrompue
 
 ## Étape 17 — Dividendes prévisionnels
 
-La carte du portefeuille présente les douze prochains mois par devise. Elle reprend chaque versement du journal des douze derniers mois, mois en cours inclus, en le décalant d’un an. Le dernier mois projeté repose donc sur un mois incomplet. Les versements exceptionnels et les changements de calendrier peuvent fausser les estimations. Les montants ne sont pas des annonces des sociétés.
+Dans Portefeuille → Activité, la prévision de dividendes présente les douze prochains mois par devise. Elle reprend chaque versement du journal des douze derniers mois, mois en cours inclus, en le décalant d’un an. Le dernier mois projeté repose donc sur un mois incomplet. Les versements exceptionnels et les changements de calendrier peuvent fausser les estimations. Les montants ne sont pas des annonces des sociétés.
 
 Pour chaque lot encore ouvert, le montant après frais et retenues saisis est multiplié par le rapport entre le nombre actuel de titres et la quantité détenue le jour du paiement. Un achat non daté ou une vente ce même jour rend la projection correspondante incertaine et l’exclut. Le calendrier indique les lots couverts. Le rendement sur coût rapporte la projection aux coûts restants des lots couverts, frais d’achat inclus. Les devises restent séparées.
 
@@ -288,7 +300,7 @@ La variation annuelle des encaissements compare les montants nets du journal pou
 
 Le volet « Paiements annoncés selon FMP » consulte un titre détenu uniquement sur demande. Le cache dure 24 h, y compris pour un refus de l’offre gratuite. Seules les dates de paiement du jour ou futures avec une date de déclaration déjà passée ou du jour sont affichées. Ces informations ne confirment pas l’éligibilité du détenteur et ne sont jamais ajoutées au journal ou aux prévisions.
 
-Dans Paramètres, les créneaux UTC suivent `.github/workflows/tasks.yml` avec 90 minutes de marge. Le signal de retard compare le dernier appel enregistré au dernier créneau échu. Un lancement manuel via GitHub Actions compte aussi. Ce contrôle ne détecte pas un créneau manqué si un appel plus récent est passé.
+Dans Paramètres → Avancé → Santé des traitements, les créneaux UTC suivent `.github/workflows/tasks.yml` avec 90 minutes de marge. Le signal de retard compare le dernier appel enregistré au dernier créneau échu. Un lancement manuel via GitHub Actions compte aussi. Ce contrôle ne détecte pas un créneau manqué si un appel plus récent est passé.
 
 ## Étape 18 — Alertes en pourcentage
 
@@ -304,13 +316,13 @@ Au démarrage, la base ajoute les colonnes recurring et observed_at à la table 
 
 ### Étape 18.3 — Historique des déclenchements
 
-Dans Portefeuille → Alertes de prix, ouvrir « Historique des déclenchements » sous une alerte. Les 50 derniers déclenchements par alerte sont classés du plus récent au plus ancien. Chaque ligne conserve le symbole, la condition, le seuil, le prix observé, la devise et les dates du contrôle et de la cotation. Les données commencent à la mise en service de cette fonction. Une notification réessayée ne crée aucune ligne supplémentaire.
+Dans Portefeuille → Alertes, ouvrir « Historique des déclenchements » sous une alerte. Les 50 derniers déclenchements par alerte sont classés du plus récent au plus ancien. Chaque ligne conserve le symbole, la condition, le seuil, le prix observé, la devise et les dates du contrôle et de la cotation. Les données commencent à la mise en service de cette fonction. Une notification réessayée ne crée aucune ligne supplémentaire.
 
 Une modification ou un réarmement conserve les événements. Supprimer une alerte supprime son historique. L’export personnel et la sauvegarde complète v5 incluent la table alert_events. Les sauvegardes antérieures restent restaurables avec un historique vide.
 
 ### Étape 18.4 — Variations journalières
 
-Dans Portefeuille → Créer une alerte, choisir « Variation journalière », le sens et une amplitude positive. Une baisse de 3 % correspond à une variation inférieure ou égale à −3 %. Une hausse de 3 % correspond à une variation supérieure ou égale à +3 %. Le pourcentage vient du champ changePercent du fournisseur de cotation. Il est indépendant du prix d’achat du lot.
+Dans Portefeuille → Ajouter → Créer une alerte, choisir « Variation journalière », le sens et une amplitude positive. Une baisse de 3 % correspond à une variation inférieure ou égale à −3 %. Une hausse de 3 % correspond à une variation supérieure ou égale à +3 %. Le pourcentage vient du champ changePercent du fournisseur de cotation. Il est indépendant du prix d’achat du lot.
 
 Le contrôle utilise les règles de fraîcheur habituelles. Une variation absente ou invalide suspend le contrôle. En mode récurrent, le réarmement nécessite une nouvelle observation qui ne satisfait plus la condition. Le changement de date seul ne réarme pas l’alerte. L’historique conserve le cours et la variation observée. Le mode économique ne compare pas une variation à un prix et vérifie ces alertes à chaque passage, avec le cache habituel.
 
@@ -318,6 +330,6 @@ Les anciennes alertes restent à seuil fixe. Le format de sauvegarde v6 ajoute d
 
 ## Étape 19.1 — Classement des lots par portefeuille
 
-Les lots existants et les nouveaux achats sont classés dans « Principal ». Dans Positions, ouvrir « Portefeuille » pour attribuer un lot à un nom existant ou en créer un. Le filtre affiche les lots du portefeuille choisi et la valeur de ses titres hors liquidités. Un portefeuille sans lot disparaît de la liste. Une valorisation manquante rend le sous-total indisponible.
+Les lots existants et les nouveaux achats sont classés dans « Principal ». Dans Positions, ouvrir le détail du lot puis « Portefeuille » pour attribuer un lot à un nom existant ou en créer un. Le filtre affiche les lots du portefeuille choisi et la valeur de ses titres hors liquidités. Un portefeuille sans lot disparaît de la liste. Une valorisation manquante rend le sous-total indisponible.
 
 Le classement est partagé entre appareils et figure dans les exports et sauvegardes v7. Il ne modifie ni les mouvements ni les valorisations historiques. Les soldes, prévisions, alertes et tableaux de bord restent communs à tous les lots.

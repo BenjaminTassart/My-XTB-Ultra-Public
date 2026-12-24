@@ -3,6 +3,7 @@ import Benchmark from './Benchmark.jsx'
 import { api } from '../api.js'
 import React, { useEffect, useState } from 'react'
 import { money, pct } from '../format.js'
+import { Skeleton } from './UI.jsx'
 import { attribution, performance } from '../performance.js'
 
 async function historical(from, to, day) {
@@ -28,10 +29,10 @@ export function Performance({ items, data }) {
     }).catch(() => { if (active) setFailed(missing) })
     return () => { active = false }
   }, [missing, failed, currency])
-  if (result.reason) return <p className="muted">Performance · {result.reason}{missing && (
-    failed === missing ? <button className="chip" onClick={() => setFailed(null)}>Réessayer</button>
-      : ' Chargement…'
-  )}</p>
+  if (missing && failed !== missing) return <Skeleton label="Chargement des taux de change…" />
+  if (result.reason) return <p className="muted">Performance · {result.reason}
+    {missing && <button className="chip" onClick={() => setFailed(null)}>Réessayer</button>}
+  </p>
   return <section>
     <h3>Performance du {result.start} au {result.end}</h3>
     <p>Gain hors apports nets · <strong>{money(result.gain, data.currency)}</strong></p>

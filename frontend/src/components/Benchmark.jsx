@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { compare, readIndex } from '../benchmark.js'
 import { num, signedPct } from '../format.js'
+import { Skeleton } from './UI.jsx'
 
 const funds = {
   EUR: { 'CW8.PA': 'MSCI World', 'ESE.PA': 'S&P 500', 'CAC.PA': 'CAC 40' },
@@ -82,6 +83,7 @@ export default function Benchmark({ curve, currency }) {
       {currency === 'USD' && <p className="muted">Pour le CAC 40, passe en euros ou importe une série en USD.</p>}
       <button className="btn" disabled={pending} onClick={() => load()}>{pending ? 'Chargement…' : 'Comparer les rendements'}</button>
     </>}
+    {pending && <Skeleton label="Chargement de l’indice…" />}
     {error && <p role="alert">{error}</p>}
     {series && <>
       <p className="muted" style={{ overflowWrap: 'anywhere' }}>Source · {series.source}</p>

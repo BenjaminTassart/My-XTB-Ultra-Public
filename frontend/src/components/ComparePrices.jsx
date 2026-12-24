@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { relativePrices } from '../catalog.js'
 import { signedPct, num } from '../format.js'
+import { Skeleton } from './UI.jsx'
 
 const colors = ['#368bdf', '#a18da0', '#9d71e7', '#708fa0']
 const dashes = ['none', '8 3', '3 3', '12 3 3 3']
@@ -21,8 +22,9 @@ export default function ComparePrices({ rows }) {
       })))
     } finally { setPending(false) }
   }
+  if (pending) return <Skeleton label="Chargement des historiques…" />
   if (!history) return <>
-    <button className="btn" disabled={pending} onClick={load}>{pending ? 'Chargement…' : 'Comparer les historiques'}</button>
+    <button className="btn" onClick={load}>Comparer les historiques</button>
     <p className="muted">Un historique par titre disponible. Les données absentes du cache consomment du quota.</p>
   </>
   const available = history.filter(h => !h.error)
@@ -51,6 +53,6 @@ export default function ComparePrices({ rows }) {
         <strong>{s.symbol} · {signedPct(s.change)}</strong> · {available[i].source}{available[i].stale && ' · historique périmé'}</p>)}
       <small className="muted">Clôtures dans la devise de chaque titre, sans conversion ni ajout des dividendes. Les ajustements des fournisseurs peuvent différer.</small>
     </>}
-    {history.some(h => h.error) && <button className="chip" disabled={pending} onClick={load}>Réessayer les historiques</button>}
+    {history.some(h => h.error) && <button className="chip" onClick={load}>Réessayer les historiques</button>}
   </>
 }

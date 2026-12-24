@@ -25,7 +25,7 @@ body {
 }
 h1, h2, h3, .price { margin: 0; line-height: 1.16; font-weight: 650; }
 h1, .price, .counts strong { font-size: var(--display); letter-spacing: -.04em; }
-h2, .stat-value, .intro strong { font-size: var(--heading); letter-spacing: -.02em; }
+h2, .stat-value { font-size: var(--heading); letter-spacing: -.02em; }
 h3 { font-size: var(--body); }
 h2, h3 { margin: 24px 0 16px; }
 h2:first-child, h3:first-child { margin-top: 0; }
@@ -145,7 +145,7 @@ details.card[open] { padding-bottom: var(--pad); }
 .banner { font-size: var(--small); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; background: var(--surface-2); }
 .banner:not([role=status]) { color: var(--warn); border-color: currentColor; }
 .banner button { margin-left: 8px; }
-.empty, .spinner { color: var(--muted); text-align: center; padding: 24px 16px; }
+.empty { color: var(--muted); text-align: center; padding: 24px 16px; }
 .empty button { color: var(--text); }
 .skeleton { display: grid; gap: 16px; padding: 24px 0; animation: pulse 1s ease-in-out infinite alternate; }
 .skeleton i { height: 16px; width: 82%; border-radius: 8px; background: var(--border); }
@@ -178,6 +178,9 @@ img.logo { background: #fff; padding: 4px; }
 .dashboard .card { margin: 0; }
 .dashboard .card:nth-child(-n+2) { align-self: stretch; }
 .dashboard .head-row { min-height: 44px; }
+.dashboard .empty { padding: 16px 0; font-size: var(--small); }
+.hero .skeleton { min-height: 248px; align-content: center; }
+.hero .skeleton i:nth-of-type(2) { width: 100%; height: 128px; }
 .dashboard .record { display: inline-flex; align-items: center; }
 .record { max-width: 100%; color: var(--muted); }
 .record select { width: auto; padding-block: 8px; color: var(--text); }
@@ -221,11 +224,14 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .sheet .card { background: var(--surface-2); }
 .sheet .card .input { background-color: var(--surface); }
 .explanation { line-height: 1.6; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.confirm-actions button { flex: 1; }
 @keyframes rise { from { transform: translateY(48px); opacity: .4; } }
 @keyframes slide { from { transform: translateX(64px); opacity: .4; } }
 @media (min-width: 760px) {
   .sheet { height: 100%; max-height: 100%; max-width: 560px; border-radius: 0; animation-name: slide; }
   .sheet-top { padding-block: 24px; }
+  .sheet.confirmation { height: auto; max-width: 440px; margin: auto; border-radius: var(--radius); animation-name: rise; }
 }
 
 /* Graphiques, résultats et comparaisons */
@@ -271,6 +277,24 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .login h1 { margin: 24px 0 8px; }
 .login .btn { width: 100%; min-height: 48px; }
 .login .input { background: var(--surface); }
+.login .skeleton { justify-items: center; }
+
+/* Paramètres */
+.settings .head-row { min-height: 44px; }
+.settings .setting { padding: 8px 0; }
+.settings .setting:first-child { padding-top: 0; }
+.settings .setting:last-child { padding-bottom: 0; }
+.settings .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings .choices > button { flex: 1 1 auto; }
+.settings .advanced > summary { min-height: 56px; }
+.advanced summary small { display: block; font-weight: 400; margin-top: 4px; }
+.advanced > .stack > section { border-top: 1px solid var(--border); padding-top: 16px; }
+.advanced .task + .task, .advanced .quota + .quota { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px; }
+.advanced .task p, .advanced .quota p { margin-block: 4px; }
+.advanced .meter { margin: 8px 0; }
+@media (min-width: 640px) {
+  .settings .choices > button { flex: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }

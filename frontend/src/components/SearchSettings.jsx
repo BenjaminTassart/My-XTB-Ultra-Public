@@ -23,7 +23,7 @@ export default function SearchSettings({ onRefresh, revision }) {
       onRefresh()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  return <Section title="Données de recherche" actions={<InfoTip title="Budget de recherche">
+  return <Section plain title="Données de recherche" actions={<InfoTip title="Budget de recherche">
     <p>Les listes utilisent les données enregistrées. Une actualisation traite au plus cinq titres et peut durer plusieurs minutes.</p>
     <p>Le serveur tient compte du cache et réserve une partie du quota aux autres fonctions. Le budget quotidien est compté en UTC.</p>
   </InfoTip>}>
@@ -33,7 +33,7 @@ export default function SearchSettings({ onRefresh, revision }) {
       {meta.daily_budget != null && <div className="setting"><span>Appels de recherche du jour</span><strong>{meta.daily_calls} / {meta.daily_budget}</strong></div>}
       {meta.failed > 0 && <p className="warning">{meta.failed} titre(s) en échec lors de la dernière tentative.</p>}
     </>}
-    <button className="btn" disabled={busy} onClick={refresh}>{busy ? 'Actualisation…' : 'Actualiser jusqu’à 5 titres'}</button>
+    <button className="btn" disabled={busy || !meta} onClick={refresh}>{busy ? 'Actualisation…' : 'Actualiser jusqu’à 5 titres'}</button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </Section>
