@@ -18,7 +18,10 @@ TTL = 24 * 3600
 
 
 def finite(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def matches(data, preset):
@@ -38,16 +41,38 @@ def matches(data, preset):
     return True
 
 
+def _snapshot(row):
+    # Une entrée endommagée ne doit ni casser la liste ni fausser un filtre.
+    try:
+        data = json.loads(row['payload'])
+    except (ValueError, TypeError, RecursionError):
+        return None
+    if not isinstance(data, dict) or data.get('symbol') != row['symbol']:
+        return None
+    if not finite(data.get('marketCap')) or data['marketCap'] <= 0 or data.get('currency', 'USD') != 'USD':
+        return None
+    indicators = data.get('indicators', [])
+    if not isinstance(indicators, list) or not all(
+            isinstance(i, dict) and isinstance(i.get('key'), str)
+            and (i.get('value') is None or finite(i['value'])) for i in indicators):
+        return None
+    return data
+
+
 def listing(sector, region, preset, offset):
     # L’univers est volontairement petit : le filtrage reste intégralement local.
     stored = [r for r in db.records(db.screener) if r['symbol'] in SYMBOLS]
     items = []
-    loaded = 0
+    loaded = fresh = failed = 0
+    now = time.time()
     for row in stored:
-        if not row['payload']:
+        d = _snapshot(row) if row['payload'] is not None else None
+        failed += int(bool(row['error']) or (row['payload'] is not None and d is None))
+        if d is None:
             continue
         loaded += 1
-        d = json.loads(row['payload'])
+        current = finite(row['updated_at']) and 0 <= now - row['updated_at'] < TTL
+        fresh += int(current)
         if sector and row['sector'] != sector:
             continue
         if region == 'US' and row['country'] != 'US':
@@ -57,14 +82,12 @@ def listing(sector, region, preset, offset):
         if not matches(d, preset):
             continue
         items.append({**d, 'updated_at': row['updated_at'],
-            'outdated': time.time() - row['updated_at'] >= TTL, 'refresh_error': row['error']})
+            'outdated': not current, 'refresh_error': row['error']})
     # La sélection ne conserve que des capitalisations USD, comparables entre elles.
     items.sort(key=lambda d: (-d['marketCap'], d['symbol']))
     page = items[offset:offset + 50]
-    fresh = sum(bool(r['payload']) and r['updated_at'] is not None and
-                time.time() - r['updated_at'] < TTL for r in stored)
     return {'fresh': fresh, 'items': page, 'total': len(items), 'next_offset': offset + 50 if offset + 50 < len(items) else None,
-        'loaded': loaded, 'universe_size': len(SYMBOLS), 'failed': sum(bool(r['error']) for r in stored),
+        'loaded': loaded, 'universe_size': len(SYMBOLS), 'failed': failed,
         'daily_calls': db.usage_get('screener'), 'daily_budget': DAILY_BUDGET,
         'sectors': [{'id': k, 'label': v[0]} for k, v in SECTORS.items()]}
 
@@ -97,25 +120,30 @@ def refresh(*, automatic=False):
         candidates = first + [s for s in candidates if s not in first]
         updated, warnings, consumed = 0, [], 0
         attempted = denied = 0
-        available = DAILY_BUDGET - db.usage_get('screener')
+        available = max(0, DAILY_BUDGET - db.usage_get('screener'))
+        # Une seule lecture pour planifier. quota.hit valide les deux compteurs
+        # atomiquement à chaque appel, y compris si un autre traitement intervient.
+        provider = max(0, config.LIMITS['fmp'] - RESERVE - db.usage_get('fmp'))
+        blocked = quota.blocked('fmp')
+        if blocked:
+            provider = 0
         cached_cost = None
-        deferred = False
+        deferred = limited = False
         for symbol in candidates:
-            remaining = min(20, available) - consumed
-            if updated >= 5 or attempted >= 10 or consumed >= 20:
+            if updated >= 5 or attempted >= 10:
                 break
-            if remaining <= 0:
-                deferred = True
-                break
+            remaining = max(0, min(20, available, provider) - consumed)
             if remaining < 4:
                 if cached_cost is None:
                     cached_cost = estimate_calls(candidates)
-                if cached_cost[symbol] > remaining:
-                    deferred = True
+                cost = cached_cost[symbol]
+                if cost > remaining:
+                    # Même avec un solde nul, un autre titre peut être entièrement en cache.
+                    if cost > available - consumed:
+                        deferred = True
+                    elif cost > provider - consumed:
+                        limited = True
                     continue
-            if config.LIMITS['fmp'] - db.usage_get('fmp') < RESERVE + min(4, remaining) or quota.blocked('fmp'):
-                warnings.append('Quota FMP insuffisant : 50 appels sont réservés aux autres fonctions.')
-                break
             attempted += 1
             stop = False
             values = {'attempted_at': time.time(), 'error': None}
@@ -146,6 +174,9 @@ def refresh(*, automatic=False):
             if stop:
                 break
         left = max(0, DAILY_BUDGET - db.usage_get('screener'))
+        if limited and not warnings and not updated:
+            warnings.append('Appels suspendus par FMP.' if blocked else
+                            'Quota FMP insuffisant : 50 appels sont réservés aux autres fonctions.')
         postponed = deferred and not attempted and not warnings
         if postponed:
             warnings.append(f'Budget restant de {left} appel(s) insuffisant pour les titres à traiter. Reprise après minuit UTC.')
