@@ -157,7 +157,7 @@ privé hors du dépôt. Depuis `backend`, avec l’environnement Python activé 
 
 Chaque création relit le JSON, le compare à la lecture initiale et effectue une restauration en mémoire avant de rendre la copie disponible. Les données restent en clair dans le JSON. Utiliser un dossier privé, en dehors du dépôt, sur un volume acceptant les liens physiques (NTFS ou ext4 par exemple). Le programme refuse de remplacer un fichier existant. En PostgreSQL, une politique qui limiterait les lignes visibles fait échouer la sauvegarde. Les règles de sécurité des tables restent inchangées.
 
-Pour une copie locale horodatée, passer le chemin d’un dossier existant à la place du nom du fichier. Sous Windows, depuis le dossier `backend`, avec la connexion source définie dans l’environnement de la session, exécuter `.venv/Scripts/python backup_database.py D:/SauvegardesPrivees`. Pour automatiser cette copie sans S3, utiliser le Planificateur de tâches avec le chemin absolu du même interpréteur et les chemins absolus du script et du dossier en arguments. Le compte choisi doit avoir accès à la variable `DATABASE_URL` au moment de l’exécution. Ne jamais placer le mot de passe dans les arguments. Vérifier la première copie et le dernier code de sortie (0 pour une réussite). Le PC doit être disponible et le dossier doit disposer de suffisamment d’espace. Ce mode ne supprime aucune ancienne copie.
+Pour une copie JSON horodatée, passer le chemin d’un dossier privé existant à la place du nom du fichier. Sous Windows, privilégier la copie chiffrée ci-dessous pour l’usage quotidien.
 
 Pour tester une copie téléchargée, exécuter `python restore_database.py CHEMIN_PRIVE.json --verify-only`. Ce mode utilise une base SQLite en mémoire indépendante et ne nécessite aucune connexion à la base de production.
 
@@ -166,7 +166,15 @@ Pour restaurer réellement, arrêter le serveur cible et définir explicitement
 `python restore_database.py CHEMIN_PRIVE.json --confirm RESTAURER`. Le script refuse
 une base contenant déjà des lignes. Comparer les favoris, positions et alertes à la source.
 
-### Sauvegarde quotidienne facultative
+### Sauvegarde sur un PC Windows sans service de stockage supplémentaire
+
+Depuis la racine du dépôt, exécuter `python scripts/windows/package.py ../My-XTB-Ultra-Sauvegarde-Windows.zip` avec un chemin de sortie libre. Extraire le ZIP sur le PC, ouvrir `Installer.cmd` et suivre le [guide Windows](scripts/windows/LIRE-MOI.txt). Il faut Python 3.12 à 3.14 x64, un disque NTFS, l’URI Session pooler du projet Supabase et son certificat racine SSL.
+
+L’outil vérifie une première copie chiffrée avant d’activer la tâche de 21 h dans la session Windows. Le Planificateur prévoit de rattraper une échéance manquée. La connexion et la phrase de sauvegarde sont protégées localement par Windows. Garder la phrase ailleurs pour pouvoir ouvrir les fichiers sur un autre PC. Les copies et le journal se trouvent dans `%LOCALAPPDATA%\MyXtbUltra\Sauvegarde`. Surveiller la place disponible et conserver aussi une archive hors du PC.
+
+`Verifier.cmd` teste une archive hors ligne, `Extraire.cmd` crée sur demande un nouveau JSON en clair et `Desactiver.cmd` arrête la planification sans supprimer les copies. La restauration dans une base vide reste une opération séparée. Le paquet correspond au schéma v7 et doit suivre les évolutions du modèle.
+
+### Sauvegarde quotidienne facultative sur S3
 
 Le workflow `backup.yml` est désactivé par défaut. Il nécessite un compartiment S3 privé
 avec blocage de l’accès public. Le stockage peut être facturé. Définir une règle de rétention.

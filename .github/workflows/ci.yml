@@ -76,3 +76,25 @@ jobs:
           done
           docker logs xtb
           exit 1
+
+  windows-backup:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tester le paquet Windows avec une base fictive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Profil de test'
+          python scripts/windows/package.py test-win.zip
+          Expand-Archive -LiteralPath test-win.zip -DestinationPath paquet
+          python -I paquet/outil/install.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $env:LOCALAPPDATA 'MyXtbUltra\Sauvegarde\python\Scripts\python.exe'
+          & $exe -I scripts/windows/smoke.py

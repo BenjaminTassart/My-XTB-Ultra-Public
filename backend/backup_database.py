@@ -11,11 +11,9 @@ from app import db
 from restore_database import verify_backup
 
 
-def backup(destination):
-    output = Path(destination)
-    if output.exists():
-        raise FileExistsError(output)
-    with db.engine.connect() as conn:
+def read_snapshot(engine):
+    """Lire toutes les tables de l'application dans une même transaction."""
+    with engine.connect() as conn:
         if conn.dialect.name == 'postgresql':
             conn = conn.execution_options(isolation_level='REPEATABLE READ')
         with conn.begin():
@@ -30,8 +28,15 @@ def backup(destination):
                     conn.exec_driver_sql('BEGIN')
             tables = {table.name: [dict(r) for r in conn.execute(select(table)).mappings()]
                       for table in db.metadata.sorted_tables}
-    data = {'format': 'my-xtb-ultra-full-backup', 'version': 7,
+    return {'format': 'my-xtb-ultra-full-backup', 'version': 7,
             'created_at': datetime.now(timezone.utc).isoformat(), 'tables': tables}
+
+
+def backup(destination):
+    output = Path(destination)
+    if output.exists():
+        raise FileExistsError(output)
+    data = read_snapshot(db.engine)
     # Même volume pour la publication atomique. Un échec ne remplace jamais une copie.
     with NamedTemporaryFile(dir=output.parent, delete_on_close=False, mode='w',
                             encoding='utf-8', prefix='.xtb-', suffix='.tmp') as tmp:
@@ -39,7 +44,7 @@ def backup(destination):
         tmp.flush()
         os.fsync(tmp.fileno())
         tmp.close()
-        verify_backup(tmp.name, expected=tables)
+        verify_backup(tmp.name, expected=data['tables'])
         os.link(tmp.name, output)
     return output
 
