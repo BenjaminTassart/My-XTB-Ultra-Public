@@ -3,15 +3,25 @@ from datetime import date
 from decimal import Decimal
 import threading
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import select
 
 from . import db
 
 lock = threading.RLock()
+
+
+def _portfolio_name(value):
+    name = ' '.join(value.split())
+    if not name or not name.isprintable():
+        raise ValueError('Nom de portefeuille invalide.')
+    return name
+
+
+PortfolioName = Annotated[str, Field(max_length=48), AfterValidator(_portfolio_name)]
 
 
 def decimal(value):

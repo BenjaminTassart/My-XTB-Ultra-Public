@@ -70,6 +70,7 @@ class Flow(BaseModel):
 
 
 class Batch(BaseModel):
+    portfolio_name: ledger.PortfolioName | None = None
     model_config = ConfigDict(extra='forbid')
     rows: list[Lot] = Field(default_factory=list, max_length=50)
     flows: list[Flow] = Field(default_factory=list, max_length=50)
@@ -104,7 +105,7 @@ def save_sales(c, lot, ident, events):
     return len(wanted)
 
 
-def save_flow(c, flow):
+def save_flow(c, flow, portfolio_name):
     key = str(uuid.uuid5(uuid.NAMESPACE_URL, 'xtb-flow:' + flow.reference))
     day = flow.day.isoformat()
     cash = c.execute(select(db.cash).where(db.cash.c.id == key)).mappings().first()
@@ -126,8 +127,11 @@ def save_flow(c, flow):
         return True
 
     candidates = []
-    for pos in c.execute(select(db.positions).where(db.positions.c.symbol == flow.symbol,
-                                                   db.positions.c.currency == flow.currency)).mappings():
+    query = select(db.positions).where(db.positions.c.symbol == flow.symbol,
+                                       db.positions.c.currency == flow.currency)
+    if portfolio_name is not None:
+        query = query.where(db.positions.c.portfolio_name == portfolio_name)
+    for pos in c.execute(query).mappings():
         history = ledger.events(c, pos['id'])
         if not any(e['kind'] == 'BUY' and e['day'] and e['day'] <= day for e in history):
             continue
@@ -176,6 +180,8 @@ def save(batch, native_currency):
             current = existing.get(ident)
             events = ledger.events(c, ident) if current else []
             if current:
+                if batch.portfolio_name is not None and current['portfolio_name'] != batch.portfolio_name:
+                    raise HTTPException(409, f'Ligne {i} : lot déjà présent dans un autre portefeuille. Vérifie la destination.')
                 buy = openings.get(ident)
                 if (not buy or buy['day'] != day or buy['fees'] != lot.fees
                         or any(current[k] != v for k, v in values.items())):
@@ -185,14 +191,15 @@ def save(batch, native_currency):
                        and openings.get(key, {}).get('day') in (None, day)
                        for key, p in existing.items()):
                     raise HTTPException(409, f'Ligne {i} : achat similaire déjà présent. Vérifie le lot.')
-                c.execute(db.positions.insert().values(id=ident, **values))
+                c.execute(db.positions.insert().values(id=ident, **values,
+                          portfolio_name=batch.portfolio_name or 'Principal'))
                 ledger.opening(c, ident, values, lot.purchase_date, lot.fees)
                 created += 1
             added = save_sales(c, lot, ident, events)
             sold += added
             if current and not added:
                 skipped += 1
-        imported = sum(save_flow(c, flow) for flow in batch.flows)
+        imported = sum(save_flow(c, flow, batch.portfolio_name) for flow in batch.flows)
         skipped += len(batch.flows) - imported
     result = dict(created=created, sold=sold, skipped=skipped)
     if batch.flows:

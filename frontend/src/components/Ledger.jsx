@@ -1,3 +1,4 @@
+import { purchasesHeader, previewPurchases } from '../purchases.js'
 import { InfoTip, Skeleton } from './UI.jsx'
 import { Performance } from './Performance.jsx'
 import { Balance } from './Overview.jsx'
@@ -88,39 +89,39 @@ export function History({ currency, data, busy, action, initiallyOpen, onAdd }) 
   </details>
 }
 
-const header = 'date;symbol;quantity;price;currency;fees'
-export function ImportPurchases({ busy, action, ask, reload, notify }) {
+export function ImportPurchases({ destination, busy, action, ask, reload, notify }) {
   function load(file) {
     if (!file) return
     action(async () => {
       if (file.size > 50000) throw new Error('Fichier trop volumineux.')
-      const lines = (await file.text()).trim().split(/\r?\n/)
-      if (lines.shift() !== header || !lines.length || lines.length > 50) throw new Error('En-tête incorrect ou nombre de lignes invalide.')
-      const rows = lines.map((line, i) => {
-        const fields = line.split(';').map(v => v.trim())
-        if (fields.length !== 6 || fields.some(v => !v)) throw new Error('Ligne incomplète ' + (i + 2))
-        const [purchase_date, symbol, quantity, entry_price, currency, fees] = fields.map(v => v.replace(',', '.'))
-        return { purchase_date, symbol, quantity, entry_price, currency, fees }
-      })
-      const symbols = [...new Set(rows.map(row => row.symbol))]
+      const { rows, duplicates, unique } = previewPurchases(await file.text())
       ask({
-        title: rows.length === 1 ? 'Importer un achat ?' : 'Importer ' + rows.length + ' achats ?',
+        title: unique === 1 ? 'Importer un achat ?' : 'Importer ' + unique + ' achats ?',
         detail: <>
-          <p><strong>{file.name}</strong><br />{symbols.slice(0, 5).join(', ')}{symbols.length > 5 && '…'}</p>
+          <p><strong>{file.name}</strong><br />Portefeuille · {destination}</p>
+          <ol className="csv-preview" tabIndex={0} aria-label="Aperçu des achats">
+            {rows.map((r, i) => <li key={i}>
+              <b>{r.symbol}</b> · {r.purchase_date.split('-').reverse().join('/')}
+              <small>Ligne {i + 2} · {r.quantity.replace('.', ',')} × {r.entry_price.replace('.', ',')} {r.currency}</small>
+              <small>Frais · {r.fees.replace('.', ',')} {r.currency}</small>
+              {duplicates[i] && <small className="warning">Doublon de la ligne {duplicates[i]} · ignoré</small>}
+            </li>)}
+          </ol>
+          <p>Les achats déjà importés restent dans leur portefeuille actuel.</p>
           <p>Chaque symbole peut consommer une partie du quota de données.</p>
         </>,
         label: 'Importer',
         work: async () => {
-          const result = await api.request('/positions/import', { method: 'POST', body: { rows } })
+          const result = await api.request('/positions/import', { method: 'POST', body: { rows, portfolio_name: destination } })
           notify(result.imported + ' achat(s) importé(s) · ' + result.skipped + ' doublon(s) ignoré(s).')
-          reload()
+          reload(result.imported)
         },
       })
     })
   }
   return <div className="stack">
     <p>De 1 à 50 achats en devise de cotation. Les lignes CSV identiques comptent une seule fois. Les achats saisis manuellement restent distincts.</p>
-    <p className="muted" style={{ overflowWrap: 'anywhere' }}>{header}<br />2025-03-10;AAPL;2;180;USD;1</p>
-    <input style={{ maxWidth: '100%' }} aria-label="Fichier CSV" type="file" accept=".csv" disabled={busy} onChange={e => { load(e.target.files[0]); e.target.value = '' }} />
+    <p className="muted" style={{ overflowWrap: 'anywhere' }}>{purchasesHeader}<br />2025-03-10;AAPL;2;180;USD;1</p>
+    <input style={{ maxWidth: '100%' }} aria-label="Fichier CSV" type="file" accept=".csv" disabled={busy || !destination} onChange={e => { load(e.target.files[0]); e.target.value = '' }} />
   </div>
 }

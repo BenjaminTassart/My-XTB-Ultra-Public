@@ -4,7 +4,7 @@ import { preview } from '../xtb.js'
 import { money, quantity } from '../format.js'
 import { Skeleton } from './UI.jsx'
 
-export default function XtbImport({ busy, action, ask, reload, notify }) {
+export default function XtbImport({ destination, busy, action, ask, reload, notify }) {
   const [account, setAccount] = useState('EUR')
   const [result, setResult] = useState(null)
   const [selected, setSelected] = useState([])
@@ -31,13 +31,14 @@ export default function XtbImport({ busy, action, ask, reload, notify }) {
       title: 'Importer la sélection XTB ?',
       detail: <>
         <p><strong>{result.fileName}</strong> · {account}</p>
+        <p>Portefeuille · <strong>{destination}</strong></p>
         <p>{rows.length} lot(s) avec leurs ventes et {flows.length} mouvement(s). Vérifie les frais, les montants et les doublons.</p>
       </>,
       label: 'Importer',
       work: async () => {
-        const r = await api.request('/positions/import-xtb', { method: 'POST', body: { rows, flows } })
+        const r = await api.request('/positions/import-xtb', { method: 'POST', body: { rows, flows, portfolio_name: destination } })
         notify(r.created + ' achat(s) · ' + r.sold + ' vente(s) · ' + (r.flows || 0) + ' mouvement(s) · ' + r.skipped + ' élément(s) déjà présents.')
-        reload()
+        reload(r.created)
       },
     })
   }
@@ -61,7 +62,7 @@ export default function XtbImport({ busy, action, ask, reload, notify }) {
         {result.cash.map((e, i) => <p key={i}>{e.day} · {e.kind} {e.symbol} · {money(e.amount, account)}</p>)}</details>}
       {!!result.flows.length && <>
         <h3>Mouvements à importer</h3>
-        <p className="muted">Les dépôts et retraits nécessitent un solde initial antérieur ou du même jour. Le dividende nécessite un seul lot compatible, existant ou coché. La retenue est déduite avec les frais du dividende. Vérifie le montant et la date avant import. Si une ligne est incompatible, la sélection entière est annulée.</p>
+        <p className="muted">Les dépôts et retraits restent communs et nécessitent un solde initial antérieur ou du même jour. Le dividende nécessite un seul lot compatible dans le portefeuille choisi. La retenue est déduite avec les frais du dividende. Vérifie le montant et la date avant import. Si une ligne est incompatible, la sélection entière est annulée.</p>
         {result.flows.map(f => {
           const key = 'flow-' + f.reference
           const checked = selected.includes(key)
@@ -86,7 +87,7 @@ export default function XtbImport({ busy, action, ask, reload, notify }) {
           {l.close_date && <><br />Vente le {l.close_date} à {quantity(l.close_price)} {unit}</>}
         </label></p>
       })}
-      {(result.lots.length + result.flows.length > 0) && <button className="btn primary" disabled={!selected.length || busy} onClick={save}>Importer la sélection ({selected.length}/50)</button>}
+      {(result.lots.length + result.flows.length > 0) && <button className="btn primary" disabled={!destination || !selected.length || busy} onClick={save}>Importer la sélection ({selected.length}/50)</button>}
     </>}
   </div>
 }
