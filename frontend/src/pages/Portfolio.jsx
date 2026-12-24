@@ -17,7 +17,38 @@ import { money, quantity, signedPct, trend } from '../format.js'
 
 import TradeForm, { empty } from '../components/TradeForm.jsx'
 
-const accountOf = lot => lot.portfolio_name || 'Principal'
+import { accountOf, portfolioHoldings } from '../dashboard.js'
+
+function Destination({ names, value, onChange, disabled }) {
+  const [creating, setCreating] = useState(false)
+  return <div className="destination">
+    <label>Portefeuille de destination
+      <select className="input" value={creating ? '' : value} disabled={disabled}
+        onChange={e => { setCreating(!e.target.value); onChange(e.target.value) }}>
+        {[...new Set(['Principal', ...names])].map(name => <option key={name}>{name}</option>)}
+        <option value="">Nouveau portefeuille…</option>
+      </select>
+    </label>
+    {creating && <label>Nom du portefeuille
+      <input className="input" value={value} onChange={e => onChange(e.target.value)}
+        placeholder="Ex. PEA" maxLength={48} required disabled={disabled} />
+    </label>}
+  </div>
+}
+
+function AccountFilter({ names, filter, onSelect, dividends = false }) {
+  return <div className="account-filter">
+    <select aria-label={dividends ? 'Filtrer les dividendes' : 'Filtrer les positions'}
+      value={filter} onChange={e => onSelect(e.target.value)}>
+      <option value="">Tous les portefeuilles</option>
+      {names.map(name => <option key={name}>{name}</option>)}
+    </select>
+    <InfoTip title={dividends ? 'Dividendes par portefeuille' : 'Valeurs et gains par lot'}>
+      <p>Le filtre sélectionne les positions, leur répartition et leurs dividendes. Le total en haut, les alertes, les liquidités et l’historique restent communs.</p>
+      {!dividends && <p>Chaque ligne représente un achat. Le gain latent est exprimé dans la devise du titre, frais d’achat déduits, hors dividendes et effet du change. Ouvre un lot pour le déplacer ou consulter son journal.</p>}
+    </InfoTip>
+  </div>
+}
 
 function LotPortfolio({ lot, busy, onAssign }) {
   const [name, setName] = useState(accountOf(lot))
@@ -101,22 +132,13 @@ function Positions({ data, names, filter, onSelect, onOpen, onAdd }) {
     return () => { active = false }
   }, [])
   if (!data.items.length) return <Empty action="Ajouter une position" onClick={onAdd}>Aucune position enregistrée.</Empty>
-  const lots = data.items.filter(p => !filter || accountOf(p) === filter)
+  const holdings = portfolioHoldings(data, filter)
+  const lots = holdings.items
   return <>
-    <div className="account-filter">
-      <select aria-label="Filtrer les positions" value={filter} onChange={e => onSelect(e.target.value)}>
-        <option value="">Tous les portefeuilles</option>
-        {names.map(name => <option key={name}>{name}</option>)}
-      </select>
-      <InfoTip title="Valeurs et gains par lot">
-        <p>Le filtre concerne les positions. Le total, la répartition, les alertes et l’activité regroupent tous les portefeuilles.</p>
-        <p>Chaque ligne représente un achat. Le gain latent est exprimé dans la devise du titre, frais d’achat déduits, hors dividendes et effet du change. Les cours peuvent être différés.</p>
-        <p>Ouvre un lot pour le déplacer vers un autre portefeuille ou consulter son journal.</p>
-      </InfoTip>
-    </div>
-    {filter && <div><strong>Valeur des titres · {lots.every(p => Number.isFinite(p.value))
-      ? money(lots.reduce((sum, p) => sum + p.value, 0), data.currency) : 'Indisponible'}</strong>
-      {lots.some(p => p.stale) && <small className="warning"> · Données périmées</small>}</div>}
+    <AccountFilter names={names} filter={filter} onSelect={onSelect} />
+    {filter && <div><strong>Valeur des titres · {holdings.complete
+      ? money(holdings.total, data.currency) : 'Indisponible'}</strong>
+      {holdings.stale && <small className="warning"> · Données périmées</small>}</div>}
     <div className="list card positions">
       {lots.map(p => <ListRow key={p.id} onClick={() => onOpen(p)}
         icon={<Logo src={p.logo} label={p.symbol} />} title={p.name || catalog[p.symbol]?.name || p.symbol}
@@ -128,7 +150,7 @@ function Positions({ data, names, filter, onSelect, onOpen, onAdd }) {
         {p.fx_stale && <small className="warning">Taux périmé</small>}
       </ListRow>)}
     </div>
-    {data.complete && data.total > 0 && <Section><Allocation data={data} /></Section>}
+    {holdings.complete && holdings.total > 0 && <Section><Allocation key={filter} data={holdings} /></Section>}
   </>
 }
 
@@ -208,6 +230,11 @@ export default function Portfolio({ intent }) {
   }, [currency, revision])
   const names = [...new Set((data?.items || []).map(accountOf))].sort((a, b) => a.localeCompare(b, 'fr'))
   const selected = names.includes(filter) ? filter : ''
+  const forNewLot = panel?.type === 'edit' && panel.form.kind === 'positions' && panel.form.id == null
+  const importing = panel?.type === 'csv' || panel?.type === 'xtb'
+  const destination = panel?.destination ?? (selected || 'Principal')
+  const target = destination.trim().replace(/\s+/gu, ' ')
+  const dividendLots = data && tab === 'activity' ? portfolioHoldings(data, selected).items : []
   const open = next => { setError(''); setMessage(''); setPanel(next) }
   const close = () => { setPanel(null); setError('') }
   const reload = () => { close(); setRevision(v => v + 1) }
@@ -257,6 +284,10 @@ export default function Portfolio({ intent }) {
       : ({ add: 'Ajouter', cash: 'Liquidités' })[panel?.type] || additions.find(([kind]) => kind === panel?.type)?.[1]
   const feedback = error && <div className="banner" role="alert" ref={feedbackRef}>{error}</div>
   const props = { busy, action, ask, reload }
+  const afterImport = count => {
+    if (count) { setFilter(target); setTab('positions') }
+    reload()
+  }
   return <>
     <header className="head-row portfolio-heading">
       <h1>Portefeuille</h1>
@@ -265,6 +296,7 @@ export default function Portfolio({ intent }) {
     {loadError && <div className="banner" role="alert">{loadError}<button className="chip" onClick={reload}>Réessayer</button></div>}
     {!panel && feedback}
     {message && <div className="banner" role="status" ref={feedbackRef}>{message}</div>}
+    {selected && <small className="muted">Bilan de tous les portefeuilles</small>}
     {data ? <Summary data={data} busy={busy} reload={reload} /> : !loadError && <Skeleton label="Chargement du portefeuille…" />}
     <div className="portfolio-nav">
       <SegmentedControl options={tabs} label="Rubriques du portefeuille" value={tab} onChange={setTab} className="tabs" />
@@ -280,26 +312,30 @@ export default function Portfolio({ intent }) {
         <div className="card list"><ListRow title="Liquidités" subtitle={data.cash.length ? money(data.cash_total, currency) : 'Renseigner un solde'}
           end={<Icon name="arrow" />} onClick={() => open({ type: 'cash' })} /></div>
         {!!data.items.length && <>
-          <Calendar items={data.items} />
-          <DividendForecast items={data.items} today={data.today || new Date().toISOString().slice(0, 10)} />
+          <h2>Dividendes</h2>
+          <AccountFilter names={names} filter={selected} onSelect={setFilter} dividends />
+          <Calendar items={dividendLots} />
+          <DividendForecast key={selected} items={dividendLots} today={data.today || new Date().toISOString().slice(0, 10)} />
         </>}
       </>}
     </div>
     {panel && <Sheet title={panelTitle} onClose={close} busy={busy} key={panel.type}>
       {feedback}
+      {(forNewLot || importing) && <Destination names={names} value={destination} disabled={busy}
+        onChange={value => setPanel(prev => ({ ...prev, destination: value }))} />}
       {panel.type === 'add' && additions.map(([kind, label, icon]) =>
         <ListRow title={label} key={kind} icon={<Icon name={icon} />} end={<Icon name="arrow" />}
           onClick={() => ['csv', 'xtb'].includes(kind) ? open({ type: kind }) : edit(kind)} />)}
       {panel.type === 'lot' && <LotDetails {...props} p={panel.lot} data={data} names={names} assign={assign} edit={edit} remove={remove} />}
-      {panel.type === 'edit' && <TradeForm initial={panel.form} busy={busy} action={action} onCancel={close} onSaved={conversion => {
+      {panel.type === 'edit' && <TradeForm initial={panel.form} destination={forNewLot ? target : null} busy={busy} action={action} onCancel={close} onSaved={conversion => {
         setTab(panel.form.kind)
-        if (panel.form.kind === 'positions' && panel.form.id == null) setFilter('')
+        if (forNewLot) setFilter(target)
         setMessage(conversion || 'Enregistrement effectué.')
         reload()
       }} />}
       {panel.type === 'cash' && <Cash {...props} data={data} />}
-      {panel.type === 'csv' && <ImportPurchases {...props} notify={setMessage} />}
-      {panel.type === 'xtb' && <XtbImport {...props} notify={setMessage} />}
+      {panel.type === 'csv' && <ImportPurchases {...props} destination={target} reload={afterImport} notify={setMessage} />}
+      {panel.type === 'xtb' && <XtbImport {...props} destination={target} reload={afterImport} notify={setMessage} />}
     </Sheet>}
     {confirmation && <Confirmation {...confirmation} onCancel={() => ask(null)} onConfirm={() => {
       ask(null)

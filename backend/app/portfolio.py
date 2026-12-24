@@ -21,15 +21,7 @@ check_lock = threading.Lock()
 
 
 class Assignment(BaseModel):
-    name: str = Field(max_length=48)
-
-    @field_validator('name')
-    @classmethod
-    def clean_name(cls, value):
-        name = ' '.join(value.split())
-        if not name or not name.isprintable():
-            raise ValueError('Nom de portefeuille invalide.')
-        return name
+    name: ledger.PortfolioName
 
 
 class PositionIn(BaseModel):
@@ -53,7 +45,12 @@ class PositionIn(BaseModel):
         return self
 
 
+class NewPosition(PositionIn):
+    portfolio_name: ledger.PortfolioName = 'Principal'
+
+
 class PurchaseBatch(BaseModel):
+    portfolio_name: ledger.PortfolioName = 'Principal'
     rows: list[PositionIn] = Field(min_length=1, max_length=50)
 
 
@@ -437,6 +434,8 @@ def router(require_code, clean_symbol):
         conversion = None
         if table is db.positions:
             data, conversion = normalize_position(body, data['symbol'], native)
+            if ident is None:
+                data['portfolio_name'] = body.portfolio_name
         elif data['currency'] != native:
             raise HTTPException(400, f"Pour {data['symbol']}, saisir les montants en {native}.")
         with (check_lock if table is db.alerts else ledger.lock), db.engine.begin() as c:
@@ -493,7 +492,8 @@ def router(require_code, clean_symbol):
                        position['currency'], row.purchase_date.isoformat(), row.fees)
                 if key in existing:
                     continue
-                stmt = db.upsert(db.positions).values(id=ident, **position)
+                # Garder l'identité de l'achat indépendante de sa destination.
+                stmt = db.upsert(db.positions).values(id=ident, portfolio_name=body.portfolio_name, **position)
                 stmt = stmt.on_conflict_do_nothing(index_elements=['id']).returning(db.positions.c.id)
                 if c.execute(stmt).scalar_one_or_none() is not None:
                     ledger.opening(c, ident, position, row.purchase_date, row.fees)
@@ -501,7 +501,7 @@ def router(require_code, clean_symbol):
         return {'imported': imported, 'skipped': len(prepared) - imported}
 
     @r.post('/positions')
-    def add_position(body: PositionIn):
+    def add_position(body: NewPosition):
         return save(db.positions, body)
 
     @r.put('/positions/{ident}')

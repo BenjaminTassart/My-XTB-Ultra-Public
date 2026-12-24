@@ -504,11 +504,17 @@ def confirmations(browser):
     add.click()
     page.get_by_text("Importer des achats CSV").click()
     upload = page.get_by_label("Fichier CSV")
+    target = page.get_by_label("Portefeuille de destination")
+    target.select_option("")
+    assert upload.is_disabled()
+    page.get_by_label("Nom du portefeuille").fill(" PEA   Monde ")
     csv = {"name": "achats.csv", "mimeType": "text/csv",
            "buffer": b"date;symbol;quantity;price;currency;fees\n2026-01-01;ABC;2;1,5;EUR;0"}
     upload.set_input_files(csv)
     confirm.get_by_text("achats.csv").wait_for()
-    assert "ABC" in confirm.inner_text()
+    assert "ABC" in confirm.inner_text() and "PEA Monde" in confirm.inner_text()
+    assert "2 × 1,5 EUR" in confirm.inner_text()
+    assert confirm.evaluate("el => el.scrollWidth <= el.clientWidth")
     confirm.get_by_text("Annuler").click()
     assert len(writes) == 4
     upload.set_input_files(csv)
@@ -516,9 +522,12 @@ def confirmations(browser):
     page.get_by_text("1 achat(s) importé(s)", exact=False).wait_for()
     assert writes[-1][:2] == ("POST", "/api/positions/import")
     assert writes[-1][2]["rows"][0]["entry_price"] == "1.5"
+    assert writes[-1][2]["portfolio_name"] == "PEA Monde"
 
     add.click()
     page.get_by_text("Importer un relevé XTB", exact=False).click()
+    target.select_option("")
+    page.get_by_label("Nom du portefeuille").fill("Titres")
     page.get_by_label("Historique Excel XTB").set_input_files({
         "name": "releve.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "buffer": xtb_example()})
@@ -533,6 +542,7 @@ def confirmations(browser):
     confirm.get_by_text("Importer", exact=True).click()
     page.locator("dialog").wait_for(state="detached")
     assert len(writes) == 6 and writes[-1][:2] == ("POST", "/api/positions/import-xtb")
+    assert writes[-1][2]["portfolio_name"] == "Titres"
     assert [r["reference"] for r in writes[-1][2]["rows"]] == ["101"]
     assert not errors, errors
     page.close()
@@ -662,6 +672,16 @@ def dashboard(browser, width):
     assert page.locator(".positions .row").count() == 1
     assert "MC.PA" in page.locator(".positions .row").inner_text()
     assert "790" in page.locator(".portfolio-total .price").inner_text()
+    assert "100,0" in page.locator(".distribution").inner_text()
+    page.get_by_role("button", name="Activité").click()
+    assert page.get_by_label("Filtrer les dividendes").input_value() == "PEA"
+    assert page.locator(".calendar .detail").count() == 1
+    assert "3,00" in page.locator(".forecast .price").inner_text()
+    page.get_by_role("button", name="Positions", exact=True).click()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    page.get_by_text("Ajouter une position", exact=True).click()
+    assert page.get_by_label("Portefeuille de destination").input_value() == "PEA"
+    page.get_by_role("button", name="Annuler").click()
     page.get_by_role("combobox", name="Filtrer les positions").select_option("")
     page.locator(".positions .row").filter(has_text="MC.PA").click()
     page.get_by_role("button", name="Alerte en % sur MC.PA").click()

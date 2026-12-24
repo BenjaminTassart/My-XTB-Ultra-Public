@@ -1,5 +1,19 @@
 export const orderKey = 'xtb_fav_order'
 
+export const accountOf = lot => lot.portfolio_name || 'Principal'
+
+// Le périmètre des titres ne doit pas embarquer le solde ou le rendement global.
+export function portfolioHoldings(data, filter) {
+  if (!filter) return data
+  const items = data.items.filter(p => accountOf(p) === filter)
+  const complete = items.every(p => Number.isFinite(p.value) && !p.error)
+  return {
+    items, currency: data.currency, complete,
+    total: complete ? items.reduce((sum, p) => sum + p.value, 0) : null,
+    stale: items.some(p => p.stale || p.fx_stale || p.quote_stale),
+  }
+}
+
 export function allocation(data) {
   if (!data.complete || !(data.total > 0)) return []
   const amounts = new Map()

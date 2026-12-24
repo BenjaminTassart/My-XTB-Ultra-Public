@@ -279,7 +279,7 @@ La courbe du portefeuille enchaîne les rendements avant de retenir les dates co
 
 ## Étape 15 — Import du relevé XTB
 
-Dans Portefeuille → Ajouter → Importer un relevé XTB, choisir la devise du compte (EUR ou USD) puis un historique xStation au format .xlsx de 3 Mo maximum. La lecture se fait dans le navigateur. Vérifier les lignes proposées, cocher jusqu’à 50 lots ou mouvements et confirmer. Seules les données sélectionnées sont transmises à l’API. Le serveur dérive des clés stables des références sans conserver les identifiants bruts. Utiliser un seul compte XTB par portefeuille.
+Dans Portefeuille → Ajouter → Importer un relevé XTB, choisir la devise du compte (EUR ou USD) puis un historique xStation au format .xlsx de 3 Mo maximum. La lecture se fait dans le navigateur. Vérifier les lignes proposées, cocher jusqu’à 50 lots ou mouvements et confirmer. Seules les données sélectionnées sont transmises à l’API. Le serveur dérive des clés stables des références sans conserver les identifiants bruts. Les références XTB sont dédupliquées dans toute l’application. Le classement en portefeuilles ne sépare pas les références de plusieurs comptes de courtage.
 
 - Les colonnes des positions sont Position, Symbol, Type, Volume, Open time, Open price et Commission, plus Close time et Close price pour les clôtures. Plusieurs libellés français sont acceptés. Les dates conservent le jour du relevé. Les suffixes US, FR, DE, NL, IT et ES sont convertis en symboles du portefeuille.
 - Ne sélectionner que les actions et ETF au comptant. Un CFD sans swap peut ressembler à un achat de titres. La commission totale est imputée à l’achat. Si les frais ne sont pas nuls, la devise du compte doit correspondre à celle du titre.
@@ -334,8 +334,12 @@ Le contrôle utilise les règles de fraîcheur habituelles. Une variation absent
 
 Les anciennes alertes restent à seuil fixe. Le format de sauvegarde v6 ajoute daily et daily_change aux alertes et à leur historique. Les versions antérieures sont restaurées avec des seuils fixes.
 
-## Étape 19.1 — Classement des lots par portefeuille
+## Étapes 19.1 et 19.2 — Classement des lots et choix du portefeuille
 
-Les lots existants et les nouveaux achats sont classés dans « Principal ». Dans Positions, ouvrir le détail du lot puis « Portefeuille » pour attribuer un lot à un nom existant ou en créer un. Le filtre affiche les lots du portefeuille choisi et la valeur de ses titres hors liquidités. Un portefeuille sans lot disparaît de la liste. Une valorisation manquante rend le sous-total indisponible.
+Les lots antérieurs à la première migration sont classés dans « Principal ». Chaque nouvel achat, fichier CSV ou relevé XTB propose le portefeuille sélectionné, ou « Principal » si aucun filtre n’est actif. Choisir un autre nom ou en créer un avant la confirmation. Pour déplacer un achat déjà enregistré, ouvrir le détail du lot dans Positions et choisir « Portefeuille ». Un portefeuille sans lot disparaît de la liste.
+
+- L’aperçu CSV affiche les achats et signale les lignes répétées avant l’envoi. Le serveur vérifie aussi les achats déjà enregistrés, tous portefeuilles confondus. Changer la destination ne duplique pas un achat.
+- L’import XTB refuse toute la sélection si un lot du relevé est déjà rattaché à un autre portefeuille. Pour les dividendes, seul un lot compatible de la destination choisie peut recevoir le mouvement. Les dépôts et retraits restent communs.
+- Le filtre de Positions et celui des dividendes dans Activité partagent la même sélection. Pour un portefeuille donné, la valeur des titres et la répartition excluent les liquidités. Une valorisation manquante rend le sous-total indisponible.
 
 Le classement est partagé entre appareils et figure dans les exports et sauvegardes v7. Il ne modifie ni les mouvements ni les valorisations historiques. Les soldes, prévisions, alertes et tableaux de bord restent communs à tous les lots.

@@ -6,14 +6,16 @@ import { InfoTip } from './UI.jsx'
 
 export const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', daily: false, recurring: false, direction: 'above' }
 
-export default function TradeForm({ initial, action, busy, onSaved, onCancel }) {
+export default function TradeForm({ initial, destination, action, busy, onSaved, onCancel }) {
   const [form, setForm] = useState(initial)
   const target = form?.basis != null ? percentageAlert(form.basis, form.percent, form.direction) : null
   const field = (key) => ({ value: form[key], onChange: e => setForm({ ...form, [key]: e.target.value }) })
   async function save(e) {
     e.preventDefault()
+    if (destination === '') return
     await action(async () => {
       const body = { symbol: form.symbol.trim().toUpperCase(), currency: form.currency }
+      if (destination) body.portfolio_name = destination
       if (form.kind === 'positions') Object.assign(body, {
         [form.mode === 'amount' ? 'amount' : 'quantity']: Number(form[form.mode === 'amount' ? 'amount' : 'quantity']),
         purchase_date: form.purchase_date || null, fees: Number(form.fees),
@@ -75,6 +77,6 @@ export default function TradeForm({ initial, action, busy, onSaved, onCancel }) 
         </div>
       </>}
       {form.kind === 'alerts' && !form.daily && <p className="muted">Seuil dans la devise de cotation : USD pour AAPL, EUR pour MC.PA.</p>}
-      <div className="chips"><button className="btn primary" disabled={busy || (form.basis != null && !target)}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={onCancel}>Annuler</button></div>
+      <div className="chips"><button className="btn primary" disabled={busy || destination === '' || (form.basis != null && !target)}>Enregistrer</button><button type="button" className="btn" disabled={busy} onClick={onCancel}>Annuler</button></div>
     </form>
 }
