@@ -124,7 +124,7 @@ Définir ensuite `XTB_TASKS_ENABLED` à `true`. Le workflow utilise alors l’en
 
 La recherche abandonne les cours périmés et les capitalisations inutilisables avant de demander les ratios. Elle réserve le secours Twelve Data aux autres fonctionnalités.
 
-Les deux passages de recherche visent la séance américaine. Chaque lot réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Quand il reste moins de quatre appels, la recherche privilégie les titres dont les données en cache permettent de terminer le traitement. Si aucun ne convient, le contrôle signale un report sans toucher aux titres. Un échec fournisseur sans mise à jour reste une erreur GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
+Les deux passages de recherche visent la séance américaine. Chaque lot réserve au maximum deux places aux favoris et positions avant de compléter par ordre de dernière tentative. La couverture sur 24 h est distincte du nombre de titres disponibles. Quand il reste moins de quatre appels, la recherche privilégie les titres dont les données en cache permettent de terminer le traitement. Quand le solde de recherche est nul ou que la réserve FMP est atteinte, seuls les titres entièrement en cache peuvent encore être actualisés, sous les mêmes contrôles de fraîcheur. Si aucun ne convient, le contrôle distingue le report au prochain budget de recherche du blocage par FMP, sans décaler la rotation des titres. Les lignes de recherche illisibles sont isolées et comptées en échec. Un échec fournisseur sans mise à jour reste une erreur GitHub. Les paramètres distinguent le dernier traitement, toutes origines confondues, du dernier appel via le point d’entrée planifié (y compris un lancement depuis GitHub Actions).
 
 Ces horaires sont indicatifs. Ils ne suivent ni les jours fériés ni les changements d’heure.
 Ajuster la fréquence aux quotas. Une réponse HTTP 200 peut comporter des avertissements.
@@ -155,7 +155,13 @@ aussi les abonnements push, caches et compteurs. Conserver ce fichier dans un em
 privé hors du dépôt. Depuis `backend`, avec l’environnement Python activé et
 `DATABASE_URL` défini pour la source, exécuter `python backup_database.py CHEMIN_PRIVE.json`.
 
-Pour tester la restauration, arrêter le serveur cible et définir explicitement
+Chaque création relit le JSON, le compare à la lecture initiale et effectue une restauration en mémoire avant de rendre la copie disponible. Les données restent en clair dans le JSON. Utiliser un dossier privé, en dehors du dépôt, sur un volume acceptant les liens physiques (NTFS ou ext4 par exemple). Le programme refuse de remplacer un fichier existant. En PostgreSQL, une politique qui limiterait les lignes visibles fait échouer la sauvegarde. Les règles de sécurité des tables restent inchangées.
+
+Pour une copie locale horodatée, passer le chemin d’un dossier existant à la place du nom du fichier. Sous Windows, depuis le dossier `backend`, avec la connexion source définie dans l’environnement de la session, exécuter `.venv/Scripts/python backup_database.py D:/SauvegardesPrivees`. Pour automatiser cette copie sans S3, utiliser le Planificateur de tâches avec le chemin absolu du même interpréteur et les chemins absolus du script et du dossier en arguments. Le compte choisi doit avoir accès à la variable `DATABASE_URL` au moment de l’exécution. Ne jamais placer le mot de passe dans les arguments. Vérifier la première copie et le dernier code de sortie (0 pour une réussite). Le PC doit être disponible et le dossier doit disposer de suffisamment d’espace. Ce mode ne supprime aucune ancienne copie.
+
+Pour tester une copie téléchargée, exécuter `python restore_database.py CHEMIN_PRIVE.json --verify-only`. Ce mode utilise une base SQLite en mémoire indépendante et ne nécessite aucune connexion à la base de production.
+
+Pour restaurer réellement, arrêter le serveur cible et définir explicitement
 `DATABASE_URL` vers une **autre base vide**. Vérifier la destination avant de lancer
 `python restore_database.py CHEMIN_PRIVE.json --confirm RESTAURER`. Le script refuse
 une base contenant déjà des lignes. Comparer les favoris, positions et alertes à la source.
