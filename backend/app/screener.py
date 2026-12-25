@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update, insert
-from . import config, db, ledger, operations, quota, service
+from . import config, db, ledger, operations, quota, service, us_session
 from .errors import ProviderError
 from .universe import SECTORS, SYMBOLS
 
@@ -105,6 +105,7 @@ def listing(sector, region, preset, offset, *, compact=False):
             item.pop('indicators', None)
     return {'fresh': fresh, 'items': page, 'total': len(items), 'next_offset': offset + 50 if offset + 50 < len(items) else None,
         'loaded': loaded, 'universe_size': len(SYMBOLS), 'failed': failed,
+        'session': us_session.window(),
         'paused': sum(paused(row, now) for row in stored),
         'daily_calls': db.usage_get('screener'), 'daily_budget': DAILY_BUDGET,
         'sectors': [{'id': k, 'label': v[0]} for k, v in SECTORS.items()]}
@@ -129,6 +130,9 @@ def refresh(*, automatic=False, only_if_overdue=False):
     if not _lock.acquire(blocking=False):
         return {'busy': True, 'updated': 0, 'warnings': []}
     try:
+        if not us_session.is_open(us_session.now()):
+            return dict(market_closed=True, session=us_session.window(), busy=False, warnings=[],
+                        attempted=0, updated=0, denied=0, calls=0, remaining=max(0, DAILY_BUDGET - db.usage_get('screener')))
         if only_if_overdue:
             # Un passage manuel peut aussi avoir couvert le créneau entre-temps.
             previous = db.cache_get('task:screener')
@@ -155,7 +159,7 @@ def refresh(*, automatic=False, only_if_overdue=False):
             rotation.insert(0, cheap)
         candidates = first + rotation
         updated, warnings, consumed = 0, [], 0
-        attempted = denied = 0
+        attempted = denied = stale_quotes = 0
         available = max(0, DAILY_BUDGET - db.usage_get('screener'))
         # Une seule lecture pour planifier. quota.hit valide les deux compteurs
         # atomiquement à chaque appel, y compris si un autre traitement intervient.
@@ -165,7 +169,7 @@ def refresh(*, automatic=False, only_if_overdue=False):
             provider = 0
         deferred = limited = False
         for symbol in candidates:
-            if updated >= 5 or attempted >= 10:
+            if updated >= 5 or attempted >= 10 or not us_session.is_open(us_session.now()):
                 break
             remaining = max(0, min(20, available, provider) - consumed)
             if remaining < 4:
@@ -200,7 +204,8 @@ def refresh(*, automatic=False, only_if_overdue=False):
                     # Conserver la date du refus et les dernières données valides.
                     continue
                 denied += int(e.kind == 'payant')
-                stop = e.kind in ('quota', 'config', 'reseau')
+                stale_quotes += int(e.kind == 'stale_quote')
+                stop = e.kind in ('quota', 'config', 'reseau') or (stale_quotes >= 2 and not updated)
                 values['error'] = PAID_ERROR if e.kind == 'payant' else e.message
                 warnings.append(symbol + ' : ' + e.message)
             finally:
@@ -211,6 +216,8 @@ def refresh(*, automatic=False, only_if_overdue=False):
                 if not result.rowcount:
                     c.execute(insert(db.screener).values(symbol=symbol, **values))
             if stop:
+                if stale_quotes >= 2 and not updated:
+                    warnings.append('Deux cours trop anciens. Lot interrompu pour préserver le budget.')
                 break
         left = max(0, DAILY_BUDGET - db.usage_get('screener'))
         if limited and not warnings and not updated:
@@ -219,7 +226,7 @@ def refresh(*, automatic=False, only_if_overdue=False):
         postponed = deferred and not attempted and not warnings
         if postponed:
             warnings.append(f'Budget restant de {left} appel(s) insuffisant pour les titres à traiter. Reprise après minuit UTC.')
-        return {'busy': False, 'budget_deferred': postponed, 'remaining': left, 'attempted': attempted, 'denied': denied, 'updated': updated, 'calls': consumed, 'warnings': warnings}
+        return {'busy': False, 'budget_deferred': postponed, 'remaining': left, 'attempted': attempted, 'denied': denied, 'stale_quotes': stale_quotes, 'updated': updated, 'calls': consumed, 'warnings': warnings}
     finally:
         _lock.release()
 

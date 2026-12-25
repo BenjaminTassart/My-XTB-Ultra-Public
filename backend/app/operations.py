@@ -8,7 +8,7 @@ from functools import wraps
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import db
+from . import db, us_session
 
 
 def overdue(name, at, now):
@@ -19,12 +19,14 @@ def overdue(name, at, now):
         'screener': [(15, 19), (18, 19)],
         'valuation': [(22, 17)],
     }
-    for days in range(4):
+    for days in range(8):
         day = cutoff - timedelta(days=days)
         if name != 'valuation' and day.weekday() >= 5:
             continue
         for hour, minute in reversed(slots[name]):
             scheduled = day.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if name == 'screener' and not us_session.is_open(scheduled):
+                continue
             if scheduled <= cutoff:
                 return at < scheduled.timestamp()
     return False
@@ -40,17 +42,22 @@ def track(name):
                 result = fn(*args, **kwargs)
                 if result.get("busy") or result.get("recovery_skipped"):
                     status = None
+                elif result.get("market_closed"):
+                    status = "closed" if kwargs.get("automatic") else None
                 else:
                     status = "warning" if result.get("warnings") else "ok"
                     if result.get("budget_deferred"):
                         status = "deferred"
                     counts = {k: result[k] for k in ("updated", "attempted", "denied", "calls", "remaining", "triggered", "sent", "deferred")
                               if type(result.get(k)) is int}
+                    if result.get("stale_quotes"):
+                        counts["stale_quotes"] = result["stale_quotes"]
                 return result
             finally:
                 if status:
                     try:
-                        db.cache_set("task:" + name, json.dumps(status))
+                        if status != "closed":
+                            db.cache_set("task:" + name, json.dumps(status))
                         if kwargs.get("automatic"):
                             db.cache_set("task:auto:" + name, json.dumps(dict(status=status, counts=counts)))
                     except SQLAlchemyError:

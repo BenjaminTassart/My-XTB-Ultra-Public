@@ -50,6 +50,9 @@ calls = []
 
 @pytest.fixture(autouse=True)
 def fake_http(monkeypatch):
+    # Les tests de fournisseurs simulent une séance ouverte, même en CI le week-end.
+    from app import us_session
+    monkeypatch.setattr(us_session, 'now', lambda: datetime(2026, 12, 23, 16, tzinfo=timezone.utc))
     calls.clear()
 
     def fake_get(url, params=None, timeout=None, headers=None):

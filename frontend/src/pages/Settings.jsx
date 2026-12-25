@@ -11,7 +11,7 @@ const taskNames = {
   screener: 'Actualisation de la recherche',
   valuation: 'Valorisation quotidienne',
 }
-const states = { deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
+const states = { closed: 'Marché fermé, aucun appel de recherche', deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
 const localTime = seconds => new Date(seconds * 1000).toLocaleString('fr-FR')
 
 function lastRun(task) {
@@ -30,6 +30,7 @@ function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
         {auto?.overdue && <p className="warning">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).{id === 'alerts' && ' Le suivi du secours se trouve dans Portefeuille → Alertes.'}</p>}
         {counts?.attempted != null && <p className="muted">
           {counts.updated} titre(s) actualisé(s) sur {counts.attempted} · {counts.denied} refus · {counts.calls} appel(s) FMP
+          {counts.stale_quotes > 0 && ' · ' + counts.stale_quotes + ' cours anciens ou sans date vérifiable'}
           {counts.remaining != null && ' · ' + counts.remaining + ' restant(s) après ce passage'}
         </p>}
       </div>

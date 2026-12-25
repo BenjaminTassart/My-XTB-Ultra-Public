@@ -92,7 +92,10 @@ jobs:
             exit 1
           fi
           jq -e '(.busy != true) and (.warnings | type == "array")' "$response" >/dev/null 2>&1
-          if jq -e '.recovery_skipped == true' "$response" >/dev/null; then
+          if [[ "$TASK" == refresh-screener ]] && jq -e '.market_closed == true and .attempted == 0 and .calls == 0 and .updated == 0 and (.warnings | length == 0)' "$response" >/dev/null; then
+            echo "### $TASK — Séance américaine fermée" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Marché fermé. Aucun appel de recherche consommé."
+          elif jq -e '.recovery_skipped == true' "$response" >/dev/null; then
             echo "### $TASK — Créneau déjà couvert" >> "$GITHUB_STEP_SUMMARY"
             echo "::notice::Aucun appel supplémentaire nécessaire."
           elif [[ "$TASK" == refresh-screener ]] && jq -e '.budget_deferred == true and .attempted == 0 and .updated == 0 and .calls == 0 and .remaining >= 0 and .remaining < 4' "$response" >/dev/null; then
