@@ -13,6 +13,8 @@ def api(route):
     path = urlparse(route.request.url).path
     if path == "/api/auth/check":
         return route.fulfill(status=401, json={})
+    if path == "/api/push/config":
+        return route.fulfill(json={"enabled": False, "publicKey": None})
     if path == "/api/screener":
         labels = [("Technology", "Technologie"), ("Communication Services", "Communication"),
                   ("Consumer Cyclical", "Consommation discrétionnaire"), ("Consumer Defensive", "Consommation courante"),
@@ -286,6 +288,7 @@ def references(browser, width, height, theme):
             }""")
         if screen == "parametres":
             page.locator(".settings .skeleton").wait_for(state="detached")
+            assert not page.get_by_text("Autorise les notifications", exact=False).count()
             if width == 390:
                 logout = page.get_by_role("button", name="Se déconnecter").bounding_box()
                 assert logout["y"] + logout["height"] <= page.locator("nav").bounding_box()["y"]
@@ -916,6 +919,87 @@ def accounts(browser):
     page.close()
 
 
+def notification_test(browser, width):
+    """Simuler uniquement cet appareil et le transport. Aucun envoi réel."""
+    page = browser.new_page(viewport={"width": width, "height": 800}, service_workers="block")
+    page.set_default_timeout(5000)
+    page.clock.install()
+    page.add_init_script("""
+        const sw = new EventTarget()
+        const device = { toJSON: () => ({ endpoint: 'https://test.invalid/device', keys: {} }) }
+        sw.register = async () => {}
+        sw.getRegistration = async () => ({ pushManager: { getSubscription: async () => device } })
+        Object.defineProperty(navigator, 'serviceWorker', { value: sw })
+        Object.defineProperty(window, 'Notification', { value: { permission: 'granted' } })
+        Object.defineProperty(window, 'PushManager', { value: {} })
+        window.receive = testId => sw.dispatchEvent(new MessageEvent('message', {
+          data: { type: 'xtb-notification-received', testId },
+        }))
+    """)
+    pending, other, errors = [], [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if path == '/api/auth/check':
+            return route.fulfill(json={'ok': True})
+        if path == '/api/push/config':
+            return route.fulfill(json={'enabled': True})
+        if path == '/api/push/status':
+            return route.fulfill(json={'subscribed': True})
+        if path == '/api/push/test':
+            return pending.append(route)
+        if route.request.method != 'GET':
+            other.append(path)
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=settings")
+    button = page.get_by_role('button', name='Tester les notifications')
+    button.wait_for()
+    assert not pending and not other
+    page.evaluate("Notification.permission = 'denied'; window.dispatchEvent(new Event('focus'))")
+    page.get_by_text('Bloquées sur cet appareil', exact=True).wait_for()
+    assert not button.count()
+    assert page.get_by_role('button', name='Désinscrire cet appareil').is_enabled()
+    assert not page.get_by_text('Activées sur cet appareil', exact=True).count()
+    page.evaluate("Notification.permission = 'granted'; document.dispatchEvent(new Event('visibilitychange'))")
+    button.wait_for()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    with page.expect_request('**/api/push/test'):
+        button.click()
+    page.get_by_text('Envoi de la notification…').wait_for()
+    assert button.is_disabled()
+    first = pending.pop()
+    request = first.request.post_data_json
+    assert request['subscription']['endpoint'] == 'https://test.invalid/device'
+    assert set(request) == {'test_id', 'subscription'}
+    test_id = request['test_id']
+    page.evaluate("receive('unrelated')")
+    assert not page.get_by_text('Réception confirmée', exact=False).count()
+    page.evaluate('receive', test_id)
+    page.get_by_text('Réception confirmée', exact=False).wait_for()
+    first.fulfill(status=202, json={'accepted': True})
+    page.clock.fast_forward(61000)
+    assert page.get_by_text('Réception confirmée', exact=False).is_visible()
+    with page.expect_request('**/api/push/test'):
+        button.click()
+    page.get_by_text('Envoi de la notification…').wait_for()
+    second = pending.pop()
+    new_id = second.request.post_data_json['test_id']
+    assert new_id != test_id
+    second.fulfill(status=202, json={'accepted': True})
+    page.get_by_text('Envoi accepté.', exact=False).wait_for()
+    page.evaluate('receive', test_id)
+    page.clock.fast_forward(21000)
+    page.get_by_text('réception non confirmée', exact=False).wait_for()
+    page.evaluate('receive', new_id)
+    page.get_by_text('Réception confirmée', exact=False).wait_for()
+    assert not pending and not other and not errors
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.close()
+
+
 def benchmark(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 760})
     page.set_default_timeout(6000)
@@ -971,6 +1055,7 @@ if __name__ == "__main__":
         accounts(browser)
         first_visit(browser)
         for width in (320, 390, 1280):
+            notification_test(browser, width)
             benchmark(browser, width)
             check(browser, width)
             dashboard(browser, width)

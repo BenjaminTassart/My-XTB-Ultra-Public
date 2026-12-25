@@ -107,3 +107,59 @@ test('Un script versionné disponible localement ne dépend pas du réveil du se
   })
   assert.equal(await (await response).text(), 'script')
 })
+
+function pushHarness(show) {
+  const handlers = {}, messages = [], destinations = []
+  const self = {
+    registration: { showNotification: show },
+    addEventListener(key, fn) { handlers[key] = fn },
+    clients: {
+      matchAll: async () => [{ postMessage: value => messages.push({ ...value }) }],
+      openWindow: async path => destinations.push(path),
+    },
+  }
+  runInNewContext(code, { self })
+  const dispatch = (name, data) => {
+    let promise
+    handlers[name]({ ...data, waitUntil(p) { promise = p } })
+    return promise
+  }
+  return {
+    messages, destinations,
+    push: data => dispatch('push', { data: { json: () => data } }),
+    click: data => dispatch('notificationclick', { notification: { close() {}, data } }),
+  }
+}
+const checkId = 'c0dedead-0011-4054-b677-1a1f2c3d4e5f'
+const trial = { tag: 'xtb-notification-test', testId: checkId, body: 'Test', url: 'https://other.invalid' }
+
+test('Le navigateur confirme le bon test seulement après la demande d’affichage', async () => {
+  let complete, data
+  const device = pushHarness((title, options) => {
+    data = options.data
+    return new Promise(resolve => { complete = resolve })
+  })
+  const pending = device.push(trial)
+  assert.deepEqual(device.messages, [])
+  complete()
+  await pending
+  assert.deepEqual(device.messages, [{ type: 'xtb-notification-received', testId: checkId }])
+  await device.click(data)
+  assert.deepEqual(device.destinations, ['/?tab=settings'])
+})
+
+test('Un échec d’affichage ne confirme pas la réception du test', async () => {
+  const device = pushHarness(async () => { throw new Error('refusé') })
+  await assert.rejects(device.push(trial), /refusé/)
+  assert.deepEqual(device.messages, [])
+})
+
+test('Une vraie alerte ne confirme aucun test et conserve sa destination', async () => {
+  let data
+  const device = pushHarness(async (title, options) => { data = options.data })
+  await device.push({ ...trial, tag: 'alerte', title: 'Une alerte' })
+  await device.click(data)
+  await device.click({ url: 'https://other.invalid' })
+  assert.deepEqual(device.messages, [])
+  assert.deepEqual(device.destinations, ['/?tab=portfolio&view=alerts', '/?tab=portfolio&view=alerts'])
+})

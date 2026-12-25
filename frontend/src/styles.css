@@ -281,6 +281,8 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 
 /* Paramètres */
 .settings .head-row { min-height: 44px; }
+.notification-test { display: grid; justify-items: start; gap: 8px; margin-top: 8px; }
+.notification-test .banner { margin: 0; }
 .settings .setting { padding: 8px 0; }
 .settings .setting:first-child { padding-top: 0; }
 .settings .setting:last-child { padding-bottom: 0; }

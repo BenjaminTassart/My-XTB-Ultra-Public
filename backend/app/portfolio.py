@@ -97,6 +97,38 @@ class SubscriptionIn(BaseModel):
         return {k: value[k] for k in ('p256dh', 'auth')}
 
 
+class NotificationTestIn(BaseModel):
+    subscription: SubscriptionIn
+    test_id: uuid.UUID
+
+
+def registered_device(body: SubscriptionIn):
+    ident = hashlib.sha256(body.endpoint.encode()).hexdigest()
+    with db.engine.connect() as c:
+        row = c.execute(select(db.subscriptions).where(db.subscriptions.c.id == ident)).mappings().first()
+    if row:
+        saved = json.loads(row['payload'])
+        if saved.get('endpoint') == body.endpoint and saved.get('keys') == body.keys:
+            return dict(row)
+    return None
+
+
+_test_lock = threading.Lock()
+_recent_tests = {}
+
+
+def reserve_notification_test(ident):
+    # Limite locale indépendante de la diffusion des alertes de prix.
+    with _test_lock:
+        now = time.monotonic()
+        for key in list(_recent_tests):
+            if now - _recent_tests[key] >= 60:
+                del _recent_tests[key]
+        if ident in _recent_tests or len(_recent_tests) >= 20:
+            raise HTTPException(429, 'Attends une minute avant un nouvel essai.')
+        _recent_tests[ident] = now
+
+
 def push_ready():
     return bool(config.VAPID_PUBLIC_KEY and config.VAPID_PRIVATE_KEY and config.VAPID_SUBJECT)
 
@@ -242,7 +274,7 @@ def send_notification(subscription, payload):
     info.pop('subscribed_at', None)
     webpush(subscription_info=info, data=json.dumps(payload),
             vapid_private_key=config.VAPID_PRIVATE_KEY, vapid_claims={'sub': config.VAPID_SUBJECT},
-            ttl=3600, timeout=10)
+            ttl=60 if 'testId' in payload else 3600, timeout=10)
 
 
 def defer_remote_check(alert):
@@ -630,8 +662,29 @@ def router(require_code, clean_symbol):
 
     @r.post('/push/status')
     def subscription_status(body: SubscriptionIn):
-        ident = hashlib.sha256(body.endpoint.encode()).hexdigest()
-        return {'subscribed': any(row['id'] == ident for row in db.records(db.subscriptions))}
+        return {'subscribed': registered_device(body) is not None}
+
+    @r.post('/push/test', status_code=202)
+    def test_device(body: NotificationTestIn):
+        if not push_ready():
+            raise HTTPException(503, 'Notifications non configurées sur le serveur.')
+        device = registered_device(body.subscription)
+        if not device:
+            raise HTTPException(404, 'Cet appareil n’est plus inscrit. Réactive les notifications.')
+        reserve_notification_test(device['id'])
+        try:
+            send_notification(device, {
+                'title': 'My XTB Ultra · Test',
+                'body': 'Tu peux recevoir des notifications sur cet appareil.',
+                'tag': 'xtb-notification-test',
+                'testId': str(body.test_id),
+            })
+        except Exception as exc:
+            status = getattr(getattr(exc, 'response', None), 'status_code', None)
+            if status in (404, 410):
+                raise HTTPException(410, 'Inscription expirée. Désactive puis réactive les notifications.') from None
+            raise HTTPException(502, 'Envoi non confirmé par le service de notifications. Réessaie dans une minute.') from None
+        return {'accepted': True}
 
     @r.post('/push/unsubscribe')
     def unsubscribe(body: SubscriptionIn):
