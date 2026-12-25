@@ -14,10 +14,10 @@ async function historical(from, to, day) {
   return { rate: fx.rate / scale, date: fx.date }
 }
 
-export function Performance({ items, data }) {
+export function usePerformance(items, data, days = 0) {
   const [rates, setRates] = useState({})
   const [failed, setFailed] = useState(null)
-  const result = performance(items, data, rates)
+  const result = performance(items, data, rates, days)
   const { missing } = result
   const currency = data.currency
   useEffect(() => {
@@ -29,9 +29,27 @@ export function Performance({ items, data }) {
     }).catch(() => { if (active) setFailed(missing) })
     return () => { active = false }
   }, [missing, failed, currency])
-  if (missing && failed !== missing) return <Skeleton label="Chargement des taux de change…" />
+  return { result, rates, loading: missing && failed !== missing, retry: () => setFailed(null) }
+}
+
+export function ReferenceRates({ rates, result, currency }) {
+  const entries = Object.entries(rates).filter(([key]) => {
+    const day = key.split(':')[1]
+    return day > result.start && day <= result.end
+  })
+  if (!entries.length) return null
+  return <details>
+    <summary>Taux de référence des flux</summary>
+    {entries.map(([key, fx]) => <p key={key}>{key.split(':')[1]} · 1 {key.split(':')[0]} = {fx.rate} {currency} (taux du {fx.date})</p>)}
+  </details>
+}
+
+export function Performance({ items, data }) {
+  const { result, rates, loading, retry } = usePerformance(items, data)
+  const currency = data.currency
+  if (loading) return <Skeleton label="Chargement des taux de change…" />
   if (result.reason) return <p className="muted">Performance · {result.reason}
-    {missing && <button className="chip" onClick={() => setFailed(null)}>Réessayer</button>}
+    {result.missing && <button className="chip" onClick={retry}>Réessayer</button>}
   </p>
   return <section>
     <h3>Performance du {result.start} au {result.end}</h3>
@@ -41,10 +59,7 @@ export function Performance({ items, data }) {
     <HistoricalRisk curve={result.curve} />
     <Benchmark key={currency} curve={result.curve} currency={currency} />
     {result.xirr == null && <small>Pas de taux unique vérifié dans la plage calculée.</small>}
-    {Object.keys(rates).length > 0 && <details>
-      <summary>Taux de référence des flux</summary>
-      {Object.entries(rates).map(([key, fx]) => <p key={key}>{key.split(':')[1]} · 1 {key.split(':')[0]} = {fx.rate} {currency} (taux du {fx.date})</p>)}
-    </details>}
+    <ReferenceRates rates={rates} result={result} currency={currency} />
     <p className="muted">Estimation sur les relevés enregistrés. Dépôts en début de journée, retraits en fin de journée. Le taux annualisé peut être extrême sur une courte période. Après une opération, actualise le relevé du jour.</p>
   </section>
 }

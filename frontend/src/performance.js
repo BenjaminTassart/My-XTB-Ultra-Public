@@ -21,20 +21,63 @@ function annualReturn(flows) {
   return Math.abs(high) < 1e-12 ? 0 : high
 }
 
-export function performance(items, data, rates = {}) {
+const DAY = 86400000
+
+// Couper l'historique avant de proposer des périodes pour ne jamais remonter
+// au-delà d'une correction ou de la dernière initialisation d'un solde.
+function historyRows(items, data) {
   const openings = data.cash.filter(e => e.kind === 'OPEN')
   if (!openings.length || missingBalances(data).length)
     return { reason: 'Dans « Liquidités », saisis le solde initial de chaque devise pour chaque portefeuille concerné, même si ce solde était nul.' }
   if (data.items.some(p => !p.purchase_date))
     return { reason: 'Renseigne la date de chaque achat pour calculer la performance.' }
   const since = openings.map(e => e.day).sort().at(-1)
+  if (items.some(i => !/^\d{4}-\d{2}-\d{2}$/.test(i.day) || !Number.isFinite(Date.parse(i.day))
+    || new Date(i.day).toISOString().slice(0, 10) !== i.day))
+    return { reason: 'Un relevé contient une date invalide.' }
   const ordered = items.filter(i => i.day >= since).sort((a, b) => a.day.localeCompare(b.day))
   const lastInvalid = ordered.findLastIndex(i => i.verified === false || i.verified === null)
-  const rows = ordered.slice(lastInvalid + 1)
+  let rows = ordered.slice(lastInvalid + 1)
   if (!rows.length)
     return { reason: lastInvalid >= 0
       ? 'Deux relevés vérifiés sont nécessaires après une correction ou un ancien relevé non vérifiable.'
       : 'Il faut deux relevés avec liquidités à des dates différentes depuis le dernier solde initial.' }
+  if (rows.some((r, i) => i > 0 && rows[i - 1].day === r.day))
+    return { reason: 'Plusieurs relevés portent la même date. Vérifie ton historique.' }
+  // Un compte ouvert à zéro n'a pas de rendement avant son premier financement.
+  // Conserver les zéros ultérieurs, qui peuvent correspondre à une perte totale.
+  const firstFunded = rows.findIndex(r => r.net_value !== 0)
+  if (firstFunded > 0) rows = rows.slice(firstFunded)
+  return { rows, corrected: lastInvalid >= 0 }
+}
+
+function periodStart(rows, days) {
+  const cutoff = Date.parse(rows.at(-1).day) - days * DAY
+  return rows.findIndex(r => Date.parse(r.day) >= cutoff)
+}
+
+export function assessmentPeriods(items, data) {
+  const { rows } = historyRows(items, data)
+  const options = []
+  if (rows) {
+    let previous = rows.length - 1
+    for (const days of [7, 30, 90, 365]) {
+      const start = periodStart(rows, days)
+      if (start > 0 && start < previous) {
+        options.push([days, days + ' j'])
+        previous = start
+      }
+    }
+  }
+  return [...options, [0, 'Tout']]
+}
+
+export function performance(items, data, rates = {}, days = 0) {
+  const history = historyRows(items, data)
+  if (history.reason) return history
+  // Recalculer le gain, le TWR et le XIRR sur la même fenêtre. Les flux du
+  // premier relevé sont déjà intégrés dans sa valeur de départ.
+  const rows = days ? history.rows.slice(periodStart(history.rows, days)) : history.rows
   if (rows.some(i => !Number.isFinite(i.net_value)))
     return { reason: 'Un relevé ne contient pas les liquidités. Vérifie le solde initial et les dates des relevés.' }
   const first = rows[0], last = rows.at(-1)
@@ -52,12 +95,14 @@ export function performance(items, data, rates = {}) {
   const dates = new Map(rows.map(r => [r.day, { incoming: 0, outgoing: 0 }]))
   for (const e of data.cash) {
     if (e.kind === 'OPEN' || e.day <= first.day || e.day > last.day) continue
+    if (!dates.has(e.day))
+      return { reason: 'Un relevé manque le jour d’un dépôt ou d’un retrait (' + e.day + ').' }
+    if (!['DEPOSIT', 'WITHDRAW'].includes(e.kind) || !Number.isFinite(Number(e.amount)) || !(Number(e.amount) > 0))
+      return { reason: 'Vérifie le mouvement de liquidités du ' + e.day + '.' }
     const key = e.currency + ':' + e.day
     const rate = e.currency === data.currency ? 1 : rates[key]?.rate
     if (!Number.isFinite(rate) || rate <= 0)
       return { reason: 'Taux historique requis pour le ' + e.day + ' (' + e.currency + ').', missing: key }
-    if (!dates.has(e.day))
-      return { reason: 'Un relevé manque le jour d’un dépôt ou d’un retrait.' }
     const daily = dates.get(e.day)
     if (e.kind === 'DEPOSIT') daily.incoming += Number(e.amount) * rate
     else daily.outgoing += Number(e.amount) * rate
@@ -71,13 +116,15 @@ export function performance(items, data, rates = {}) {
     const capital = rows[i - 1].net_value + incoming
     if (capital <= 0) return { reason: 'Capital nul sur une partie de la période.' }
     factor *= (row.net_value + outgoing) / capital
+    if (!Number.isFinite(factor * 100) || !Number.isFinite(capital) || !Number.isFinite(incoming + outgoing))
+      return { reason: 'Le rendement dépasse la plage de calcul.' }
     curve.push({ day: row.day, value: factor * 100 })
     net += incoming - outgoing
     flows.set(row.day, outgoing - incoming)
   }
   flows.set(last.day, flows.get(last.day) + last.net_value)
   return { curve, start: first.day, end: last.day, gain: last.net_value - first.net_value - net,
-    twr: Number.isFinite(factor) ? factor - 1 : null, xirr: annualReturn(flows) }
+    corrected: history.corrected, twr: factor - 1, xirr: annualReturn(flows) }
 }
 
 // Décomposition du gain latent du lot restant au taux d’achat, frais inclus.

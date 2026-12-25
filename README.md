@@ -7,7 +7,7 @@ l’ensemble du portefeuille. Chaque personne qui le connaît peut exporter ou s
 
 ## Se repérer dans l’application
 
-- **Portefeuille** affiche la valeur consolidée puis les positions. Ouvrir un lot pour retrouver son journal. Le bouton **Ajouter** regroupe les positions, alertes et imports. **Activité** rassemble les relevés, les liquidités et les dividendes.
+- **Portefeuille** affiche la valeur consolidée puis les positions. **Bilan** réunit le rendement, les risques et les simulations de baisse. Ouvrir un lot pour retrouver son journal. Le bouton **Ajouter** regroupe les positions, alertes et imports. **Activité** rassemble les relevés, les liquidités et les dividendes.
 - **Recherche** permet de saisir un nom, un symbole ou un ISIN. La fiche regroupe le graphique, les lots ouverts et les alertes dans **Aperçu**. Les données comptables et les ratios ont leurs propres onglets.
 - **Paramètres** propose le thème de l’appareil, les notifications, l’export et la suppression. Ouvrir **Avancé** pour consulter les compteurs ou actualiser la sélection de titres.
 
@@ -317,7 +317,13 @@ Dans Portefeuille → Ajouter → Importer un relevé XTB, choisir la devise du 
 
 ## Étape 16 — Risques et concentration
 
-Dans Portefeuille → Positions → Répartition par titre, le bloc Concentration regroupe les lots identiques, hors liquidités. Le nombre équivalent de titres de même poids est l’inverse de la somme des poids au carré. La simulation applique la baisse choisie au premier titre uniquement. Les devises sont celles des cotations, sans décomposition des ETF. Aucun indicateur de concentration n’est calculé sur une valorisation incomplète ou périmée.
+Ouvrir **Portefeuille → Bilan** (`/?tab=portfolio&view=bilan`). Choisir le portefeuille et la devise d’affichage. La rubrique reprend les relevés de cette sélection dans **Activité**. Elle ne modifie aucun avoir. Deux relevés complets à des dates distinctes sont nécessaires pour le rendement. Si le compte a été ouvert à zéro, la première valorisation positive sert de départ. Une perte totale ultérieure reste comptée.
+
+Les fenêtres de 7, 30, 90 et 365 jours calendaires se terminent au dernier relevé disponible. Seules les fenêtres distinctes qui contiennent au moins deux dates sont proposées en plus de « Tout ». La première date observée dans la fenêtre sert de base au gain hors apports, au TWR, au XIRR et à la baisse maximale. Les taux historiques des mouvements en devises sont chargés si nécessaire. La comparaison à un indice reste sur demande.
+
+Sélectionner **Rendement cumulé** ou **Drawdown maximal** puis toucher la courbe ou utiliser les flèches pour lire chaque date. Les pointillés indiquent des jours sans relevé. Le délai de récupération compte les jours du creux au premier retour observé au sommet. Le rebond nécessaire au dernier relevé vaut le rapport entre le sommet de la période et le dernier niveau de la courbe TWR, diminué de un. Il est indéfini après une perte totale. Les baisses observées peuvent sous-estimer les pertes futures.
+
+La **concentration actuelle** reste disponible même sans historique. Dans Bilan et dans Positions → Répartition par titre, elle regroupe les lots identiques, hors liquidités. Le nombre équivalent de titres de même poids est l’inverse de la somme des poids au carré. La simulation applique la baisse choisie à une ligne ou à tous les titres, à change constant. Elle inclut les liquidités dans le résultat si leur suivi est complet et à jour. Sinon elle présente l’impact sur les titres seuls. Les devises sont celles des cotations, sans décomposition des ETF. Aucun indicateur de concentration n’est calculé sur des cours incomplets ou périmés.
 
 Dans Historique de valorisation → Risques, la baisse maximale utilise la courbe de rendement TWR, corrigée des apports et retraits. Chaque point est comparé au plus haut observé jusque-là. Les relevés manquants peuvent masquer des baisses. Les dates indiquent le sommet, le creux et le premier retour au niveau du sommet lorsqu’il existe.
 

@@ -1,6 +1,7 @@
 import { purchasesHeader, previewPurchases } from '../purchases.js'
 import { InfoTip, Skeleton } from './UI.jsx'
 import { Performance } from './Performance.jsx'
+import Assessment from './Assessment.jsx'
 import { Balance } from './Overview.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
@@ -58,7 +59,7 @@ export function Ledger({ p, action, ask, reload, busy }) {
   </>
 }
 
-export function History({ currency, selected, data, busy, action, initiallyOpen, onAdd }) {
+export function Valuations({ currency, selected, data, busy, action, initiallyOpen, onAdd, assessment, onCash, onPositions }) {
   const [items, setItems] = useState(null)
   const [version, update] = useState(0)
   const [error, setError] = useState('')
@@ -75,16 +76,24 @@ export function History({ currency, selected, data, busy, action, initiallyOpen,
     api.request(path).then(d => { if (active) setItems(d.items) }).catch(e => { if (active) setError(e.message) })
     return () => { active = false }
   }, [path, version, data])
-  return <details className="card pad" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
-    <summary>Historique de valorisation · {currency}</summary>
-    <div className="head-row"><span className="muted">{selected || 'Tous les portefeuilles'} · un relevé par jour</span><InfoTip title="Enregistrement des relevés"><p>Les anciens relevés communs se consultent dans « Tous les portefeuilles ». La sauvegarde du jour concerne la sélection affichée. La vue globale enregistre aussi les relevés individuels disponibles. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p></InfoTip></div>
+  const capture = <>
     {hasAssets && unavailable && <p className="warning">Enregistrement en attente de cours ou de taux de change récents pour toute la sélection.</p>}
     {hasAssets ? <button className="btn" disabled={busy || unavailable || !items} onClick={() => action(async () => {
       await api.request(path, { method: 'POST' })
       update(v => v + 1)
     })}>{savedToday ? 'Remplacer le relevé du jour' : 'Enregistrer la valeur du jour'}</button> : <button className="btn" onClick={onAdd}>Ajouter une position</button>}
+  </>
+  const status = <>
     {error && <p role="alert">{error} <button className="chip" onClick={() => update(v => v + 1)}>Réessayer</button></p>}
     {!items && !error && <Skeleton label="Chargement des relevés…" />}
+  </>
+  if (assessment) return <Assessment data={data} items={items} capture={capture} status={status}
+    onCash={onCash} onPositions={onPositions} />
+  return <details className="card pad" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
+    <summary>Historique de valorisation · {currency}</summary>
+    <div className="head-row"><span className="muted">{selected || 'Tous les portefeuilles'} · un relevé par jour</span><InfoTip title="Enregistrement des relevés"><p>Les anciens relevés communs se consultent dans « Tous les portefeuilles ». La sauvegarde du jour concerne la sélection affichée. La vue globale enregistre aussi les relevés individuels disponibles. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p></InfoTip></div>
+    {capture}
+    {status}
     {items?.length === 0 && <p className="muted">Aucun relevé en {currency}. {selected && 'Les anciens relevés communs restent dans « Tous les portefeuilles ».'} {!hasAssets && 'Ajoute une position ou ouvre « Liquidités » pour saisir ton solde initial. Le rendement nécessite deux relevés avec liquidités à des dates différentes.'}</p>}
     {expanded && items && hasAssets && data.currency === currency && <Performance items={items} data={data} />}
     {!!items?.length && <Balance currency={currency} items={items} />}

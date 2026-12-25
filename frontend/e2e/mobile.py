@@ -958,6 +958,11 @@ def initial_balance(browser, width):
     page.route('**/api/**', fixture)
     page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
     page.get_by_text('Commencer le suivi').wait_for()
+    page.get_by_role('button', name='Bilan', exact=True).click()
+    page.get_by_text('Deux relevés complets', exact=False).wait_for()
+    assert not page.locator('.review-switch').count()
+    page.get_by_role('button', name='Ajouter ou importer des titres').click()
+    page.get_by_text('Commencer le suivi').wait_for()
     if width < 900:
         start = page.locator('.portfolio-start').bounding_box()
         assert start['y'] + start['height'] <= page.locator('nav').bounding_box()['y'], start
@@ -1071,6 +1076,110 @@ def notification_test(browser, width):
     page.close()
 
 
+def assessment(browser, width):
+    """Le bilan change de période et de compte sans écrire ni charger de cours."""
+    from datetime import date, timedelta
+
+    page = browser.new_page(viewport={"width": width, "height": 800}, has_touch=True,
+                            service_workers="block", reduced_motion="reduce")
+    theme = "light" if width == 390 else "dark"
+    page.add_init_script(f"localStorage.setItem('xtb_theme','{theme}')")
+    page.set_default_timeout(5000)
+    errors, requests, writes = [], [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    amounts = [1000, 1100, 1200, 1050, 900, 980, 1110, 1200, 1080, 1070, 1100,
+               1110, 1090, 1100, 1080, 1060, 1090, 1140, 1120, 1100, 1140,
+               1130, 1160, 1190, 1180, 1160, 1120, 1140, 1130, 1100, 1090,
+               1100, 1040, 1000, 1020, 1010, 1050, 1070, 1060, 1090, 1080]
+    days = [(date(2026, 1, 1) + timedelta(days=i)).isoformat() for i in range(len(amounts))]
+    accounts = ["PEA", "Titres & USD"]
+
+    def fixture(route):
+        url = urlparse(route.request.url)
+        query = parse_qs(url.query)
+        requests.append((url.path, query))
+        if route.request.method != "GET":
+            writes.append(url.path)
+        if url.path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if url.path == "/api/portfolio":
+            items = [dict(portfolio_name=name, currency="EUR", symbol=symbol, quantity=1, value=value,
+                          id=i, movements=[], purchase_date=days[0])
+                     for i, (name, symbol, value) in enumerate(zip(accounts, ["AAA", "BBB"], [600, 300]))]
+            cash = [dict(kind="OPEN", currency="EUR", day=days[0], amount="700", portfolio_name=accounts[0]),
+                    dict(kind="OPEN", currency="EUR", day=days[0], amount="380", portfolio_name=accounts[1])]
+            summaries = [dict(portfolio_name=name, cash_total=bal, net_value=net, balances={"EUR": bal})
+                         for name, bal, net in zip(accounts, [100, 80], [700, 380])]
+            return route.fulfill(json=dict(items=items, total=900, currency="EUR", complete=True, cash=cash,
+                                           today=days[-1], cash_total=180, net_value=1080, accounts=summaries))
+        if url.path == "/api/valuations":
+            rows = [dict(day=d, value=v - 180, net_value=v, cash=180, currency="EUR", verified=True)
+                    for d, v in zip(days, amounts)]
+            if query.get("portfolio_name") == [accounts[1]]:
+                rows = [dict(day=days[-1], value=300, net_value=380, cash=80, currency="EUR", verified=True)]
+            if query.get("portfolio_name") == [accounts[0]]:
+                rows = [dict(day=d, value=v, net_value=v + 100, cash=100, currency="EUR", verified=True)
+                        for d, v in [(days[0], 600), (days[-1], 600)]]
+            return route.fulfill(json={"items": list(reversed(rows))})
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio" + ("&view=bilan" if width == 390 else ""))
+    if width != 390:
+        page.get_by_role("button", name="Bilan", exact=True).click()
+    review = page.locator(".review")
+    review.get_by_text("+8,00 %", exact=True).wait_for()
+    assert "80,00" in review.locator(".review-metrics").first.inner_text()
+    assert "75,00" in review.inner_text()
+    assert "11,11 %" in review.inner_text()
+    assert "08/01/2026, 3 jours" in review.inner_text()
+    assert review.get_by_text("Volatilité annualisée", exact=True).is_visible()
+    visual(page, "bilan", theme)
+    review.get_by_role("button", name="Drawdown maximal").click()
+    chart = review.get_by_role("slider", name="Baisse depuis le sommet")
+    assert chart.get_attribute("aria-valuetext") == "05/01/2026 · -25,00 %"
+    chart.press("End")
+    assert chart.get_attribute("aria-valuetext") == "10/02/2026 · -10,00 %"
+    chart.press("ArrowLeft")
+    assert chart.get_attribute("aria-valuenow") == "40"
+    chart.tap(position={"x": 1, "y": 30})
+    assert chart.get_attribute("aria-valuenow") == "1"
+    rate = review.get_by_label("Taux sans risque annuel supposé")
+    rate.fill("-100")
+    review.get_by_role("alert").wait_for()
+    rate.fill("2,5")
+    assert not review.get_by_role("alert").count()
+    review.get_by_role("button", name="7 j", exact=True).click()
+    review.get_by_text("7 / 30").wait_for()
+    assert not review.get_by_text("Volatilité annualisée", exact=True).count()
+    assert "03/02/2026 – 10/02/2026" in review.inner_text()
+    review.get_by_role("button", name="30 j", exact=True).click()
+    review.get_by_text("Volatilité annualisée", exact=True).wait_for()
+    assert rate.input_value() == "2,5"
+    assert "11/01/2026 – 10/02/2026" in review.inner_text()
+    stress = page.locator(".stress")
+    assert "60,00" in stress.inner_text() and "5,56 %" in stress.inner_text()
+    stress.get_by_role("combobox").select_option("BBB")
+    assert "30,00" in stress.inner_text()
+    stress.get_by_role("combobox").select_option("")
+    stress.get_by_role("slider").press("ArrowRight")
+    assert "135,00" in stress.inner_text() and "945,00" in stress.inner_text()
+    assert len([p for p, q in requests if p == "/api/valuations"]) == 1
+    page.get_by_label("Portefeuille affiché").select_option(accounts[1])
+    review.get_by_text("Premier relevé avec liquidités", exact=False).wait_for()
+    assert not review.get_by_text("Drawdown maximal", exact=False).count()
+    assert "30,00" in stress.inner_text()
+    assert ("/api/valuations", {"currency": ["EUR"], "portfolio_name": [accounts[1]]}) in requests
+    page.get_by_label("Portefeuille affiché").select_option(accounts[0])
+    review.get_by_text("39 jours sans relevé", exact=False).wait_for()
+    assert review.get_by_text("0 / 30").is_visible()
+    assert "60,00" in stress.inner_text()
+    visual(page, "bilan-espacé", theme)
+    assert not [p for p, q in requests if p.startswith(("/api/history/", "/api/stock/", "/api/fx"))]
+    assert not errors and not writes, (errors, writes)
+    page.close()
+
+
 def benchmark(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 760})
     page.set_default_timeout(6000)
@@ -1128,6 +1237,7 @@ if __name__ == "__main__":
         for width in (320, 390, 1280):
             initial_balance(browser, width)
             notification_test(browser, width)
+            assessment(browser, width)
             benchmark(browser, width)
             check(browser, width)
             dashboard(browser, width)

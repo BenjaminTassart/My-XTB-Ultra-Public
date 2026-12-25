@@ -4,7 +4,7 @@ import XtbImport from '../components/XtbImport.jsx'
 import { Exchange } from '../components/Performance.jsx'
 import Cash from '../components/Cash.jsx'
 import { Allocation, Calendar } from '../components/Overview.jsx'
-import { Ledger, History, ImportPurchases } from '../components/Ledger.jsx'
+import { Ledger, Valuations, ImportPurchases } from '../components/Ledger.jsx'
 import QuoteInfo from '../components/QuoteInfo.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
@@ -45,7 +45,7 @@ function AccountFilter({ names, filter, onSelect }) {
       {names.map(name => <option key={name}>{name}</option>)}
     </select>
     <InfoTip title="Sélection du portefeuille">
-      <p>La sélection s’applique au total, aux titres, aux liquidités, aux dividendes et à l’historique. Les alertes sont communes.</p>
+      <p>La sélection s’applique au total, au bilan, aux titres, aux liquidités, aux dividendes et à l’historique. Les alertes sont communes.</p>
       <p>Le gain latent de chaque lot inclut ses frais d’achat et exclut le change et les dividendes. Ouvre le lot pour consulter son journal ou le déplacer.</p>
     </InfoTip>
   </div>
@@ -92,7 +92,7 @@ function TriggerHistory({ id }) {
   </details>
 }
 
-const tabs = [['positions', 'Positions'], ['alerts', 'Alertes'], ['activity', 'Activité']]
+const tabs = [['positions', 'Positions'], ['bilan', 'Bilan'], ['alerts', 'Alertes'], ['activity', 'Activité']]
 const additions = [
   ['positions', 'Ajouter une position', 'briefcase'],
   ['alerts', 'Créer une alerte', 'bell'],
@@ -211,8 +211,11 @@ function LotDetails({ p, data, names, busy, action, ask, reload, assign, edit, r
 
 export default function Portfolio({ intent }) {
   const [currency] = useDisplayCurrency()
-  const [tab, setTab] = useState(() => intent?.kind || (typeof intent === 'string' ? intent :
-    new URLSearchParams(location.search).get('view') === 'alerts' ? 'alerts' : 'positions'))
+  const [tab, setTab] = useState(() => {
+    const view = new URLSearchParams(location.search).get('view')
+    return intent?.kind || (typeof intent === 'string' ? intent :
+      tabs.some(([id]) => id === view) ? view : 'positions')
+  })
   const [panel, setPanel] = useState(() => intent?.kind ? { type: 'edit', form: { ...empty, ...intent } } : null)
   const [confirmation, ask] = useState(null)
   const [data, setData] = useState(null)
@@ -338,9 +341,11 @@ export default function Portfolio({ intent }) {
       {tab === 'alerts' && selected && <small className="muted">Alertes de tous les portefeuilles</small>}
       {tab === 'alerts' && (alerts ? <Alerts alerts={alerts.items} adaptive={alerts.adaptive} checks={alerts.checks} busy={busy} onCheck={check}
         onAdd={() => edit('alerts')} onEdit={a => edit('alerts', a)} onRemove={a => remove('alerts', a)} /> : !loadError && <Skeleton />)}
+      {['activity', 'bilan'].includes(tab) && view?.currency === currency &&
+        <Valuations key={currency + ':' + selected} selected={selected} currency={currency} data={view} busy={busy} action={action}
+          assessment={tab === 'bilan'} onCash={() => open({ type: 'cash' })} onPositions={() => setTab('positions')}
+          initiallyOpen={intent === 'activity'} onAdd={() => edit('positions')} />}
       {tab === 'activity' && view && <>
-        <History key={currency + ':' + selected} selected={selected} currency={currency} data={view} busy={busy} action={action}
-          initiallyOpen={intent === 'activity'} onAdd={() => edit('positions')} />
         <div className="card list"><ListRow title="Liquidités" subtitle={view.cash.length ? money(view.cash_total, currency) : 'Renseigner un solde'}
           end={<Icon name="arrow" />} onClick={() => open({ type: 'cash' })} /></div>
         {!!view.items.length && <>

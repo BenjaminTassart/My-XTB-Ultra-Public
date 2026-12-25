@@ -262,7 +262,32 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .calendar .chip { font-size: var(--heading); }
 .risk { margin-top: 16px; }
 .risk > svg { color: var(--down); display: block; }
-.risk input[type=range] { width: 100%; margin: 0; display: block; }
+.stress { display: grid; gap: 12px; margin-block: 16px; padding: 16px; background: var(--surface-2); border-radius: 14px; }
+.stress select { background-color: var(--surface); }
+.stress input[type=range] { width: 100%; margin: 0; display: block; }
+.review-periods { width: 100%; }
+.review-periods button { padding-inline: 3px; }
+.review-switch, .review-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.review-switch button {
+  display: grid; align-content: space-between; gap: 6px; border: 1px solid var(--border);
+  border-radius: 14px; text-align: left; padding: 14px; font-size: var(--small); color: var(--muted);
+}
+.review-switch button[aria-pressed=true] { border-color: var(--text); background: var(--surface-2); color: var(--text); }
+.review-switch strong { font-size: clamp(1.25rem, 5.8vw, 1.8rem); line-height: 1.2; letter-spacing: -.025em; }
+.review-chart { display: block; width: 100%; max-height: 230px; margin: 16px auto 4px; cursor: crosshair; touch-action: pan-y; }
+.review-reading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; font-size: var(--small); }
+.review-reading span, .review-metrics dt { color: var(--muted); }
+.review-metrics, .risk-progress { border-top: 1px solid var(--border); margin: 16px 0; padding-top: 16px; }
+.review-metrics > div { display: flex; flex-direction: column; justify-content: space-between; }
+.review-metrics dt { font-size: var(--small); }
+.review-metrics dd { margin: 4px 0 0; font-size: var(--heading); font-weight: 600; }
+.risk-progress h3 { margin: 0; }
+.review > details { border-top: 1px solid var(--border); }
+.review > details:last-child:not([open]) { margin-bottom: -8px; }
+@media (max-width: 420px) {
+  .portfolio-nav .tabs button { padding-inline: 3px; }
+  .review-switch button, .stress { padding: 10px; }
+}
 .risk-unit { display: grid; grid-template-columns: minmax(3em, auto) 1fr auto; align-items: center; gap: 16px; padding: 8px 0; }
 .risk-unit div, .meter { height: 6px; background: var(--surface-2); border-radius: 8px; overflow: hidden; }
 .risk-unit i, .meter > * { display: block; height: 100%; background: var(--text); border-radius: 8px; }
