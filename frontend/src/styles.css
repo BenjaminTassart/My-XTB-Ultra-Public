@@ -292,6 +292,9 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .advanced .task + .task, .advanced .quota + .quota { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px; }
 .advanced .task p, .advanced .quota p { margin-block: 4px; }
 .advanced .meter { margin: 8px 0; }
+.market-hours { padding: 14px 16px; border-radius: 14px; background: var(--surface-2); margin: 4px 0 16px; }
+.market-hours div { font-size: .925rem; margin-top: 4px; }
+.market-hours small { display: block; margin-top: 6px; }
 @media (min-width: 640px) {
   .settings .choices > button { flex: none; }
 }

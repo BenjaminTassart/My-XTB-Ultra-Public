@@ -122,9 +122,11 @@ def stock(symbol, use_sec=False):
     q, stale = get_quote(symbol)
     # Le classement exige un cours FMP récent et une capitalisation en USD.
     screening = quota.screening()
-    if screening and (stale or q['source'] != 'fmp' or not q.get('marketCap')
+    if screening and stale:
+        raise ProviderError('stale_quote', 'fmp', 'Cours trop ancien ou sans date vérifiable.')
+    if screening and (q['source'] != 'fmp' or not q.get('marketCap')
                       or q.get('currency') not in (None, 'USD')):
-        raise ProviderError('inconnu', 'fmp', 'Cours périmé ou capitalisation en USD indisponible.')
+        raise ProviderError('inconnu', 'fmp', 'Source ou capitalisation en USD indisponible.')
     quote_stale = stale
     warnings = []
     profile, indicators = {}, []

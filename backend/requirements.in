@@ -1,5 +1,6 @@
 fastapi>=0.110
 uvicorn>=0.29
+tzdata>=2026.6
 requests>=2.31
 sqlalchemy>=2.0
 psycopg[binary]>=3.1

@@ -455,6 +455,9 @@ def first_visit(browser):
                 dict(name="FMP", provider="fmp", used=250, limit=250, exhausted=True,
                      reset_at="2026-01-03T00:00:00+00:00")],
                 automated_tasks={"screener": dict(status="deferred", at=1700000000, overdue=True)}))
+        if path == "/api/screener" and "/api/screener/refresh" in calls:
+            return route.fulfill(json={"items": [], "sectors": [], "loaded": 11, "universe_size": 77,
+                "fresh": 1, "session": {"open": False, "opens_at": 1798468200, "closes_at": 1798491600}})
         if path == "/api/screener/refresh":
             return route.fulfill(json=dict(updated=1, attempted=1, calls=2, warnings=[]))
         return api(route)
@@ -496,6 +499,10 @@ def first_visit(browser):
     settings.get_by_text("Actualiser jusqu’à 5 titres").click()
     settings.get_by_text("1 titre(s) actualisé(s)", exact=False).wait_for()
     settings.get_by_text("250 / 250").wait_for()
+    settings.get_by_text("Marché américain fermé").wait_for()
+    assert settings.get_by_text("Actualiser jusqu’à 5 titres").is_disabled()
+    assert settings.get_by_text("11 / 77").is_visible()
+    assert "28 décembre" in settings.locator(".market-hours time").inner_text()
     assert calls.count("/api/screener/refresh") == 1 and calls.count("/api/quota") == 3
     settings.locator("summary").filter(has_text="Avancé").click()
     assert not settings.get_by_text("Quotas du jour").is_visible()
