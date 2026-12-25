@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
+import NotificationTest from './NotificationTest.jsx'
 import { InfoTip, Section, Skeleton } from './UI.jsx'
 
 export default function NotificationSettings() {
@@ -9,6 +10,24 @@ export default function NotificationSettings() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+  const [permission, setPermission] = useState(() => supported ? Notification.permission : null)
+  const blocked = permission === 'denied' || (subscribed && permission !== 'granted')
+  const removeOnly = subscribed && (blocked || !config?.enabled)
+  useEffect(() => {
+    if (!supported) return
+    const sync = () => {
+      if (permission !== Notification.permission) {
+        setPermission(Notification.permission)
+        setMessage('')
+      }
+    }
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [supported, permission])
   useEffect(() => {
     let alive = true
     async function load() {
@@ -30,7 +49,12 @@ export default function NotificationSettings() {
   async function toggle() {
     setBusy(true); setMessage('')
     try {
-      if (!subscribed && await Notification.requestPermission() !== 'granted') throw new Error('Autorisation refusée. Modifie les réglages du navigateur pour autoriser les notifications.')
+      if (!subscribed) {
+        const value = await Notification.requestPermission()
+        setPermission(value)
+        if (value === 'denied') return
+        if (value !== 'granted') throw new Error('Autorisation non accordée. Tu peux réessayer depuis cet écran.')
+      }
       await navigator.serviceWorker.register('/sw.js')
       const reg = await navigator.serviceWorker.ready
       let sub = await reg.pushManager.getSubscription()
@@ -55,15 +79,17 @@ export default function NotificationSettings() {
   </InfoTip>}>
     {loading ? <Skeleton label="Vérification des notifications…" /> : <>
       {!supported && <p className="muted">Ce navigateur ne propose pas les notifications.</p>}
-      {supported && config && !config.enabled && !subscribed &&
+      {supported && config && !config.enabled &&
         <p className="muted">Les notifications doivent être configurées sur le serveur.</p>}
+      {supported && config?.enabled && blocked && <p className="warning">Autorise les notifications dans les réglages du navigateur, puis reviens ici.</p>}
       {supported && (config?.enabled || subscribed) && <div className="setting">
-          <span>{subscribed ? 'Activées' : 'Désactivées'} sur cet appareil</span>
-          <button className="btn" disabled={busy} onClick={toggle}
-            aria-label={subscribed ? 'Désactiver sur cet appareil' : 'Activer sur cet appareil'}>
-            {busy ? 'En cours…' : subscribed ? 'Désactiver' : 'Activer'}
+          <span>{blocked ? 'Bloquées' : subscribed && config?.enabled ? 'Activées' : 'Désactivées'} sur cet appareil</span>
+          <button className="btn" disabled={busy || (blocked && !subscribed)} onClick={toggle}
+            aria-label={removeOnly ? 'Désinscrire cet appareil' : subscribed ? 'Désactiver sur cet appareil' : 'Activer sur cet appareil'}>
+            {busy ? 'En cours…' : removeOnly ? 'Désinscrire' : subscribed ? 'Désactiver' : 'Activer'}
           </button>
         </div>}
+      {supported && !blocked && config?.enabled && subscribed && <NotificationTest disabled={busy} onStart={() => setMessage('')} />}
       {message && <p role="status" className="banner">{message}</p>}
     </>}
   </Section>

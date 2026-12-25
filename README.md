@@ -84,6 +84,12 @@ des tables. Aucune politique de lecture ou d’écriture directe n’est créée
 clients Supabase. Les tables déjà présentes conservent leurs règles. Vérifier séparément
 leur protection dans Supabase avant la mise en service. SQLite reste inchangé.
 
+## Vérifier les notifications sur un appareil
+
+Dans **Paramètres → Notifications**, activer les notifications sur l’appareil, puis choisir **Tester les notifications**. Laisser la page ouverte pendant l’essai. Le serveur contacte uniquement l’inscription correspondante et ne transmet aucune donnée du portefeuille. Une tentative par minute est autorisée par appareil sur le processus en cours. Les contrôles de prix, l’historique des alertes et les quotas de marché restent inchangés.
+
+Le message « Envoi accepté » indique que le service de notification a pris en charge le test. La confirmation apparaît lorsque le navigateur a reçu le message correspondant et a terminé la demande d’affichage. Elle ne prouve pas qu’une bannière était visible. Si la réception reste sans confirmation, vérifier les autorisations de l’appareil et du navigateur. Sur iPhone, ouvrir l’application depuis l’écran d’accueil.
+
 ## Vérifier la version déployée
 
 Dans les variables GitHub Actions, définir `XTB_BASE_URL` avec l’origine HTTPS du site.
