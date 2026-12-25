@@ -457,7 +457,10 @@ def first_visit(browser):
             return route.fulfill(json=dict(providers=[
                 dict(name="FMP", provider="fmp", used=250, limit=250, exhausted=True,
                      reset_at="2026-01-03T00:00:00+00:00")],
-                automated_tasks={"screener": dict(status="deferred", at=1700000000, overdue=True)}))
+                automated_tasks={
+                    "screener": dict(status="deferred", at=1700000000, overdue=True),
+                    "valuation": dict(status="ok" if calls.count(path) == 2 else "warning",
+                                      counts={"updated": 0}, at=1700000000)}))
         if path == "/api/screener" and "/api/screener/refresh" in calls:
             return route.fulfill(json={"items": [], "sectors": [], "loaded": 11, "universe_size": 77,
                 "fresh": 1, "session": {"open": False, "opens_at": 1798468200, "closes_at": 1798491600}})
@@ -497,12 +500,15 @@ def first_visit(browser):
     settings.get_by_text("Compteurs indisponibles").wait_for()
     settings.get_by_text("Actualiser les états et les compteurs").click()
     settings.get_by_text("250 / 250").wait_for()
+    settings.get_by_text("Aucun relevé créé.", exact=False).wait_for()
     settings.get_by_text("Reporté au prochain budget UTC", exact=False).wait_for()
     settings.get_by_text("Aucun appel enregistré depuis", exact=False).wait_for()
     settings.get_by_text("Actualiser jusqu’à 5 titres").click()
     settings.get_by_text("1 titre(s) actualisé(s)", exact=False).wait_for()
     settings.get_by_text("250 / 250").wait_for()
     settings.get_by_text("Marché américain fermé").wait_for()
+    settings.get_by_text("Aucun relevé global complet.", exact=False).wait_for()
+    assert not settings.get_by_text("Aucun relevé créé.", exact=False).count()
     assert settings.get_by_text("Actualiser jusqu’à 5 titres").is_disabled()
     assert settings.get_by_text("11 / 77").is_visible()
     assert "28 décembre" in settings.locator(".market-hours time").inner_text()
@@ -919,6 +925,71 @@ def accounts(browser):
     page.close()
 
 
+def initial_balance(browser, width):
+    """Passer du portefeuille vide au premier relevé, sans aucune écriture distante."""
+    page = browser.new_page(viewport={"width": width, "height": 568 if width == 320 else 780},
+                            service_workers="block", timezone_id='Europe/Paris', reduced_motion='reduce')
+    page.set_default_timeout(5000)
+    day = '2026-01-05'
+    cash, rows, writes, errors = [], [], [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if route.request.method != 'GET':
+            writes.append(path)
+        if path == '/api/auth/check':
+            return route.fulfill(json={'ok': True})
+        if path == '/api/portfolio':
+            account = dict(portfolio_name='Principal', cash_total=100, net_value=100, balances={'EUR': 100})
+            return route.fulfill(json=dict(items=[], total=0, complete=True, currency='EUR', today=day,
+                cash=cash, accounts=[account] if cash else [], cash_total=100 if cash else 0,
+                net_value=100 if cash else 0, balances={'EUR': 100} if cash else {}))
+        if path == '/api/cash':
+            cash.append(dict(id='1', **route.request.post_data_json))
+            return route.fulfill(json={'ok': True})
+        if path == '/api/valuations':
+            if route.request.method == 'POST':
+                rows.append(dict(day=day, value=0, net_value=100, cash=100, verified=True, currency='EUR'))
+                return route.fulfill(json={'ok': True})
+            return route.fulfill(json={'items': rows})
+        return api(route)
+
+    page.route('**/api/**', fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio")
+    page.get_by_text('Commencer le suivi').wait_for()
+    if width < 900:
+        start = page.locator('.portfolio-start').bounding_box()
+        assert start['y'] + start['height'] <= page.locator('nav').bounding_box()['y'], start
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.get_by_text('Importer depuis XTB').click()
+    page.get_by_label('Historique Excel XTB').wait_for()
+    page.keyboard.press('Escape')
+    page.get_by_text('Saisir une position').click()
+    page.get_by_label('Symbole', exact=True).wait_for()
+    page.keyboard.press('Escape')
+    page.get_by_text('Renseigner le solde initial').click()
+    page.get_by_text('Utilise le solde avant', exact=False).wait_for()
+    assert not writes
+    page.get_by_label('Montant (EUR)').fill('100')
+    page.get_by_text('Enregistrer et recalculer le solde').click()
+    page.locator('dialog').wait_for(state='detached')
+    page.get_by_text('Ajouter tes titres').wait_for()
+    assert cash[0]['kind'] == 'OPEN' and cash[0]['day'] == day and cash[0]['portfolio_name'] == 'Principal'
+    assert not page.get_by_text('Renseigner le solde initial').count()
+    page.get_by_role('button', name='Activité').click()
+    page.get_by_text('Historique de valorisation', exact=False).click()
+    page.get_by_text('Il faut deux relevés', exact=False).wait_for()
+    page.get_by_role('button', name='Enregistrer la valeur du jour').click()
+    page.get_by_text('Premier relevé avec liquidités le 05/01/2026.', exact=False).wait_for()
+    assert '01:00' in page.get_by_text('Premier relevé avec liquidités', exact=False).inner_text()
+    assert page.get_by_role('button', name='Remplacer le relevé du jour').is_visible()
+    assert not page.get_by_text('Rendement cumulé', exact=False).count()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert writes == ['/api/cash', '/api/valuations'] and not errors, (writes, errors)
+    page.close()
+
+
 def notification_test(browser, width):
     """Simuler uniquement cet appareil et le transport. Aucun envoi réel."""
     page = browser.new_page(viewport={"width": width, "height": 800}, service_workers="block")
@@ -1055,6 +1126,7 @@ if __name__ == "__main__":
         accounts(browser)
         first_visit(browser)
         for width in (320, 390, 1280):
+            initial_balance(browser, width)
             notification_test(browser, width)
             benchmark(browser, width)
             check(browser, width)

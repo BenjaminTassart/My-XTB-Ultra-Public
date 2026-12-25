@@ -111,6 +111,7 @@ export default function Cash({ data, destination, names, action, ask, busy, relo
         <label>Opération<select className="input" name="kind">
           {(opening ? ['DEPOSIT', 'WITHDRAW'] : ['OPEN']).map(k => <option key={k} value={k}>{labels[k]}</option>)}
         </select></label>
+        {!opening && <p className="muted">Utilise le solde avant les opérations du jour choisi. Saisis 0 si tu n’avais aucune liquidité dans cette devise.</p>}
         <label>Date UTC<input className="input" type="date" name="day" required min={opening?.day} max={data.today} defaultValue={data.today} /></label>
         <label>Montant ({unit})<input className="input" type="number" name="amount" required min={opening ? '0.0001' : '0'} step="0.0001" /></label>
         <button className="btn primary" disabled={busy || !destination}>Enregistrer et recalculer le solde</button>

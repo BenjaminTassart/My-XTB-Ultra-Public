@@ -276,9 +276,11 @@ Références Euronext pour les ETF de Paris, vérifiées en décembre 2026 :
 
 ## Étape 12 — Liquidités et valorisation quotidienne
 
+Quand le portefeuille est vide, la rubrique Positions propose d’importer un fichier Excel XTB, de saisir un achat ou de renseigner le solde initial. Dans Paramètres → Avancé, la dernière valorisation planifiée précise si un relevé global a été enregistré. Une exécution réussie sans aucun avoir ne crée aucun relevé.
+
 Dans Portefeuille → Activité → Liquidités, saisir le solde de début de journée UTC avant les opérations du jour, pour chaque devise de chaque portefeuille à suivre. Un solde nul est accepté. Les achats datés à partir de cette date réduisent le solde. Les ventes et dividendes le créditent, frais déduits. Les achats sans date et les devises sans solde initial sont exclus du calcul des espèces. Les cotations en pence alimentent le solde en livres. Pour un change manuel, saisir un retrait et un dépôt dans les devises concernées. Les soldes négatifs sont signalés. Corriger une opération recalcule le solde actuel sans réécrire les jours passés.
 
-Avec les tâches GitHub activées sur main, POST /api/tasks/valuation est prévu chaque jour à 22 h 17 UTC. Chaque devise d’affichage (EUR et USD) est traitée séparément. Un cours ou taux manquant ou périmé empêche de remplacer le relevé concerné. Le bouton manuel actualise la devise affichée. Les relevés du même jour UTC sont remplacés, sans doublon. Vérifier le dernier passage dans Paramètres → Avancé → Santé des traitements.
+Avec les tâches GitHub activées sur main, POST /api/tasks/valuation est prévu chaque jour à 22 h 17 UTC. Chaque devise d’affichage (EUR et USD) est traitée séparément. Un cours ou taux manquant ou périmé empêche de remplacer le relevé concerné. Le bouton manuel actualise la devise affichée. Les relevés du même jour UTC sont remplacés, sans doublon. Le bouton indique alors « Remplacer le relevé du jour ». Pour un premier relevé complet à capital positif, l’historique indique quand le jour UTC suivant commence, dans le fuseau de l’appareil. Vérifier le dernier passage dans Paramètres → Avancé → Santé des traitements.
 
 La courbe avec liquidités commence au premier relevé qui en contient. Les versements et retraits modifient le total, qui ne mesure donc pas le rendement. Les nouveaux enregistrements utilisent les tables cash et cash_values, créées au démarrage et incluses dans la sauvegarde complète v3. Les sauvegardes v1 et v2 restent restaurables.
 

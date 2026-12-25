@@ -32,6 +32,21 @@ test('aucun taux inventé si les données manquent', () => {
     assert.ok(performance(rows(1200), d).reason)
   assert.ok(performance(rows(null), data()).reason)
 })
+test('guider le premier et le deuxième relevé sans afficher de rendement prématuré', () => {
+  const account = { ...data(), today: end }
+  const [last, older] = rows(1100)
+  assert.match(performance([], account).reason, /deux relevés avec liquidités/)
+  assert.match(performance([], { ...account, cash: [] }).reason, /solde initial/)
+  const today = performance([last], account)
+  assert.match(today.reason, /01\/01\/2026.*remplacera/)
+  assert.equal(today.twr, undefined)
+  assert.match(performance([older], account).reason, /deuxième relevé/)
+  assert.match(performance([last, { ...older, verified: false }], account).reason, /remplacera/)
+  assert.match(performance([{ ...last, verified: null }], account).reason, /correction/)
+  assert.match(performance([{ ...last, net_value: null }], account).reason, /ne contient pas/)
+  assert.match(performance([{ ...last, net_value: 0 }], account).reason, /positif/)
+  near(performance([older, last], account).twr, .1)
+})
 test('le change et le mouvement du titre se compensent', () => {
   const p = { value: 180, quantity: 2, price: 110, remaining_cost: 200 }
   near(attribution(p, 0.9).market, 18)
