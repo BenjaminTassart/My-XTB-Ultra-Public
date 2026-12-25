@@ -125,7 +125,7 @@ function Summary({ data, reload, busy }) {
   </section>
 }
 
-function Positions({ data, onOpen, onAdd }) {
+function Positions({ data, onOpen, onAdd, onImport, onCash }) {
   const [catalog, setCatalog] = useState({})
   useEffect(() => {
     let active = true
@@ -134,7 +134,15 @@ function Positions({ data, onOpen, onAdd }) {
     }).catch(() => { /* Le symbole suffit en l’absence du catalogue local. */ })
     return () => { active = false }
   }, [])
-  if (!data.items.length) return <Empty action="Ajouter une position" onClick={onAdd}>Aucune position enregistrée.</Empty>
+  if (!data.items.length) return <section className="card list portfolio-start">
+    <h2>{data.cash.length ? 'Ajouter tes titres' : 'Commencer le suivi'}</h2>
+    <ListRow title="Importer depuis XTB" subtitle="Vérifie les opérations du fichier Excel avant de les ajouter."
+      icon={<Icon name="file" />} end={<Icon name="arrow" />} onClick={onImport} />
+    <ListRow title="Saisir une position" subtitle="Indique la date, la quantité et le prix d’achat."
+      icon={<Icon name="briefcase" />} end={<Icon name="arrow" />} onClick={onAdd} />
+    {!data.cash.length && <ListRow title="Renseigner le solde initial" subtitle="Liquidités disponibles en début de journée."
+      icon={<Icon name="bank" />} end={<Icon name="arrow" />} onClick={onCash} />}
+  </section>
   const lots = data.items
   return <>
     <div className="list card positions">
@@ -325,7 +333,8 @@ export default function Portfolio({ intent }) {
     </div>
     <div className="stack">
       {tab === 'positions' && view && <Positions key={selected} data={view}
-        onOpen={lot => open({ type: 'lot', lot })} onAdd={() => edit('positions')} />}
+        onOpen={lot => open({ type: 'lot', lot })} onAdd={() => edit('positions')}
+        onImport={() => open({ type: 'xtb' })} onCash={() => open({ type: 'cash' })} />}
       {tab === 'alerts' && selected && <small className="muted">Alertes de tous les portefeuilles</small>}
       {tab === 'alerts' && (alerts ? <Alerts alerts={alerts.items} adaptive={alerts.adaptive} checks={alerts.checks} busy={busy} onCheck={check}
         onAdd={() => edit('alerts')} onEdit={a => edit('alerts', a)} onRemove={a => remove('alerts', a)} /> : !loadError && <Skeleton />)}

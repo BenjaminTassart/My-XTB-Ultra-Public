@@ -28,6 +28,12 @@ function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
         <p>{lastRun(tasks[id])}</p>
         <p className="muted">{id === 'alerts' ? 'Dernier passage GitHub' : 'Dernier passage planifié'} · {lastRun(auto)}</p>
         {auto?.overdue && <p className="warning">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).{id === 'alerts' && ' Le suivi du secours se trouve dans Portefeuille → Alertes.'}</p>}
+        {id === 'valuation' && counts?.updated === 0 && auto.status === 'ok' &&
+          <p className="muted">Aucun relevé créé. Il n’y avait ni position ni solde à enregistrer lors du dernier passage.</p>}
+        {id === 'valuation' && counts?.updated === 0 && auto.status === 'warning' &&
+          <p className="warning">Aucun relevé global complet. Vérifie les cours et les taux de change. Les relevés individuels disponibles restent consultables.</p>}
+        {id === 'valuation' && counts?.updated > 0 &&
+          <p className="muted">{counts.updated === 1 ? 'Relevé global enregistré dans une devise.' : 'Relevés globaux enregistrés en EUR et en USD.'}</p>}
         {counts?.attempted != null && <p className="muted">
           {counts.updated} titre(s) actualisé(s) sur {counts.attempted} · {counts.denied} refus · {counts.calls} appel(s) FMP
           {counts.stale_quotes > 0 && ' · ' + counts.stale_quotes + ' cours anciens ou sans date vérifiable'}

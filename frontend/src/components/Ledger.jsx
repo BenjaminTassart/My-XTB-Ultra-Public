@@ -64,6 +64,8 @@ export function History({ currency, selected, data, busy, action, initiallyOpen,
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState(initiallyOpen)
   const hasAssets = data.items.length > 0 || data.cash.length > 0
+  const savedToday = items?.some(item => item.day === data.today)
+  const unavailable = !data.complete || data.stale || data.cash_stale || data.net_value == null
   const path = '/valuations?currency=' + currency + (selected ? '&portfolio_name=' + encodeURIComponent(selected) : '')
   useEffect(() => {
     let active = true
@@ -76,14 +78,15 @@ export function History({ currency, selected, data, busy, action, initiallyOpen,
   return <details className="card pad" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
     <summary>Historique de valorisation · {currency}</summary>
     <div className="head-row"><span className="muted">{selected || 'Tous les portefeuilles'} · un relevé par jour</span><InfoTip title="Enregistrement des relevés"><p>Les anciens relevés communs se consultent dans « Tous les portefeuilles ». La sauvegarde du jour concerne la sélection affichée. La vue globale enregistre aussi les relevés individuels disponibles. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p></InfoTip></div>
-    {hasAssets ? <button className="btn" disabled={busy || !data.complete || data.stale || data.cash_stale || data.net_value == null} onClick={() => action(async () => {
+    {hasAssets && unavailable && <p className="warning">Enregistrement en attente de cours ou de taux de change récents pour toute la sélection.</p>}
+    {hasAssets ? <button className="btn" disabled={busy || unavailable || !items} onClick={() => action(async () => {
       await api.request(path, { method: 'POST' })
       update(v => v + 1)
-    })}>Enregistrer la valeur du jour</button> : <button className="btn" onClick={onAdd}>Ajouter une position</button>}
+    })}>{savedToday ? 'Remplacer le relevé du jour' : 'Enregistrer la valeur du jour'}</button> : <button className="btn" onClick={onAdd}>Ajouter une position</button>}
     {error && <p role="alert">{error} <button className="chip" onClick={() => update(v => v + 1)}>Réessayer</button></p>}
     {!items && !error && <Skeleton label="Chargement des relevés…" />}
-    {items?.length === 0 && <p className="muted">Aucun relevé en {currency}. {selected && 'Les anciens relevés communs restent dans « Tous les portefeuilles ».'} {!hasAssets && 'Ajoute une position ou un solde pour suivre la valeur du portefeuille.'}</p>}
-    {expanded && !!items?.length && data.currency === currency && <Performance items={items} data={data} />}
+    {items?.length === 0 && <p className="muted">Aucun relevé en {currency}. {selected && 'Les anciens relevés communs restent dans « Tous les portefeuilles ».'} {!hasAssets && 'Ajoute une position ou ouvre « Liquidités » pour saisir ton solde initial. Le rendement nécessite deux relevés avec liquidités à des dates différentes.'}</p>}
+    {expanded && items && hasAssets && data.currency === currency && <Performance items={items} data={data} />}
     {!!items?.length && <Balance currency={currency} items={items} />}
     {items?.map(i => <p key={i.day}>{i.day} {i.verified === false && '· journal modifié'}{i.verified === null && '· ancien relevé non vérifiable'} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
   </details>

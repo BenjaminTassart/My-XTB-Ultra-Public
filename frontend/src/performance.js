@@ -24,20 +24,31 @@ function annualReturn(flows) {
 export function performance(items, data, rates = {}) {
   const openings = data.cash.filter(e => e.kind === 'OPEN')
   if (!openings.length || missingBalances(data).length)
-    return { reason: 'Initialise les liquidités de chaque devise dans chaque portefeuille concerné.' }
+    return { reason: 'Dans « Liquidités », saisis le solde initial de chaque devise pour chaque portefeuille concerné, même si ce solde était nul.' }
   if (data.items.some(p => !p.purchase_date))
     return { reason: 'Renseigne la date de chaque achat pour calculer la performance.' }
   const since = openings.map(e => e.day).sort().at(-1)
   const ordered = items.filter(i => i.day >= since).sort((a, b) => a.day.localeCompare(b.day))
   const lastInvalid = ordered.findLastIndex(i => i.verified === false || i.verified === null)
   const rows = ordered.slice(lastInvalid + 1)
-  if (lastInvalid >= 0 && rows.length < 2)
-    return { reason: 'Deux relevés vérifiés sont nécessaires après une correction ou un ancien relevé non vérifiable.' }
-  if (rows.length < 2 || rows.some(i => !Number.isFinite(i.net_value)))
-    return { reason: 'Il faut au moins deux relevés avec liquidités depuis le dernier solde initial.' }
+  if (!rows.length)
+    return { reason: lastInvalid >= 0
+      ? 'Deux relevés vérifiés sont nécessaires après une correction ou un ancien relevé non vérifiable.'
+      : 'Il faut deux relevés avec liquidités à des dates différentes depuis le dernier solde initial.' }
+  if (rows.some(i => !Number.isFinite(i.net_value)))
+    return { reason: 'Un relevé ne contient pas les liquidités. Vérifie le solde initial et les dates des relevés.' }
   const first = rows[0], last = rows.at(-1)
   if (first.net_value <= 0 || rows.some(r => r.net_value < 0))
     return { reason: 'Le capital initial doit être positif et les relevés sans solde total négatif.' }
+  if (rows.length === 1) {
+    const day = first.day.split('-').reverse().join('/')
+    const midnight = new Date(Date.parse(first.day + 'T00:00:00Z') + 86400000)
+    const next = first.day === data.today
+      ? 'Un nouvel enregistrement remplacera ce relevé jusqu’au ' +
+        midnight.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) + ' (heure locale).'
+      : 'Un deuxième relevé à une autre date est nécessaire pour calculer le rendement.'
+    return { reason: 'Premier relevé avec liquidités le ' + day + '. ' + next }
+  }
   const dates = new Map(rows.map(r => [r.day, { incoming: 0, outgoing: 0 }]))
   for (const e of data.cash) {
     if (e.kind === 'OPEN' || e.day <= first.day || e.day > last.day) continue
