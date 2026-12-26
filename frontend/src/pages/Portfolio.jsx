@@ -11,7 +11,7 @@ import { api } from '../api.js'
 import { useDisplayCurrency } from '../currency.js'
 import CurrencyToggle from '../components/CurrencyToggle.jsx'
 import Icon from '../components/Icon.jsx'
-import { Logo } from '../components/StockSheet.jsx'
+import Logo from '../components/Logo.jsx'
 import { Confirmation, Section, SegmentedControl, Sheet, InfoTip, Empty, Skeleton, ListRow } from '../components/UI.jsx'
 import { money, quantity, signedPct, trend } from '../format.js'
 
@@ -147,7 +147,7 @@ function Positions({ data, onOpen, onAdd, onImport, onCash }) {
   return <>
     <div className="list card positions">
       {lots.map(p => <ListRow key={p.id} onClick={() => onOpen(p)}
-        icon={<Logo src={p.logo} label={p.symbol} />} title={p.name || catalog[p.symbol]?.name || p.symbol}
+        icon={<Logo symbol={p.symbol} />} title={p.name || catalog[p.symbol]?.name || p.symbol}
         subtitle={p.symbol + ' · ' + (p.quantity ? quantity(p.quantity) + ' titre' + (p.quantity > 1 ? 's' : '') : 'Clôturée')}
         end={<><span className="big">{money(p.value, data.currency)}</span>
           {p.quantity > 0 ? <small className={trend(p.unrealized)}>{p.unrealized > 0 && '+'}{money(p.unrealized, p.currency)}
@@ -173,7 +173,7 @@ function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemo
     </div>
     {!alerts.length ? <Empty action="Créer une alerte" onClick={onAdd}>Aucune alerte enregistrée.</Empty> :
       <div className="card list">{alerts.map(a => <article key={a.id} className="alert-item">
-        <strong>{a.symbol} {alertCondition(a)}</strong>
+        <div className="ticker"><Logo symbol={a.symbol} compact /><strong>{a.symbol} {alertCondition(a)}</strong></div>
         {a.daily && a.daily_change != null && <p>Variation observée {alertPrice(a.daily_change, '%')}</p>}
         {a.recurring && <p className="muted">{a.triggered_at ? 'Récurrente · En attente du retour de l’autre côté du seuil' : 'Récurrente · Armée'}</p>}
         <p className="muted">{a.triggered_at ? 'Déclenchée le ' + new Date(a.triggered_at * 1000).toLocaleString('fr-FR') + ' · ' + money(a.price, a.currency) : 'En attente du seuil'}</p>
@@ -307,7 +307,7 @@ export default function Portfolio({ intent }) {
   }
   const panelTitle = panel?.type === 'edit'
     ? (panel.form.id != null ? 'Modifier' : 'Ajouter') + (panel.form.kind === 'alerts' ? ' une alerte' : ' une position')
-    : panel?.type === 'lot' ? panel.lot.symbol
+    : panel?.type === 'lot' ? <span className="ticker"><Logo symbol={panel.lot.symbol} />{panel.lot.symbol}</span>
       : ({ add: 'Ajouter', cash: 'Liquidités' })[panel?.type] || additions.find(([kind]) => kind === panel?.type)?.[1]
   const feedback = error && <div className="banner" role="alert" ref={feedbackRef}>{error}</div>
   const props = { busy, action, ask, reload }

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { concentration, historicalRisk, MIN_DAYS, simulateDrop } from '../risk.js'
 import { money, num, pct } from '../format.js'
 import { Section } from './UI.jsx'
+import Logo from './Logo.jsx'
 
 export function Concentration({ data, standalone = false }) {
   const [shock, setShock] = useState(10)
@@ -13,8 +14,10 @@ export function Concentration({ data, standalone = false }) {
   const symbol = target ?? largest.symbol
   const scenario = simulateDrop(data, info, symbol, shock / 100)
   const content = <>
-    {standalone && <p><strong>{largest.symbol}</strong> représente <strong>{pct(largest.weight, 1)}</strong> de la valeur des titres.
-      {largest.weight > 0.5 && ' Plus de la moitié de la somme investie dépend de cette ligne.'}</p>}
+    {standalone && <div className="ticker"><Logo symbol={largest.symbol} />
+      <p><strong>{largest.symbol}</strong> représente <strong>{pct(largest.weight, 1)}</strong> de la valeur des titres.
+        {largest.weight > 0.5 && ' Plus de la moitié de la somme investie dépend de cette ligne.'}</p>
+    </div>}
     {count > 3 && <p>Trois premières lignes · <strong>{pct(topThree, 1)}</strong></p>}
     <div className="stress">
       {count > 1 && <label>Simuler une baisse sur

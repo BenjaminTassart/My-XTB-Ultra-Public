@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import { dividendForecast } from '../dividendForecast.js'
 import { money, pct } from '../format.js'
 import { Skeleton } from './UI.jsx'
+import Logo from './Logo.jsx'
 
 function Announcements({ symbols }) {
   const [selected, select] = useState('')
@@ -77,7 +78,8 @@ export default function DividendForecast({ items, today }) {
       </details>
       <details>
         <summary>Rendement estimé sur coût d’achat</summary>
-        {positions.map(p => <p key={p.symbol}><strong>{p.symbol} · {pct(p.yieldOnCost)}</strong><br />
+        {positions.map(p => <p key={p.symbol}>
+          <strong className="ticker"><Logo symbol={p.symbol} compact />{p.symbol} · {pct(p.yieldOnCost)}</strong>
           {money(p.amount, currency)} estimés pour {money(p.cost, currency)} de coût restant.</p>)}
         <small className="muted">Seuls les lots ayant un versement de référence sont inclus. Le coût restant comprend les frais d’achat.</small>
       </details>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Logo } from '../components/StockSheet.jsx'
+import Logo from '../components/Logo.jsx'
 import Results from '../components/Results.jsx'
 import Comparison from '../components/Comparison.jsx'
 import { combineListings, filterListings, resolve, search } from '../catalog.js'
@@ -181,7 +181,9 @@ export default function Search({ onOpen }) {
           <button className="btn primary" disabled={busy || selection.length < 2} onClick={compare}>Comparer</button>
         </div>
         {!!selection.length && <div className="chips">{selection.map(symbol =>
-          <button key={symbol} disabled={busy} className="chip" aria-label={'Retirer ' + symbol} onClick={() => choose(symbol)}>{symbol}<Icon name="close" /></button>)}</div>}
+          <button key={symbol} disabled={busy} className="chip" aria-label={'Retirer ' + symbol} onClick={() => choose(symbol)}>
+            <Logo symbol={symbol} compact />{symbol}<Icon name="close" />
+          </button>)}</div>}
         {busy && <Skeleton />}
         {!!rows.length && <Comparison rows={rows} onOpen={onOpen} />}
       </div>}
@@ -222,7 +224,7 @@ export default function Search({ onOpen }) {
           {results.slice(0, limit).map(item => {
             const checked = selection.includes(item.symbol)
             return <ListRow key={item.symbol} onClick={() => choose(item.symbol)} title={item.name}
-              icon={<Logo src={item.logo} label={item.symbol} />} subtitle={[item.symbol, item.kind, item.place].filter(Boolean).join(' · ')}
+              icon={<Logo symbol={item.symbol} />} subtitle={[item.symbol, item.kind, item.place].filter(Boolean).join(' · ')}
               aria-label={comparing ? 'Comparer ' + item.symbol + ' · ' + item.name : undefined}
               disabled={comparing && (busy || (selection.length >= 4 && !checked))} aria-pressed={comparing ? checked : undefined}
               end={comparing ? <span className="choice">{checked && <Icon name="check" />}</span>

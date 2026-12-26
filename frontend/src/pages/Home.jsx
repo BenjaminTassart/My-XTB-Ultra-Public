@@ -5,7 +5,7 @@ import { orderKey } from '../dashboard.js'
 import QuoteInfo from '../components/QuoteInfo.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Logo } from '../components/StockSheet.jsx'
+import Logo from '../components/Logo.jsx'
 import { money, signedPct, timeAgo, trend } from '../format.js'
 import { useRate, useDisplayCurrency } from '../currency.js'
 import CurrencyToggle from '../components/CurrencyToggle.jsx'
@@ -13,7 +13,7 @@ import CurrencyToggle from '../components/CurrencyToggle.jsx'
 function FavRow({ f, onOpen }) {
   const fx = useRate(f.currency)
   const { rate, currency } = fx
-  return <ListRow onClick={() => onOpen(f.symbol)} icon={<Logo src={f.logo} label={f.symbol} />}
+  return <ListRow onClick={() => onOpen(f.symbol)} icon={<Logo symbol={f.symbol} />}
     title={f.symbol} subtitle={f.error ? f.error.message : f.name}
     end={!f.error && <>
       <span className="big">{money(f.price == null ? null : f.price * rate, currency)}</span>
@@ -76,7 +76,7 @@ function Favorites({ items, onOpen, search }) {
     {editing && <small className="muted">Ordre enregistré sur cet appareil.</small>}
     {failed && <p role="alert">Impossible de mémoriser cet ordre.</p>}
     {sorted.map((f, i) => editing ? <div className="detail" key={f.symbol}>
-      <b>{f.symbol}</b><span>{i + 1} / {items.length}</span>
+      <Logo symbol={f.symbol} compact /><b>{f.symbol}</b><span>{i + 1} / {items.length}</span>
       <button className="chip" aria-label={'Monter ' + f.symbol} disabled={!i} onClick={() => move(i, -1)}>↑</button>
       <button className="chip" aria-label={'Descendre ' + f.symbol} disabled={i === items.length - 1} onClick={() => move(i, 1)}>↓</button>
     </div> : <FavRow key={f.symbol} f={f} onOpen={onOpen} />)}
@@ -103,7 +103,7 @@ export default function Home({ version, onOpen, go }) {
             <div><strong>{items.filter(a => a.triggered_at).length}</strong>Déclenchées</div>
           </div>
           {items.slice(0, 3).map(a => <button className="detail" key={a.id} onClick={() => onOpen(a.symbol)}>
-            <b>{a.symbol}</b><span>{alertCondition(a)}</span>
+            <Logo symbol={a.symbol} compact /><b>{a.symbol}</b><span>{alertCondition(a)}</span>
             <small className={a.triggered_at ? '' : 'muted'}>{a.triggered_at ? 'Atteint' : 'En attente'}</small>
           </button>)}
         </> : <Empty action="Créer une alerte" onClick={() => go('portfolio', { kind: 'alerts' })}>

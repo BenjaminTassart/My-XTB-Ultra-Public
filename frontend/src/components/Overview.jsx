@@ -1,5 +1,6 @@
 import { Empty, InfoTip } from './UI.jsx'
 import { Concentration } from './Risk.jsx'
+import Logo from './Logo.jsx'
 import React, { useId, useState } from 'react'
 import { allocation, dividends, timeline } from '../dashboard.js'
 import { money, pct } from '../format.js'
@@ -70,7 +71,7 @@ export function Allocation({ data }) {
         <strong>{rows.length}<small>{rows.length === 1 ? 'titre' : 'titres'}</small></strong>
       </div>
       <div>{rows.map((row, i) => <div className="detail" key={row.symbol}>
-        <i style={{ background: colors[i % colors.length] }}/><b>{row.symbol}</b>
+        <i style={{ background: colors[i % colors.length] }}/><Logo symbol={row.symbol} compact /><b>{row.symbol}</b>
         <span>{money(row.value, data.currency)}</span>{pct(row.weight, 1)}
       </div>)}</div>
     </div>
@@ -100,7 +101,7 @@ export function Calendar({ items }) {
       <small className="muted"> après frais</small>
       {events.map((e, i) => <div key={i} className="detail">
         <time dateTime={e.day}>{date(e.day, { day: 'numeric', month: 'short' })}</time>
-        <b>{e.symbol}</b><span>{money(e.net, e.currency)}</span>
+        <Logo symbol={e.symbol} compact /><b>{e.symbol}</b><span>{money(e.net, e.currency)}</span>
       </div>)}
     </> : <p className="muted">Aucun dividende saisi dans le journal ce mois-ci.</p>}
     {month !== today && <button className="link" onClick={() => setMonth(today)}>Revenir au mois en cours</button>}
