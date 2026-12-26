@@ -1,3 +1,4 @@
+import Logo from './Logo.jsx'
 import QuoteInfo from './QuoteInfo.jsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
@@ -9,14 +10,6 @@ import CurrencyToggle from './CurrencyToggle.jsx'
 import { InfoTip, SegmentedControl, Sheet, Skeleton } from './UI.jsx'
 import { alertCondition } from '../percentageAlert.js'
 import { useRate } from '../currency.js'
-
-function Logo({ src, label }) {
-  const [broken, setBroken] = useState(false)
-  if (!src || broken) return <span className="logo" aria-hidden="true">{(label || '?').slice(0, 2)}</span>
-  return <img className="logo" src={src} alt="" onError={() => setBroken(true)} />
-}
-
-export { Logo }
 
 export default function StockSheet({ symbol, onClose, onStart, onFavoritesChanged }) {
   const [attempt, retry] = useState(0)
@@ -62,7 +55,7 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
   const canTrack = ['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'JPY'].includes(data?.currency) && !symbol.endsWith('.L')
   const etf = data?.instrument?.kind === 'ETF'
   const title = data ? <span className="sheet-head">
-    <Logo src={data.logo} label={symbol} />
+    <Logo symbol={symbol} />
     <span>{data.name || symbol}<small className="muted">{[symbol, data.exchange, data.instrument?.kind].filter(Boolean).join(' · ')}</small></span>
   </span> : symbol
   return <Sheet title={title} label={'Fiche ' + symbol} className="stock-sheet" onClose={onClose}

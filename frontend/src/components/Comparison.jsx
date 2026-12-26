@@ -1,4 +1,5 @@
 import ComparePrices from './ComparePrices.jsx'
+import Logo from './Logo.jsx'
 import React from 'react'
 import { InfoTip } from './UI.jsx'
 import { money, signedPct, indicatorValue } from '../format.js'
@@ -26,7 +27,9 @@ export default function Comparison({ rows, onOpen }) {
     {rows.filter(r => r.error).map(r => <p role="alert" key={r.symbol}>{r.symbol} · {r.error}</p>)}
     <div className="comparison" role="region" aria-label="Comparaison des titres" tabIndex={0}>
       <table>
-        <thead><tr><th scope="col">Mesure</th>{rows.map(r => <th key={r.symbol} scope="col"><button className="chip" onClick={() => onOpen(r.symbol)}>{r.symbol}</button></th>)}</tr></thead>
+        <thead><tr><th scope="col">Mesure</th>{rows.map(r => <th key={r.symbol} scope="col">
+          <button className="chip" onClick={() => onOpen(r.symbol)}><Logo symbol={r.symbol} compact />{r.symbol}</button>
+        </th>)}</tr></thead>
         <tbody>{lines.map(([label, cell]) => <tr key={label}>
           <th scope="row">{label}</th>
           {rows.map(r => <td key={r.symbol}>{r.error ? '—' : cell(r)}</td>)}

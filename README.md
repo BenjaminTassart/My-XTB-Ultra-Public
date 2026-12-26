@@ -11,6 +11,8 @@ l’ensemble du portefeuille. Chaque personne qui le connaît peut exporter ou s
 - **Recherche** permet de saisir un nom, un symbole ou un ISIN. La fiche regroupe le graphique, les lots ouverts et les alertes dans **Aperçu**. Les données comptables et les ratios ont leurs propres onglets.
 - **Paramètres** propose le thème de l’appareil, les notifications, l’export et la suppression. Ouvrir **Avancé** pour consulter les compteurs ou actualiser la sélection de titres.
 
+Le navigateur charge les logos depuis `images.financialmodelingprep.com` lorsque les titres approchent de la zone visible. Le serveur d’images reçoit l’adresse IP et le symbole utilisé pour le logo, sans clé API, montant ni URL de la page. Pour certains ETF, le logo est celui de l’émetteur. Les initiales restent visibles si l’image est indisponible.
+
 Après une première visite, si le navigateur a conservé l’interface publique, celle-ci peut s’afficher à l’ouverture de la page d’accueil pendant le réveil du serveur. L’accès aux données attend toujours la vérification de la session. Le service worker ne conserve aucune réponse de l’API.
 
 ## Démarrer en local

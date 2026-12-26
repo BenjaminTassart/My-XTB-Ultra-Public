@@ -9,6 +9,29 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 
 
+def app_page(browser, **options):
+    """Tester les logos sans accès externe, y compris lorsque le fournisseur ne connaît pas le titre."""
+    page = browser.new_page(**options)
+
+    def logo(route):
+        headers = {"Access-Control-Allow-Origin": "*"}
+        if route.request.url.endswith("/RUI.PA.png"):
+            return route.fulfill(status=404, headers=headers)
+        return route.fulfill(path=Path(__file__).resolve().parents[1] / "public" / "icon-192.png", headers=headers)
+
+    page.route("https://images.financialmodelingprep.com/**", logo)
+    return page
+
+
+def check_logo(parent, image):
+    logo = parent.locator(f'.logo img[src$="/{image}.png"]')
+    logo.scroll_into_view_if_needed()
+    parent.locator(f'.logo-light img[src$="/{image}.png"], .logo-dark img[src$="/{image}.png"]').wait_for()
+    assert logo.evaluate("""img => img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'
+        && img.parentNode.ariaHidden === 'true' && img.alt === ''
+        && img.loading === 'lazy' && img.crossOrigin === 'anonymous' && img.referrerPolicy === 'no-referrer'""")
+
+
 def api(route):
     path = urlparse(route.request.url).path
     if path == "/api/auth/check":
@@ -68,7 +91,7 @@ def api(route):
 
 
 def check(browser, width):
-    page = browser.new_page(viewport={"width": width, "height": 740}, service_workers="block")
+    page = app_page(browser, viewport={"width": width, "height": 740}, service_workers="block")
     page.set_default_timeout(5000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -234,7 +257,7 @@ def check_first_position(page):
 
 
 def references(browser, width, height, theme):
-    page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block",
+    page = app_page(browser, viewport={"width": width, "height": height}, service_workers="block",
                             color_scheme="dark" if width < 768 else "light", reduced_motion="reduce")
     page.set_default_timeout(5000)
     page.add_init_script(f"localStorage.setItem('xtb_theme','{theme}')")
@@ -302,7 +325,7 @@ def references(browser, width, height, theme):
 
 
 def accounts_without_quote(browser):
-    page = browser.new_page(viewport={"width": 320, "height": 640}, has_touch=True, service_workers="block")
+    page = app_page(browser, viewport={"width": 320, "height": 640}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
     reads = []
 
@@ -341,7 +364,7 @@ def accounts_without_quote(browser):
 
 def interactions(browser):
     """Régressions reproduites à 320 px avec la fiche et le portefeuille dépliés."""
-    page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True,
+    page = app_page(browser, viewport={"width": 320, "height": 568}, has_touch=True,
                             service_workers="block", reduced_motion="reduce")
     page.set_default_timeout(5000)
     page.route("**/api/**", dashboard_fixture(page, visual_mode=True))
@@ -373,6 +396,7 @@ def interactions(browser):
     page.get_by_role("button", name="Énergie", exact=True).click()
     page.get_by_role("button", name="Technologie").click()
     page.locator(".search-results").get_by_text("Apple", exact=True).wait_for()
+    check_logo(page.locator(".search-results"), "AAPL")
     page.get_by_role("button", name="Filtrer").click()
     page.get_by_label("Actualisés depuis moins de 24 h").check()
     page.get_by_text("Appliquer", exact=True).click()
@@ -434,7 +458,7 @@ def interactions(browser):
 
 def first_visit(browser):
     """Serveur lent, premières actions et chargement à la demande des paramètres."""
-    page = browser.new_page(viewport={"width": 390, "height": 844}, service_workers="block",
+    page = app_page(browser, viewport={"width": 390, "height": 844}, service_workers="block",
                             color_scheme="dark", reduced_motion="reduce")
     page.set_default_timeout(6000)
     delayed, calls, errors = [], [], []
@@ -556,7 +580,7 @@ def xtb_example():
 
 def confirmations(browser):
     """Annuler doit préserver le panneau et la saisie sans aucune écriture."""
-    page = browser.new_page(viewport={"width": 320, "height": 568}, service_workers="block", reduced_motion="reduce")
+    page = app_page(browser, viewport={"width": 320, "height": 568}, service_workers="block", reduced_motion="reduce")
     page.set_default_timeout(5000)
     errors, writes = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -718,7 +742,7 @@ def dashboard_fixture(page, visual_mode=False):
 
 
 def dashboard(browser, width):
-    page = browser.new_page(viewport={"width": width, "height": 840}, service_workers="block")
+    page = app_page(browser, viewport={"width": width, "height": 840}, service_workers="block")
     page.set_default_timeout(5000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -742,7 +766,14 @@ def dashboard(browser, width):
     page.reload()
     page.locator(".watch .row").first.wait_for()
     assert page.locator(".watch .row-title").first.inner_text() == "RUI.PA"
+    watch = page.locator(".watch")
+    check_logo(watch, "TTE")
+    fallback = watch.locator('.logo[data-initials="RU"]')
+    fallback.scroll_into_view_if_needed()
+    fallback.locator("img").wait_for(state="detached")
+    assert fallback.evaluate("""el => getComputedStyle(el, '::before').content === '"RU"'""")
     page.locator(".watch").get_by_text("MC.PA", exact=True).click()
+    check_logo(page.locator(".sheet-head"), "MC.PA")
     page.get_by_role("dialog").get_by_text("Créer une alerte").click()
     assert page.get_by_label("Symbole", exact=True).input_value() == "MC.PA"
     assert page.get_by_role("combobox", name="Devise de cotation").input_value() == "EUR"
@@ -750,6 +781,7 @@ def dashboard(browser, width):
     page.get_by_role("button", name="Positions", exact=True).click()
     page.locator(".ring").wait_for()
     assert "790" in page.locator(".portfolio-total .price").inner_text()
+    check_logo(page.locator(".positions"), "MC.PA")
     page.locator("summary").filter(has_text="Concentration").click()
     shock = page.get_by_role("slider", name="Baisse simulée", exact=False)
     shock.press("ArrowRight")
@@ -852,7 +884,7 @@ def dashboard(browser, width):
 
 def accounts(browser):
     """Sélection du portefeuille, ancien solde, contrôle avant envoi et historique isolé."""
-    page = browser.new_page(viewport={"width": 320, "height": 640}, service_workers="block")
+    page = app_page(browser, viewport={"width": 320, "height": 640}, service_workers="block")
     page.set_default_timeout(5000)
     errors, writes, reads = [], [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -927,7 +959,7 @@ def accounts(browser):
 
 def initial_balance(browser, width):
     """Passer du portefeuille vide au premier relevé, sans aucune écriture distante."""
-    page = browser.new_page(viewport={"width": width, "height": 568 if width == 320 else 780},
+    page = app_page(browser, viewport={"width": width, "height": 568 if width == 320 else 780},
                             service_workers="block", timezone_id='Europe/Paris', reduced_motion='reduce')
     page.set_default_timeout(5000)
     day = '2026-01-05'
@@ -997,7 +1029,7 @@ def initial_balance(browser, width):
 
 def notification_test(browser, width):
     """Simuler uniquement cet appareil et le transport. Aucun envoi réel."""
-    page = browser.new_page(viewport={"width": width, "height": 800}, service_workers="block")
+    page = app_page(browser, viewport={"width": width, "height": 800}, service_workers="block")
     page.set_default_timeout(5000)
     page.clock.install()
     page.add_init_script("""
@@ -1080,7 +1112,7 @@ def assessment(browser, width):
     """Le bilan change de période et de compte sans écrire ni charger de cours."""
     from datetime import date, timedelta
 
-    page = browser.new_page(viewport={"width": width, "height": 800}, has_touch=True,
+    page = app_page(browser, viewport={"width": width, "height": 800}, has_touch=True,
                             service_workers="block", reduced_motion="reduce")
     theme = "light" if width == 390 else "dark"
     page.add_init_script(f"localStorage.setItem('xtb_theme','{theme}')")
@@ -1157,6 +1189,7 @@ def assessment(browser, width):
     review.get_by_text("Volatilité annualisée", exact=True).wait_for()
     assert rate.input_value() == "2,5"
     assert "11/01/2026 – 10/02/2026" in review.inner_text()
+    check_logo(page.locator(".exposure"), "AAA")
     stress = page.locator(".stress")
     assert "60,00" in stress.inner_text() and "5,56 %" in stress.inner_text()
     stress.get_by_role("combobox").select_option("BBB")
@@ -1181,7 +1214,7 @@ def assessment(browser, width):
 
 
 def benchmark(browser, width):
-    page = browser.new_page(viewport={"width": width, "height": 760})
+    page = app_page(browser, viewport={"width": width, "height": 760})
     page.set_default_timeout(6000)
     calls = []
     first, last = "2026-01-05", "2026-01-06"
