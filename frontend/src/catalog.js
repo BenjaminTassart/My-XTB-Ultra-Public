@@ -1,3 +1,5 @@
+const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
+
 export function normalize(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -8,16 +10,22 @@ export function search(items, query, kind, place) {
   const ranked = []
   for (const item of items) {
     if ((kind && item.kind !== kind) || (place && item.place !== place)) continue
+    if (!q) {
+      ranked.push({ item, rank: 0 })
+      continue
+    }
     const symbol = normalize(item.symbol)
     const name = normalize(item.name)
-    const isin = normalize(item.isin)
-    const rank = !q ? 5 : symbol === q || isin === q ? 0 : name === q ? 1 :
+    // Ignorer les fragments courts d’ISIN pour ne pas noyer un ticker dans les résultats.
+    const isin = q.length >= 4 ? normalize(item.isin) : ''
+    const rank = symbol === q || isin === q ? 0 : name === q ? 1 :
       normalize(item.symbol.split('.')[0]) === q ? 2 :
       name.startsWith(q) || symbol.startsWith(q) ? 3 :
       name.includes(q) || isin.includes(q) ? 4 : -1
     if (rank >= 0) ranked.push({ item, rank })
   }
-  return ranked.sort((a, b) => a.rank - b.rank || (a.item.name || a.item.symbol).localeCompare(b.item.name || b.item.symbol, 'fr')).map(r => r.item)
+  return ranked.sort((a, b) => a.rank - b.rank ||
+    byName.compare(a.item.name || a.item.symbol, b.item.name || b.item.symbol)).map(r => r.item)
 }
 
 export function resolve(items, query) {
@@ -25,7 +33,13 @@ export function resolve(items, query) {
   if (!raw) return null
   const exact = items.find(i => i.symbol === raw || (i.isin && i.isin === raw.replace(/\s/g, '')))
   if (exact) return exact.symbol
-  if (items.length === 1 && normalize(raw).length >= 2) return items[0].symbol
+  const q = normalize(raw)
+  if (q.length >= 2) {
+    const matches = items.filter(i => normalize(i.symbol) === q || normalize(i.name) === q ||
+      normalize(i.symbol.split('.')[0]) === q)
+    if (matches.length === 1) return matches[0].symbol
+    if (items.length === 1) return items[0].symbol
+  }
   if (items.length || /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(raw)) return null
   return /^[A-Z0-9.\-^=]{1,15}$/.test(raw) ? raw : null
 }

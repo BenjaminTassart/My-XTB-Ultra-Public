@@ -147,10 +147,9 @@ Un cours daté à la journée peut être accepté pour la journée UTC en cours.
 
 ## Couverture et quotas
 
-Le catalogue classe 109 actions dans 11 secteurs, dont 30 cotées en Europe. Les neuf ETF restent accessibles hors secteur. Le pays du siège, les quatre filtres financiers et le critère « Actualisés depuis moins de 24 h » utilisent les données des 77 actions de la sélection américaine quand elles sont disponibles. La liste légère transmet les critères calculés par le serveur. Modifier les filtres ne relance aucun chargement. Les dates, les échecs et les données de plus de 24 h sont signalés. L’actualisation manuelle et le budget quotidien se trouvent dans Paramètres → Avancé → Données de recherche.
+Le catalogue classe 900 actions dans 11 secteurs. Les 100 ETF restent accessibles hors secteur. Le pays du siège, les quatre filtres financiers et le critère « Actualisés depuis moins de 24 h » utilisent les données des 77 actions de la sélection américaine quand elles sont disponibles. La liste légère transmet les critères calculés par le serveur. Modifier les filtres ne relance aucun chargement. Les dates, les échecs et les données de plus de 24 h sont signalés. L’actualisation manuelle et le budget quotidien se trouvent dans Paramètres → Avancé → Données de recherche.
 Chaque actualisation vise cinq réussites, avec dix tentatives et vingt appels FMP au maximum. Un refus lié au titre laisse sa place au suivant. Une erreur réseau, de clé ou de quota interrompt le lot. Le budget de recherche est de 40 appels
-par jour avec une réserve de 50 appels FMP pour les autres usages. La liste est paginée
-par 50. Les filtres lisent la base locale. Ajouter des symboles allonge le cycle de mise à jour.
+par jour avec une réserve de 50 appels FMP pour les autres usages. L’API de la sélection américaine renvoie ses données par lots de 50. Les filtres lisent la base locale. Seuls les ajouts à la sélection suivie allongent le cycle de mise à jour.
 
 Pour .PA, .L, .DE et .TO, la fiche propose le cours et un graphique sur demande.
 Le premier chargement du graphique utilise un appel Alpha Vantage, puis le cache dure 12 h.
@@ -262,7 +261,20 @@ La série des titres seuls inclut les achats et ventes. Aucun historique antéri
 
 ## Étape 10 — Recherche et comparaison
 
-Le catalogue local est indépendant du screener. Il comprend 118 titres par défaut, dont neuf ETF, et douze ISIN renseignés. Les symboles supplémentaires du screener y apparaissent aussi. Les noms et les identifiants sont maintenus manuellement dans `backend/app/catalog.py`. La saisie directe d’un symbole reste disponible. Aucun appel de marché pour filtrer le catalogue. La présence d’un instrument ne garantit ni sa couverture par un fournisseur ni son éligibilité à un plan d’épargne.
+Le [catalogue local](backend/app/catalog.csv) contient par défaut 1 000 titres avec un ISIN distinct pour chacun. Les 118 fiches d’origine sont conservées.
+
+| Place de cotation | Actions | ETF | Total |
+| --- | ---: | ---: | ---: |
+| États-Unis | 600 | 35 | 635 |
+| Paris | 150 | 40 | 190 |
+| XETRA | 100 | 25 | 125 |
+| Toronto | 30 | 0 | 30 |
+| Londres | 20 | 0 | 20 |
+| **Total** | **900** | **100** | **1 000** |
+
+La recherche présente 20 résultats par page avec un accès direct à chaque plage. Les recherches partielles par ISIN commencent à quatre caractères. La saisie directe d’un symbole reste disponible. Parcourir, filtrer ou changer de page ne demande aucun cours. Les symboles supplémentaires configurés dans `SCREENER_EXTRA_SYMBOLS` apparaissent aussi dans le catalogue. La présence d’un instrument ne garantit ni sa couverture par un fournisseur ni son éligibilité à un plan d’épargne.
+
+Les noms, symboles, secteurs et identifiants sont maintenus dans le CSV chargé au démarrage. La sélection s’appuie sur [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase/tree/b7b8cdb6ed7d5d3391babd85e349eaaab924eef0/database) ([licence MIT](backend/app/LICENSE-FinanceDatabase)). Les symboles américains ont été recoupés avec [Nasdaq Trader](https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqtraded.txt), les cotations parisiennes avec les listes d’[actions](https://live.euronext.com/en/markets/paris/equities/list) et d’[ETF](https://live.euronext.com/en/markets/paris/etfs/list) d’Euronext et les cotations allemandes avec [Xetra](https://www.cashmarket.deutsche-boerse.com/cash-en/trading/Tradable-Instruments-Xetra/xetra).
 
 - Dans Recherche, saisir un nom, un symbole ou un ISIN renseigné. Ouvrir « Filtrer » pour choisir la place ou le type de titre. Activer « Comparer », sélectionner deux à quatre lignes, puis appuyer sur « Comparer » dans la sélection pour charger les fiches avec les quotas habituels. Une fiche indisponible ne bloque pas les autres.
 - Comparer les historiques est facultatif. Le graphique utilise les seules dates de clôture communes aux séries disponibles, en base 100 sur une fenêtre maximale de 21, 63, 252 ou 1 260 variations. Il mesure le mouvement du cours dans la devise du titre, sans conversion ni réinvestissement des dividendes. Des fournisseurs différents peuvent appliquer des ajustements différents.

@@ -3,8 +3,13 @@
 const artwork = new Map([
   ['TTE.PA', 'TTE'], ['SHEL.L', 'SHEL'], ['AIR.PA', 'EADSY'],
   ['RMS.PA', 'HESAY'], ['SIE.DE', 'SIEGY'],
-  // Le catalogue présente ces fonds sous la marque Amundi.
-  ['DCAM.PA', 'AMDUF'], ['CW8.PA', 'AMDUF'], ['CAC.PA', 'AMDUF'],
+  // Plusieurs fonds parisiens ont une image absente ou portent encore leur ancienne marque.
+  ...['C40', 'C50', 'CAC', 'CACC', 'CW8', 'DCAM', 'GPEA', 'MLUX', 'OBLI', 'P500H',
+    'PAASI', 'PAEEM', 'PAEJ', 'PALAT', 'PANX', 'PCEU', 'PDJE', 'PE500', 'PEMS', 'PINR',
+    'PMEH', 'PNAS', 'PSP5', 'PSPS', 'PTPXE', 'PTPXH', 'PUST', 'USVE', 'WAT', 'WLD']
+    .map(code => [code + '.PA', 'AMDUF']),
+  ...['APEA', 'EPEA', 'IWDS', 'MPEA', 'NPEA', 'SPEA', 'WPEH'].map(code => [code + '.PA', 'WPEA.PA']),
+  ['E40.PA', 'BNP.PA'], ['ESE.PA', 'BNP.PA'],
 ])
 
 // Marques blanches sur fond transparent, y compris en thème clair.

@@ -1,0 +1,1001 @@
+symbol;name;isin;kind;catalog_sector
+1SXP.DE;Schott Pharma;DE000A3ENQ51;Action;Healthcare
+1U1.DE;1&1;DE0005545503;Action;Communication Services
+8TRA.DE;Traton;DE000TRAT0N7;Action;Industrials
+A;Agilent Technologies;US00846U1016;Action;Healthcare
+AAPL;Apple;US0378331005;Action;Technology
+ABBV;AbbVie;US00287Y1091;Action;Healthcare
+ABCA.PA;ABC Arbitrage;FR0004040608;Action;Financial Services
+ABNB;Airbnb A;US0090661010;Action;Consumer Cyclical
+ABT;Abbott Laboratories;US0028241000;Action;Healthcare
+ABVX.PA;ABIVAX;FR0012333284;Action;Healthcare
+AC.PA;Accor;FR0000120404;Action;Consumer Cyclical
+ACA.PA;Crédit Agricole;FR0000045072;Action;Financial Services
+ACGL;Arch Capital Group;BMG0450A1053;Action;Financial Services
+ACHR;Archer Aviation;US03945R1023;Action;Industrials
+ACN;Accenture Plc Class A;IE00B4BNMY34;Action;Technology
+ADBE;Adobe;US00724F1012;Action;Technology
+ADI;Analog Devices;US0326541051;Action;Technology
+ADM;Archer-Daniels-Midland Company;US0394831020;Action;Consumer Defensive
+ADP;Automatic Data Processing;US0530151036;Action;Industrials
+ADP.PA;Groupe ADP (Aéroports de Paris);FR0010340141;Action;Industrials
+ADS.DE;Adidas;DE000A1EWWW0;Action;Consumer Cyclical
+ADSK;Autodesk;US0527691069;Action;Technology
+AEE;Ameren;US0236081024;Action;Utilities
+AEM.TO;Agnico Eagle Mines;CA0084741085;Action;Basic Materials
+AEP;American Electric Power;US0255371017;Action;Utilities
+AF.PA;Air France-KLM;FR001400J770;Action;Industrials
+AFL;Aflac Incorporated;US0010551028;Action;Financial Services
+AFRM;Affirm Holdings;US00827B1061;Action;Financial Services
+AFX.DE;Carl Zeiss Meditec;DE0005313704;Action;Healthcare
+AG1.DE;AUTO1 Group;DE000A2LQ884;Action;Consumer Cyclical
+AGG;iShares Core U.S. Aggregate Bond ETF;US4642872265;ETF;
+AI.PA;Air Liquide;FR0000120073;Action;Basic Materials
+AIG;American International Group;US0268747849;Action;Financial Services
+AIR.PA;Airbus;NL0000235190;Action;Industrials
+AIXA.DE;Aixtron;DE000A0WMPJ6;Action;Technology
+AIZ;Assurant;US04621X1081;Action;Financial Services
+AJG;Arthur J. Gallagher & Co.;US3635761097;Action;Financial Services
+AKAM;Akamai Technologies;US00971T1016;Action;Technology
+AKE.PA;Arkema;FR0010313833;Action;Basic Materials
+AL2SI.PA;2CRSi;FR0013341781;Action;Technology
+ALB;Albemarle;US0126531013;Action;Basic Materials
+ALGN;Align Technology;US0162551016;Action;Healthcare
+ALL;The Allstate;US0200021014;Action;Financial Services
+ALLE;Allegion;IE00BFRT3W74;Action;Industrials
+ALO.PA;Alstom;FR0010220475;Action;Industrials
+ALTA.PA;Altarea SCA;FR0000033219;Action;Real Estate
+ALV.DE;Allianz;DE0008404005;Action;Financial Services
+AM.PA;Dassault Aviation;FR0014004L86;Action;Industrials
+AMAT;Applied Materials;US0382221051;Action;Technology
+AMC;AMC Entertainment Holdings;US00165C3025;Action;Consumer Cyclical
+AMCR;Amcor;JE00BV7DQ550;Action;Basic Materials
+AMD;Advanced Micro Devices;US0079031078;Action;Technology
+AME;AMETEK;US0311001004;Action;Industrials
+AMGN;Amgen;US0311621009;Action;Healthcare
+AMP;Ameriprise Financial;US03076C1062;Action;Financial Services
+AMT;American Tower;US03027X1000;Action;Real Estate
+AMUN.PA;Amundi;FR0004125920;Action;Financial Services
+AMV0.DE;Aumovio;DE000AUM0V10;Action;Consumer Cyclical
+AMZN;Amazon;US0231351067;Action;Consumer Cyclical
+ANET;Arista Networks;US0404132054;Action;Technology
+ANTIN.PA;Antin Infrastructure Partners;FR0014005AL0;Action;Financial Services
+AON;Aon Plc Class A;IE00BLP1HW54;Action;Financial Services
+AOS;A.O. Smith;US8318652091;Action;Industrials
+APA;APA;US03743Q1085;Action;Energy
+APD;Air Products and Chemicals;US0091581068;Action;Basic Materials
+APEA.PA;iShares MSCI All Country World Swap PEA EUR (Acc);IE000EJRTMF9;ETF;
+APH;Amphenol Corporation Class A;US0320951017;Action;Technology
+APO;Apollo Global Management;US03769M1062;Action;Financial Services
+APP;AppLovin Corp. Class A;US03831W1080;Action;Communication Services
+APTV;Aptiv;JE00BTDN8H13;Action;Consumer Cyclical
+ARAMI.PA;Aramis Group;FR0014003U94;Action;Consumer Cyclical
+ARES;Ares Management;US03990B1017;Action;Financial Services
+ARG.PA;Argan;FR0010481960;Action;Real Estate
+ARM;Arm Holdings;US0420682058;Action;Technology
+ASML;ASML Holding;USN070592100;Action;Technology
+ASTS;AST SpaceMobile;US00217D1000;Action;Communication Services
+ATD.TO;Alimentation Couche-Tard;CA01626P1484;Action;Consumer Defensive
+ATE.PA;Alten;FR0000071946;Action;Technology
+ATO;Atmos Energy;US0495601058;Action;Utilities
+ATO.PA;Atos;FR001400X2S4;Action;Technology
+AUB.PA;Aubay;FR0000063737;Action;Technology
+AVGO;Broadcom;US11135F1012;Action;Technology
+AVY;Avery Dennison;US0536111091;Action;Basic Materials
+AWK;American Water Works Company;US0304201033;Action;Utilities
+AXON;Axon Enterprise;US05464C1018;Action;Industrials
+AXP;American Express Company;US0258161092;Action;Financial Services
+AYV.PA;Ayvens;FR0013258662;Action;Industrials
+AZN.L;AstraZeneca;GB0009895292;Action;Healthcare
+AZO;AutoZone;US0533321024;Action;Consumer Cyclical
+BA;Boeing;US0970231058;Action;Industrials
+BABA;Alibaba Group;US01609W1027;Action;Consumer Cyclical
+BAC;Bank of America;US0605051046;Action;Financial Services
+BAIN.PA;Société des Bains de Mer de Monaco;MC0000031187;Action;Consumer Cyclical
+BALL;Ball;US0584981064;Action;Basic Materials
+BARC.L;Barclays;GB0031348658;Action;Financial Services
+BAS.DE;BASF;DE000BASF111;Action;Basic Materials
+BATS.L;British American Tobacco;GB0002875804;Action;Consumer Defensive
+BAX;Baxter International;US0718131099;Action;Healthcare
+BAYN.DE;Bayer;DE000BAY0017;Action;Healthcare
+BB.PA;BIC;FR0000120966;Action;Consumer Defensive
+BBVA;Banco Bilbao Vizcaya Argentaria (BBVA);US05946K1016;Action;Financial Services
+BBY;Best Buy Co.;US0865161014;Action;Consumer Cyclical
+BC8.DE;Bechtle;DE0005158703;Action;Technology
+BCE.TO;BCE;CA05534B7604;Action;Communication Services
+BDX;Becton, Dickinson and Company;US0758871091;Action;Healthcare
+BE;Bloom Energy;US0937121079;Action;Industrials
+BEI.DE;Beiersdorf;DE0005200000;Action;Consumer Defensive
+BEN;Franklin Resources;US3546131018;Action;Financial Services
+BEN.PA;Bénéteau;FR0000035164;Action;Consumer Cyclical
+BF-B;Brown-Forman B;US1156372096;Action;Consumer Defensive
+BG;Bunge;CH1300646267;Action;Consumer Defensive
+BHP;BHP Group;US0886061086;Action;Basic Materials
+BIDU;Baidu;US0567521085;Action;Communication Services
+BIIB;Biogen;US09062X1037;Action;Healthcare
+BIM.PA;bioMérieux;FR0013280286;Action;Healthcare
+BKNG;Booking Holdings;US09857L1089;Action;Consumer Cyclical
+BKR;Baker Hughes Company Class A;US05722G1004;Action;Energy
+BLK;BlackRock;US09247X1019;Action;Financial Services
+BMNR;BitMine Immersion Technologies;US09175A2069;Action;Financial Services
+BMO.TO;Bank of Montreal (BMO);CA0636711016;Action;Financial Services
+BMRN;BioMarin Pharmaceutical;US09061G1013;Action;Healthcare
+BMW.DE;BMW;DE0005190003;Action;Consumer Cyclical
+BMY;Bristol-Myers Squibb Company;US1101221083;Action;Healthcare
+BN.PA;Danone;FR0000120644;Action;Consumer Defensive
+BN.TO;Brookfield Corporation;CA11271J1075;Action;Financial Services
+BND;Vanguard Total Bond Market Index Fund ETF Shares;US9219378356;ETF;
+BNP.PA;BNP Paribas;FR0000131104;Action;Financial Services
+BNR.DE;Brenntag;DE000A1DAHH0;Action;Basic Materials
+BNS.TO;Bank of Nova Scotia;CA0641491075;Action;Financial Services
+BNTX;BioNTech;US09075V1026;Action;Healthcare
+BNY;The Bank of New York Mellon;US0640581007;Action;Financial Services
+BOL.PA;Bolloré;FR0000039299;Action;Communication Services
+BOSS.DE;Hugo Boss;DE000A1PHFF7;Action;Consumer Cyclical
+BP.L;BP;GB0007980591;Action;Energy
+BR;Broadridge Financial Solutions;US11133T1034;Action;Technology
+BRK-B;Berkshire Hathaway B;US0846707026;Action;Financial Services
+BRO;Brown & Brown;US1152361010;Action;Financial Services
+BSX;Boston Scientific;US1011371077;Action;Healthcare
+BVI.PA;Bureau Veritas;FR0006174348;Action;Industrials
+BX;Blackstone;US09260D1072;Action;Financial Services
+BXP;BXP;US1011211018;Action;Real Estate
+C;Citigroup;US1729674242;Action;Financial Services
+C40.PA;Amundi CAC 40 UCITS ETF C;LU1681046931;ETF;
+C50.PA;Amundi EURO STOXX 50 UCITS ETF C;LU1681047236;ETF;
+CA.PA;Carrefour;FR0000120172;Action;Consumer Defensive
+CAC.PA;Amundi CAC 40 Dist;FR0007052782;ETF;
+CACC.PA;Amundi CAC 40 Acc;FR0013380607;ETF;
+CAH;Cardinal Health;US14149Y1082;Action;Healthcare
+CAP.PA;Capgemini;FR0000125338;Action;Technology
+CARM.PA;Carmila;FR0010828137;Action;Real Estate
+CARR;Carrier Global Corp.;US14448C1045;Action;Industrials
+CASY;Casey's General Stores;US1475281036;Action;Consumer Defensive
+CAT;Caterpillar;US1491231015;Action;Industrials
+CB;Chubb;CH0044328745;Action;Financial Services
+CBK.DE;Commerzbank;DE000CBK1001;Action;Financial Services
+CBOE;Cboe Global Markets;US12503M1080;Action;Financial Services
+CBRE;CBRE Group A;US12504L1098;Action;Real Estate
+CCI;Crown Castle;US22822V1017;Action;Real Estate
+CCL;Carnival Corporation;BMG2004J1036;Action;Consumer Cyclical
+CCO.TO;Cameco;CA13321L1085;Action;Energy
+CDA.PA;Compagnie des Alpes;FR0000053324;Action;Consumer Cyclical
+CDI.PA;Christian Dior;FR0000130403;Action;Consumer Cyclical
+CDNS;Cadence Design Systems;US1273871087;Action;Technology
+CDW;CDW;US12514G1085;Action;Technology
+CEG;Constellation Energy;US21037T1097;Action;Utilities
+CELH;Celsius Holdings;US15118V2079;Action;Consumer Defensive
+CF;CF Industries Holdings;US1252691001;Action;Basic Materials
+CFG;Citizens Financial Group;US1746101054;Action;Financial Services
+CHD;Church & Dwight Co.;US1713401024;Action;Consumer Defensive
+CHRW;C.H. Robinson Worldwide;US12541W2098;Action;Industrials
+CHTR;Charter Communications A;US16119P1084;Action;Communication Services
+CI;The Cigna Group;US1255231003;Action;Healthcare
+CIEN;Ciena;US1717793095;Action;Technology
+CIFR;Cipher Mining;US17253J1060;Action;Financial Services
+CINF;Cincinnati Financial;US1720621010;Action;Financial Services
+CL;Colgate-Palmolive;US1941621039;Action;Consumer Defensive
+CLARI.PA;Clariane;FR0010386334;Action;Healthcare
+CLSK;CleanSpark;US18452B2097;Action;Technology
+CLX;The Clorox Company;US1890541097;Action;Consumer Defensive
+CMCSA;Comcast;US20030N1019;Action;Communication Services
+CME;CME Group;US12572Q1058;Action;Financial Services
+CMG;Chipotle Mexican Grill;US1696561059;Action;Consumer Cyclical
+CMI;Cummins;US2310211063;Action;Industrials
+CMS;CMS Energy;US1258961002;Action;Utilities
+CNC;Centene;US15135B1017;Action;Healthcare
+CNP;CenterPoint Energy;US15189T1079;Action;Utilities
+CNQ.TO;Canadian Natural Resources;CA1363851017;Action;Energy
+CNR.TO;Canadian National Railway;CA1363751027;Action;Industrials
+COF;Capital One Financial;US14040H1059;Action;Financial Services
+COFA.PA;Coface;FR0010667147;Action;Financial Services
+COHR;Coherent;US19247G1076;Action;Technology
+COIN;Coinbase Global A;US19260Q1076;Action;Financial Services
+CON.DE;Continental;DE0005439004;Action;Consumer Cyclical
+COO;The Cooper Companies;US2166485019;Action;Healthcare
+COP;ConocoPhillips;US20825C1045;Action;Energy
+COR;Cencora;US03073E1055;Action;Healthcare
+COST;Costco;US22160K1051;Action;Consumer Defensive
+COV.PA;Covivio;FR0000064578;Action;Real Estate
+CP.TO;Canadian Pacific Kansas City;CA13646K1084;Action;Industrials
+CPAY;Corpay;US2199481068;Action;Financial Services
+CPRT;Copart;US2172041061;Action;Industrials
+CPT;Camden Property Trust;US1331311027;Action;Real Estate
+CRCL;Circle Internet Group;US1725731079;Action;Financial Services
+CRH;CRH;IE0001827041;Action;Basic Materials
+CRL;Charles River Laboratories International;US1598641074;Action;Healthcare
+CRM;Salesforce;US79466L3024;Action;Technology
+CRSP;CRISPR Therapeutics;CH0334081137;Action;Healthcare
+CRWD;CrowdStrike Holdings A;US22788C1053;Action;Technology
+CRWV;CoreWeave;US21873S1087;Action;Technology
+CS.PA;AXA;FR0000120628;Action;Financial Services
+CSCO;Cisco Systems;US17275R1023;Action;Technology
+CSGP;CoStar Group;US22160N1090;Action;Real Estate
+CSU.TO;Constellation Software;CA21037X1006;Action;Technology
+CSX;CSX;US1264081035;Action;Industrials
+CTAS;Cintas;US1729081059;Action;Industrials
+CTSH;Cognizant Technology Solutions Corporation Class A;US1924461023;Action;Technology
+CVE.TO;Cenovus Energy;CA15135U1093;Action;Energy
+CVNA;Carvana Co.;US1468691027;Action;Consumer Cyclical
+CVS;CVS Health;US1266501006;Action;Healthcare
+CVX;Chevron;US1667641005;Action;Energy
+CW8.PA;Amundi MSCI World Swap;LU1681043599;ETF;
+D;Dominion Energy;US25746U1097;Action;Utilities
+DAL;Delta Air Lines;US2473617023;Action;Industrials
+DASH;DoorDash;US25809K1051;Action;Consumer Cyclical
+DB1.DE;Deutsche Börse;DE0005810055;Action;Financial Services
+DBG.PA;Derichebourg;FR0000053381;Action;Industrials
+DBK.DE;Deutsche Bank;DE0005140008;Action;Financial Services
+DBV.PA;DBV Technologies;FR0010417345;Action;Healthcare
+DCAM.PA;Amundi PEA Monde MSCI World;FR001400U5Q4;ETF;
+DD;DuPont de Nemours;US26614N1028;Action;Basic Materials
+DDOG;Datadog A;US23804L1035;Action;Technology
+DE;Deere & Company;US2441991054;Action;Industrials
+DEC.PA;JCDecaux;FR0000077919;Action;Communication Services
+DECK;Deckers Outdoor;US2435371073;Action;Consumer Cyclical
+DELL;Dell Technologies;US24703L2025;Action;Technology
+DG;Dollar General;US2566771059;Action;Consumer Defensive
+DG.PA;Vinci;FR0000125486;Action;Industrials
+DGE.L;Diageo;GB0002374006;Action;Consumer Defensive
+DGRO;iShares Core Dividend Growth ETF;US46434V6213;ETF;
+DGX;Quest Diagnostics Incorporated;US74834L1008;Action;Healthcare
+DHER.DE;Delivery Hero;DE000A2E4K43;Action;Consumer Cyclical
+DHI;D.R. Horton;US23331A1097;Action;Consumer Cyclical
+DHL.DE;DHL Group;DE0005552004;Action;Industrials
+DHR;Danaher;US2358511028;Action;Healthcare
+DIA;SPDR Dow Jones Industrial Average ETF Trust;US78467X1090;ETF;
+DIM.PA;Sartorius Stedim Biotech;FR0013154002;Action;Healthcare
+DIS;Walt Disney;US2546871060;Action;Communication Services
+DKNG;DraftKings;US26142V1052;Action;Consumer Cyclical
+DLR;Digital Realty;US2538681030;Action;Real Estate
+DLTR;Dollar Tree;US2567461080;Action;Consumer Defensive
+DMP.DE;Dermapharm Holding;DE000A2GS5D8;Action;Healthcare
+DOC;Healthpeak Properties;US42250P1030;Action;Real Estate
+DOCU;DocuSign;US2561631068;Action;Technology
+DOL.TO;Dollarama;CA25675T1075;Action;Consumer Cyclical
+DOV;Dover;US2600031080;Action;Industrials
+DOW;Dow;US2605571031;Action;Basic Materials
+DPZ;Domino's Pizza;US25754A2015;Action;Consumer Cyclical
+DRI;Darden Restaurants;US2371941053;Action;Consumer Cyclical
+DRW3.DE;Drägerwerk;DE0005550636;Action;Healthcare
+DSY.PA;Dassault Systèmes;FR0014003TT8;Action;Technology
+DTE;DTE Energy Company;US2333311072;Action;Utilities
+DTE.DE;Deutsche Telekom;DE0005557508;Action;Communication Services
+DTG.DE;Daimler Truck Holding;DE000DTR0CK8;Action;Industrials
+DUK;Duke Energy;US26441C2044;Action;Utilities
+DUOL;Duolingo;US26603R1068;Action;Technology
+DVA;DaVita;US23918K1088;Action;Healthcare
+DVN;Devon Energy;US25179M1036;Action;Energy
+DWNI.DE;Deutsche Wohnen;DE000A0HN5C6;Action;Real Estate
+DWS.DE;DWS Group;DE000DWS1007;Action;Financial Services
+DXCM;DexCom;US2521311074;Action;Healthcare
+E40.PA;BNP Paribas Easy CAC 40 ESG;FR0010150458;ETF;
+EBAY;eBay;US2786421030;Action;Consumer Cyclical
+EBK.DE;ENBW Energie Baden-Wuerttemberg;DE0005220008;Action;Utilities
+ECHO;EchoStar;US2787681061;Action;Communication Services
+ECL;Ecolab;US2788651006;Action;Basic Materials
+ED;Consolidated Edison;US2091151041;Action;Utilities
+EDEN.PA;Edenred;FR0010908533;Action;Financial Services
+EFX;Equifax;US2944291051;Action;Industrials
+EG;Everest Group;BMG3223R1088;Action;Financial Services
+EIX;Edison International;US2810201077;Action;Utilities
+EL;The Estee Lauder Companies;US5184391044;Action;Consumer Defensive
+EL.PA;EssilorLuxottica;FR0000121667;Action;Healthcare
+ELG.DE;Elmos Semiconductor;DE0005677108;Action;Technology
+ELIOR.PA;Elior Group;FR0011950732;Action;Consumer Cyclical
+ELIS.PA;Elis;FR0012435121;Action;Industrials
+ELV;Elevance Health;US0367521038;Action;Healthcare
+EME;EMCOR Group;US29084Q1004;Action;Industrials
+EMEIS.PA;Emeis;FR001400NLM4;Action;Healthcare
+EMR;Emerson Electric Co.;US2910111044;Action;Industrials
+EN.PA;Bouygues;FR0000120503;Action;Industrials
+ENB.TO;Enbridge;CA29250N1050;Action;Energy
+ENGI.PA;Engie;FR0010208488;Action;Utilities
+ENR.DE;Siemens Energy;DE000ENER6Y0;Action;Industrials
+ENX.PA;Euronext;NL0006294274;Action;Financial Services
+EOAN.DE;E.ON;DE000ENAG999;Action;Utilities
+EOG;EOG Resources;US26875P1012;Action;Energy
+EPEA.PA;iShares € Short Term Swap PEA ETF;IE000I4R3252;ETF;
+EQIX;Equinix;US29444U7000;Action;Real Estate
+EQS.PA;Equasens;FR0012882389;Action;Healthcare
+EQT;EQT;US26884L1098;Action;Energy
+ERA.PA;Eramet;FR0000131757;Action;Basic Materials
+ERF.PA;Eurofins Scientific;FR0014000MR3;Action;Healthcare
+ERIC;Ericsson;US2948216088;Action;Technology
+ERIE;Erie Indemnity Company;US29530P1021;Action;Financial Services
+ES;Eversource Energy;US30040W1080;Action;Utilities
+ESE.PA;BNP Paribas Easy S&P 500;FR0011550185;ETF;
+ESS;Essex Property Trust;US2971781057;Action;Real Estate
+ETL.PA;Eutelsat;FR0010221234;Action;Communication Services
+ETN;Eaton Corp.;IE00B8KQN827;Action;Industrials
+ETR;Entergy;US29364G1031;Action;Utilities
+EUN2.DE;iShares Core EURO STOXX 50 EUR (Dist);IE0008471009;ETF;
+EUNL.DE;iShares Core MSCI World USD (Acc);IE00B4L5Y983;ETF;
+EVD.DE;CTS Eventim;DE0005470306;Action;Communication Services
+EVK.DE;Evonik Industries;DE000EVNK013;Action;Basic Materials
+EVRG;Evergy;US30034W1062;Action;Utilities
+EW;Edwards Lifesciences;US28176E1082;Action;Healthcare
+EXA.PA;Exail Technologies;FR0000062671;Action;Industrials
+EXC;Exelon;US30161N1019;Action;Utilities
+EXE;Expand Energy;US1651671646;Action;Energy
+EXENS.PA;Exosens;FR001400Q9V2;Action;Industrials
+EXPD;Expeditors International of Washington;US3021301094;Action;Industrials
+EXPE;Expedia Group;US30212P3038;Action;Consumer Cyclical
+EXR;Extra Space Storage;US30225T1025;Action;Real Estate
+EXS1.DE;iShares Core DAX (DE);DE0005933931;ETF;
+EXSA.DE;iShares STOXX Europe 600 (DE) EUR (Dist);DE0002635307;ETF;
+F;Ford Motor Company;US3453708600;Action;Consumer Cyclical
+FANG;Diamondback Energy;US25278X1090;Action;Energy
+FAST;Fastenal Company;US3119001044;Action;Industrials
+FCX;Freeport-McMoRan;US35671D8570;Action;Basic Materials
+FDJU.PA;FDJ United (Française des Jeux);FR0013451333;Action;Consumer Cyclical
+FDS;FactSet Research Systems;US3030751057;Action;Financial Services
+FDX;FedEx;US31428X1063;Action;Industrials
+FDXF;FedEx Freight Holding Company;US3143521058;Action;Industrials
+FE;FirstEnergy Corp.;US3379321074;Action;Utilities
+FERG;Ferguson;US31488V1070;Action;Industrials
+FFIV;F5;US3156161024;Action;Technology
+FGA.PA;Figeac Aéro;FR0011665280;Action;Industrials
+FGR.PA;Eiffage;FR0000130452;Action;Industrials
+FICO;Fair Isaac;US3032501047;Action;Technology
+FIE.DE;Fielmann;DE0005772206;Action;Consumer Cyclical
+FII.PA;Lisi;FR0000050353;Action;Industrials
+FIS;Fidelity National Information Services;US31620M1062;Action;Financial Services
+FISV;Fiserv;US3377381088;Action;Financial Services
+FITB;Fifth Third Bancorp;US3167731005;Action;Financial Services
+FIX;Comfort Systems USA;US1999081045;Action;Industrials
+FLEX;Flex;SG9999000020;Action;Technology
+FME.DE;Fresenius Medical Care;DE0005785802;Action;Healthcare
+FNAC.PA;Fnac Darty;FR0011476928;Action;Consumer Cyclical
+FNTN.DE;freenet;DE000A0Z2ZZ5;Action;Communication Services
+FNV.TO;Franco-Nevada;CA3518581051;Action;Basic Materials
+FOX;Fox;US35137L2043;Action;Communication Services
+FOXA;Fox Corporation Class A;US35137L1052;Action;Communication Services
+FPE3.DE;Fuchs;DE000A3E5D64;Action;Basic Materials
+FR.PA;Valeo;FR0013176526;Action;Consumer Cyclical
+FRA.DE;Fraport;DE0005773303;Action;Industrials
+FRE.DE;Fresenius;DE000FRE5EN2;Action;Healthcare
+FRT;Federal Realty Investment Trust;US3137451015;Action;Real Estate
+FRVIA.PA;Forvia;FR0000121147;Action;Consumer Cyclical
+FSLR;First Solar;US3364331070;Action;Technology
+FTK.DE;flatexDEGIRO;DE000FTG1111;Action;Financial Services
+FTNT;Fortinet;US34959E1091;Action;Technology
+FTS.TO;Fortis;CA3495531079;Action;Utilities
+FTV;Fortive;US34959J1088;Action;Industrials
+G1A.DE;GEA Group;DE0006602006;Action;Industrials
+G24.DE;Scout24;DE000A12DM80;Action;Communication Services
+GAM.PA;Gaumont;FR0000034894;Action;Communication Services
+GBF.DE;Bilfinger;DE0005909006;Action;Industrials
+GD;General Dynamics;US3695501086;Action;Industrials
+GDDY;GoDaddy;US3802371076;Action;Technology
+GDS.PA;Ramsay Générale de Santé;FR0000044471;Action;Healthcare
+GE;GE Aerospace;US3696043013;Action;Industrials
+GEHC;GE HealthCare Technologies;US36266G1076;Action;Healthcare
+GEN;Gen Digital;US6687711084;Action;Technology
+GET.PA;Getlink;FR0010533075;Action;Industrials
+GEV;GE Vernova;US36828A1016;Action;Industrials
+GFC.PA;Gecina;FR0010040865;Action;Real Estate
+GILD;Gilead Sciences;US3755581036;Action;Healthcare
+GIS;General Mills;US3703341046;Action;Consumer Defensive
+GL;Globe Life;US37959E1029;Action;Financial Services
+GLD;SPDR Gold Shares;US78463V1070;ETF;
+GLE.PA;Société Générale;FR0000130809;Action;Financial Services
+GLO.PA;GL Events;FR0000066672;Action;Industrials
+GLW;Corning;US2193501051;Action;Technology
+GM;General Motors Company;US37045V1008;Action;Consumer Cyclical
+GME;GameStop Corp.;US36467W1099;Action;Consumer Cyclical
+GNRC;Generac Holdings;US3687361044;Action;Industrials
+GOOG;Alphabet C (Google);US02079K1079;Action;Communication Services
+GOOGL;Alphabet A (Google);US02079K3059;Action;Communication Services
+GPC;Genuine Parts Company;US3724601055;Action;Consumer Cyclical
+GPEA.PA;Amundi PEA Global (MSCI ACWI) Acc;FR0014017NX3;ETF;
+GPN;Global Payments;US37940X1028;Action;Financial Services
+GRAB;Grab Holdings;KYG4124C1096;Action;Industrials
+GRMN;Garmin;CH0114405324;Action;Technology
+GS;Goldman Sachs;US38141G1040;Action;Financial Services
+GSK.L;GSK;GB00BN7SWP63;Action;Healthcare
+GTT.PA;GTT (Gaztransport & Technigaz);FR0011726835;Action;Energy
+GWW;W.W. Grainger;US3848021040;Action;Industrials
+HAG.DE;Hensoldt;DE000HAG0005;Action;Industrials
+HAL;Halliburton Company;US4062161017;Action;Energy
+HAS;Hasbro;US4180561072;Action;Consumer Cyclical
+HBAN;Huntington Bancshares Incorporated;US4461501045;Action;Financial Services
+HCA;HCA Healthcare;US40412C1018;Action;Healthcare
+HD;Home Depot;US4370761029;Action;Consumer Cyclical
+HDB;HDFC Bank;US40415F1012;Action;Financial Services
+HEI.DE;Heidelberg Materials;DE0006047004;Action;Basic Materials
+HEN.DE;Henkel (ordinaire);DE0006048408;Action;Consumer Defensive
+HEN3.DE;Henkel (préférence);DE0006048432;Action;Consumer Defensive
+HIG;The Hartford Financial Services Group;US4165151048;Action;Financial Services
+HII;Huntington Ingalls Industries;US4464131063;Action;Industrials
+HIMS;Hims & Hers Health;US4330001060;Action;Healthcare
+HLAG.DE;Hapag-Lloyd;DE000HLAG475;Action;Industrials
+HLE.DE;HELLA;DE000A13SX22;Action;Consumer Cyclical
+HLT;Hilton Worldwide Holdings;US43300A2033;Action;Consumer Cyclical
+HNR1.DE;Hannover Re;DE0008402215;Action;Financial Services
+HO.PA;Thales;FR0000121329;Action;Industrials
+HON;Honeywell;US4385162056;Action;Industrials
+HONA;Honeywell Aerospace;US43849R1059;Action;Industrials
+HOOD;Robinhood Markets;US7707001027;Action;Financial Services
+HOT.DE;HOCHTIEF;DE0006070006;Action;Industrials
+HPE;Hewlett Packard Enterprise Co.;US42824C1099;Action;Technology
+HPQ;HP;US40434L1052;Action;Technology
+HRL;Hormel Foods;US4404521001;Action;Consumer Defensive
+HSBA.L;HSBC Holdings;GB0005405286;Action;Financial Services
+HSIC;Henry Schein;US8064071025;Action;Healthcare
+HST;Host Hotels & Resorts;US44107P1049;Action;Real Estate
+HSY;The Hershey Company;US4278661081;Action;Consumer Defensive
+HUBB;Hubbell Incorporated;US4435106079;Action;Industrials
+HUBS;HubSpot;US4435731009;Action;Technology
+HUM;Humana;US4448591028;Action;Healthcare
+HUT;Hut 8;US44812J1043;Action;Technology
+HWM;Howmet Aerospace;US4432011082;Action;Industrials
+IAU;iShares Gold Trust;US4642852044;ETF;
+IBCI.DE;iShares Euro Inflation Linked Govt Bond;IE00B0M62X26;ETF;
+IBCZ.DE;iShares Edge MSCI World Multifactor USD (Acc);IE00BZ0PKT83;ETF;
+IBKR;Interactive Brokers Group A;US45841N1072;Action;Financial Services
+IBM;IBM;US4592001014;Action;Technology
+IBN;ICICI Bank;US45104G1040;Action;Financial Services
+ICAD.PA;Icade;FR0000035081;Action;Real Estate
+ICE;Intercontinental Exchange;US45866F1049;Action;Financial Services
+IDIP.PA;IDI;FR0000051393;Action;Financial Services
+IDL.PA;ID Logistics Group;FR0010929125;Action;Industrials
+IDXX;IDEXX Laboratories;US45168D1046;Action;Healthcare
+IEX;IDEX;US45167R1041;Action;Industrials
+IFF;International Flavors & Fragrances;US4595061015;Action;Basic Materials
+IFX.DE;Infineon Technologies;DE0006231004;Action;Technology
+III.L;3i Group;GB00B1YW4409;Action;Financial Services
+ILMN;Illumina;US4523271090;Action;Healthcare
+IMO.TO;Imperial Oil;CA4530384086;Action;Energy
+INCY;Incyte;US45337C1027;Action;Healthcare
+INTC;Intel;US4581401001;Action;Technology
+INTU;Intuit;US4612021034;Action;Technology
+INVH;Invitation Homes;US46187W1071;Action;Real Estate
+IONQ;IonQ;US46222L1089;Action;Technology
+IOS.DE;IONOS Group;DE000A3E00M1;Action;Technology
+IP;International Paper Company;US4601461035;Action;Basic Materials
+IPN.PA;Ipsen;FR0010259150;Action;Healthcare
+IPS.PA;Ipsos;FR0000073298;Action;Industrials
+IQQH.DE;iShares Global Clean Energy USD (Dist);IE00B1XNHC34;ETF;
+IQQW.DE;iShares MSCI World USD (Dist);IE00B0M62Q58;ETF;
+IQV;IQVIA Holdings;US46266C1053;Action;Healthcare
+IR;Ingersoll Rand;US45687V1061;Action;Industrials
+IREN;IREN;AU0000185993;Action;Technology
+IRM;Iron Mountain Incorporated;US46284V1017;Action;Real Estate
+IS3N.DE;iShares Core MSCI EM IMI USD (Acc);IE00BKM4GZ66;ETF;
+IS3Q.DE;iShares Edge MSCI World Quality Factor USD (Acc);IE00BP3QZ601;ETF;
+IS3S.DE;iShares Edge MSCI World Value Factor USD (Acc);IE00BP3QZB59;ETF;
+ISRG;Intuitive Surgical;US46120E6023;Action;Healthcare
+IT;Gartner;US3666511072;Action;Technology
+ITP.PA;Interparfums;FR0004024222;Action;Consumer Defensive
+ITW;Illinois Tool Works;US4523081093;Action;Industrials
+IUSN.DE;iShares MSCI World Small Cap USD (Acc);IE00BF4RFH31;ETF;
+IUSQ.DE;iShares MSCI ACWI USD (Acc);IE00B6R52259;ETF;
+IVV;iShares Core S&P 500 ETF;US4642872000;ETF;
+IVZ;Invesco;BMG491BT1088;Action;Financial Services
+IWDS.PA;iShares MSCI World Swap USD Accu;IE000F9IDGB5;ETF;
+IWM;iShares Russell 2000 ETF;US4642876555;ETF;
+J;Jacobs Solutions;US46982L1089;Action;Industrials
+JBHT;J.B. Hunt Transport Services;US4456581077;Action;Industrials
+JBL;Jabil;US4663131039;Action;Technology
+JCI;Johnson Controls International;IE00BY7QL619;Action;Industrials
+JCQ.PA;Jacquet Metals;FR0000033904;Action;Basic Materials
+JD;JD.com A;US47215P1066;Action;Consumer Cyclical
+JEN.DE;Jenoptik;DE000A2NB601;Action;Technology
+JEPI;JPMorgan Equity Premium Income ETF;US46641Q3323;ETF;
+JEPQ;JPMorgan Nasdaq Equity Premium Income ETF;US46654Q2030;ETF;
+JKHY;Jack Henry & Associates;US4262811015;Action;Technology
+JNJ;Johnson & Johnson;US4781601046;Action;Healthcare
+JOBY;Joby Aviation;KYG651631007;Action;Industrials
+JPM;JPMorgan Chase;US46625H1005;Action;Financial Services
+JUN3.DE;Jungheinrich;DE0006219934;Action;Industrials
+KBX.DE;Knorr-Bremse;DE000KBX1006;Action;Industrials
+KDP;Keurig Dr Pepper;US49271V1008;Action;Consumer Defensive
+KER.PA;Kering;FR0000121485;Action;Consumer Cyclical
+KEY;KeyCorp;US4932671088;Action;Financial Services
+KEYS;Keysight Technologies;US49338L1035;Action;Technology
+KGX.DE;Kion Group;DE000KGX8881;Action;Industrials
+KHC;Kraft Heinz Company;US5007541064;Action;Consumer Defensive
+KIM;Kimco Realty;US49446R1095;Action;Real Estate
+KKR;KKR & Co.;US48251W1045;Action;Financial Services
+KLAC;KLA;US4824801009;Action;Technology
+KMB;Kimberly-Clark;US4943681035;Action;Consumer Defensive
+KMI;Kinder Morgan P;US49456B1017;Action;Energy
+KO;Coca-Cola;US1912161007;Action;Consumer Defensive
+KOF.PA;Kaufman & Broad;FR0004007813;Action;Consumer Cyclical
+KR;The Kroger Co.;US5010441013;Action;Consumer Defensive
+KRN.DE;Krones;DE0006335003;Action;Industrials
+KWS.DE;KWS SAAT;DE0007074007;Action;Consumer Defensive
+L;Loews;US5404241086;Action;Financial Services
+LCID;Lucid Group;US5494982029;Action;Consumer Cyclical
+LDOS;Leidos Holdings;US5253271028;Action;Industrials
+LEG.DE;LEG Immobilien;DE000LEG1110;Action;Real Estate
+LEN;Lennar;US5260571048;Action;Consumer Cyclical
+LEU;Centrus Energy Corp.;US15643U1043;Action;Energy
+LH;Labcorp Holdings;US5049221055;Action;Healthcare
+LHA.DE;Deutsche Lufthansa;DE0008232125;Action;Industrials
+LHX;L3Harris Technologies;US5024311095;Action;Industrials
+LI;Li Auto;US50202M1027;Action;Consumer Cyclical
+LI.PA;Klépierre;FR0000121964;Action;Real Estate
+LII;Lennox International;US5261071071;Action;Industrials
+LIN;Linde;IE000S9YS762;Action;Basic Materials
+LITE;Lumentum Holdings;US55024U1097;Action;Technology
+LLOY.L;Lloyds Banking Group;GB0008706128;Action;Financial Services
+LLY;Eli Lilly;US5324571083;Action;Healthcare
+LMT;Lockheed Martin;US5398301094;Action;Industrials
+LNG;Cheniere Energy;US16411R2085;Action;Energy
+LNT;Alliant Energy;US0188021085;Action;Utilities
+LOUP.PA;LDC;FR001400SF56;Action;Consumer Defensive
+LOW;Lowe's Companies;US5486611073;Action;Consumer Cyclical
+LR.PA;Legrand;FR0010307819;Action;Industrials
+LRCX;Lam Research;US5128071082;Action;Technology
+LSEG.L;London Stock Exchange Group;GB00B0SWJX34;Action;Financial Services
+LSS.PA;Lectra;FR0000065484;Action;Technology
+LULU;Lululemon Athletica;US5500211090;Action;Consumer Cyclical
+LUNR;Intuitive Machines;US46125A1007;Action;Industrials
+LUV;Southwest Airlines Co.;US8447411088;Action;Industrials
+LVS;Las Vegas Sands Corp.;US5178341070;Action;Consumer Cyclical
+LYB;LyondellBasell Industries NV;NL0009434992;Action;Basic Materials
+LYFT;Lyft;US55087P1049;Action;Industrials
+LYV;Live Nation Entertainment;US5380341090;Action;Communication Services
+MA;Mastercard;US57636Q1040;Action;Financial Services
+MAA;Mid-America Apartment Communities;US59522J1034;Action;Real Estate
+MAR;Marriott International A;US5719032022;Action;Consumer Cyclical
+MARA;MARA Holdings;US5657881067;Action;Financial Services
+MAS;Masco;US5745991068;Action;Industrials
+MBG.DE;Mercedes-Benz;DE0007100000;Action;Consumer Cyclical
+MBLY;Mobileye Global;US60741F1049;Action;Consumer Cyclical
+MC.PA;LVMH;FR0000121014;Action;Consumer Cyclical
+MCD;McDonald’s;US5801351017;Action;Consumer Cyclical
+MCHP;Microchip Technology Incorporated;US5950171042;Action;Technology
+MCK;McKesson;US58155Q1031;Action;Healthcare
+MCO;Moody's;US6153691059;Action;Financial Services
+MDLZ;Mondelez International;US6092071058;Action;Consumer Defensive
+MDT;Medtronic;IE00BTN1Y115;Action;Healthcare
+MELI;MercadoLibre;US58733R1023;Action;Consumer Cyclical
+MERY.PA;Mercialys;FR0010241638;Action;Real Estate
+MET;MetLife;US59156R1086;Action;Financial Services
+META;Meta Platforms (Facebook);US30303M1027;Action;Communication Services
+MF.PA;Wendel;FR0000121204;Action;Financial Services
+MFC.TO;Manulife Financial;CA56501R1064;Action;Financial Services
+MGM;MGM Resorts International;US5529531015;Action;Consumer Cyclical
+MKC;McCormick & Company, Incorporated;US5797802064;Action;Consumer Defensive
+ML.PA;Michelin;FR001400AJ45;Action;Consumer Cyclical
+MLM;Martin Marietta Materials;US5732841060;Action;Basic Materials
+MLUX.PA;Amundi PEA Luxe Monde Acc;FR001400S9V0;ETF;
+MMB.PA;Lagardere;FR0000130213;Action;Consumer Cyclical
+MMM;3M Company;US88579Y1010;Action;Industrials
+MMT.PA;Métropole Télévision (M6);FR0000053225;Action;Communication Services
+MNST;Monster Beverage;US61174X1090;Action;Consumer Defensive
+MO;Altria Group;US02209S1033;Action;Consumer Defensive
+MP;MP Materials Corp.;US5533681012;Action;Basic Materials
+MPC;Marathon Petroleum;US56585A1025;Action;Energy
+MPEA.PA;iShares MSCI Emerging Markets Swap PEA EUR (Acc);IE000K49GS28;ETF;
+MPWR;Monolithic Power Systems;US6098391054;Action;Technology
+MRK;Merck & Co;US58933Y1055;Action;Healthcare
+MRK.DE;Merck KGaA;DE0006599905;Action;Healthcare
+MRN.PA;Mersen;FR0000039620;Action;Industrials
+MRNA;Moderna;US60770K1079;Action;Healthcare
+MRSH;Marsh;US5717481023;Action;Financial Services
+MRVL;Marvell Technology;US5738741041;Action;Technology
+MS;Morgan Stanley;US6174464486;Action;Financial Services
+MSCI;MSCI;US55354G1004;Action;Financial Services
+MSFT;Microsoft;US5949181045;Action;Technology
+MSI;Motorola Solutions;US6200763075;Action;Technology
+MSTR;Strategy (MicroStrategy);US5949724083;Action;Technology
+MTB;M&T Bank;US55261F1049;Action;Financial Services
+MTD;Mettler-Toledo International;US5926881054;Action;Healthcare
+MTU.PA;Manitou BF;FR0000038606;Action;Industrials
+MTX.DE;MTU Aero Engines;DE000A0D9PT0;Action;Industrials
+MU;Micron Technology;US5951121038;Action;Technology
+MUV2.DE;Munich Re (Münchener Rück);DE0008430026;Action;Financial Services
+NA.TO;Banque Nationale du Canada;CA6330671034;Action;Financial Services
+NANO.PA;Nanobiotix;FR0011341205;Action;Healthcare
+NBIS;Nebius Group;NL0009805522;Action;Technology
+NCLH;Norwegian Cruise Line Holdings;BMG667211046;Action;Consumer Cyclical
+NDA.DE;Aurubis;DE0006766504;Action;Basic Materials
+NDAQ;Nasdaq;US6311031081;Action;Financial Services
+NDSN;Nordson;US6556631025;Action;Industrials
+NDX1.DE;Nordex;DE000A0D6554;Action;Industrials
+NEE;NextEra Energy;US65339F1012;Action;Utilities
+NEM;Newmont;US6516391066;Action;Basic Materials
+NEM.DE;Nemetschek;DE0006452907;Action;Technology
+NET;Cloudflare;US18915M1071;Action;Technology
+NEX.PA;Nexans;FR0000044448;Action;Industrials
+NFLX;Netflix;US64110L1061;Action;Communication Services
+NG.L;National Grid;GB00BDR05C01;Action;Utilities
+NI;NiSource;US65473P1057;Action;Utilities
+NIO;NIO;US62914V1061;Action;Consumer Cyclical
+NK.PA;Imerys;FR0000120859;Action;Basic Materials
+NKE;Nike;US6541061031;Action;Consumer Cyclical
+NOC;Northrop Grumman Corp.;US6668071029;Action;Industrials
+NOK;Nokia;US6549022043;Action;Technology
+NOW;ServiceNow;US81762P1021;Action;Technology
+NPEA.PA;iShares NASDAQ 100 Swap PEA EUR (Acc);IE0007W9DKR4;ETF;
+NRG;NRG Energy;US6293775085;Action;Utilities
+NRG.PA;NRJ Group;FR0000121691;Action;Communication Services
+NSC;Norfolk Southern;US6558441084;Action;Industrials
+NTAP;NetApp;US64110D1046;Action;Technology
+NTES;Netease;US64110W1027;Action;Communication Services
+NTR.TO;Nutrien;CA67077M1086;Action;Basic Materials
+NTRS;Northern Trust;US6658591044;Action;Financial Services
+NU;Nu Holdings;KYG6683N1034;Action;Financial Services
+NUE;Nucor;US6703461052;Action;Basic Materials
+NVDA;NVIDIA;US67066G1040;Action;Technology
+NVO;Novo Nordisk;US6701002056;Action;Healthcare
+NVR;NVR;US62944T1051;Action;Consumer Cyclical
+NVS;Novartis;US66987V1098;Action;Healthcare
+NVTS;Navitas Semiconductor;US63942X1063;Action;Technology
+NWG.L;NatWest Group;GB00BM8PJY71;Action;Financial Services
+NWS;News Corp B;US65249B2088;Action;Communication Services
+NWSA;News Corp A;US65249B1098;Action;Communication Services
+NXPI;NXP Semiconductors NV;NL0009538784;Action;Technology
+O;Realty Income;US7561091049;Action;Real Estate
+OBLI.PA;Amundi PEA Obligations d’État Euro;FR0013346681;ETF;
+ODET.PA;Financiere de l'Odet;FR0000062234;Action;Financial Services
+ODFL;Old Dominion Freight Line;US6795801009;Action;Industrials
+OKE;ONEOK;US30609A1097;Action;Energy
+OKLO;Oklo;US02156V1098;Action;Utilities
+OKTA;Okta A;US6792951054;Action;Technology
+OMC;Omnicom Group;US6819191064;Action;Communication Services
+ON;ON Semiconductor;US6821891057;Action;Technology
+ONON;On Holding;CH1134540470;Action;Consumer Cyclical
+OPM.PA;Opmobility;FR0000124570;Action;Consumer Cyclical
+OR.PA;L’Oréal;FR0000120321;Action;Consumer Defensive
+ORA.PA;Orange;FR0000133308;Action;Communication Services
+ORCL;Oracle;US68389X1054;Action;Technology
+ORLY;O'Reilly Automotive;US67103H1077;Action;Consumer Cyclical
+OTIS;Otis Worldwide;US68902V1070;Action;Industrials
+OVH.PA;OVHcloud;FR0014005HJ9;Action;Technology
+OXY;Occidental Petroleum;US6745991058;Action;Energy
+P;Everpure;US74624M1027;Action;Technology
+P500H.PA;Amundi PEA S&P 500 Daily Hedged EUR;FR0013412293;ETF;
+P911.DE;Porsche AG;DE000PAG9113;Action;Consumer Cyclical
+PAASI.PA;Amundi PEA MSCI Emerging Asia;FR0013412012;ETF;
+PAEEM.PA;Amundi PEA MSCI Emerging Markets;FR0013412020;ETF;
+PAEJ.PA;Amundi PEA Asie Pacifique hors Japon;FR0011869312;ETF;
+PAH3.DE;Porsche Automobil Holding;DE000PAH0038;Action;Consumer Cyclical
+PALAT.PA;Amundi PEA MSCI EM Latin America;FR0013412004;ETF;
+PANW;Palo Alto Networks;US6974351057;Action;Technology
+PANX.PA;Amundi PEA US Tech Screened Acc;FR0013412269;ETF;
+PATH;UiPath A;US90364P1057;Action;Technology
+PAYX;Paychex;US7043261079;Action;Industrials
+PBR;Petrobras;US71654V4086;Action;Energy
+PCAR;PACCAR;US6937181088;Action;Industrials
+PCEU.PA;Amundi PEA MSCI Europe;FR0013412038;ETF;
+PCG;PG&E;US69331C1080;Action;Utilities
+PDD;PDD Holdings;US7223041028;Action;Consumer Cyclical
+PDJE.PA;Amundi PEA Dow Jones Industrial Average;FR0011869270;ETF;
+PE500.PA;Amundi PEA S&P 500 EUR;FR0013412285;ETF;
+PEG;Public Service Enterprise Group;US7445731067;Action;Utilities
+PEMS.PA;Amundi PEA Emergent (MSCI Emerging) ESG Transition S Acc;FR001400ZGO4;ETF;
+PEP;PepsiCo;US7134481081;Action;Consumer Defensive
+PFE;Pfizer;US7170811035;Action;Healthcare
+PFG;Principal Financial Group;US74251V1026;Action;Financial Services
+PG;Procter & Gamble;US7427181091;Action;Consumer Defensive
+PGR;Progressive;US7433151039;Action;Financial Services
+PH;Parker-Hannifin;US7010941042;Action;Industrials
+PHM;PulteGroup;US7458671010;Action;Consumer Cyclical
+PINR.PA;Amundi PEA Inde (MSCI India);FR0011869320;ETF;
+PINS;Pinterest;US72352L1061;Action;Communication Services
+PKG;Packaging Corporation of America;US6951561090;Action;Basic Materials
+PLD;Prologis;US74340W1036;Action;Real Estate
+PLTR;Palantir Technologies;US69608A1088;Action;Technology
+PLUG;Plug Power;US72919P2020;Action;Industrials
+PLX.PA;Pluxee NV;NL0015001W49;Action;Technology
+PM;Philip Morris International;US7181721090;Action;Consumer Defensive
+PMEH.PA;Amundi PEA Immobilier Europe;FR0011869304;ETF;
+PNAS.PA;Amundi PEA Nasdaq-100 S Acc;FR001400ZGR7;ETF;
+PNC;The PNC Financial Services Group;US6934751057;Action;Financial Services
+PNR;Pentair;IE00BLS09M33;Action;Industrials
+PNW;Pinnacle West Capital Corp;US7234841010;Action;Utilities
+PODD;Insulet;US45784P1012;Action;Healthcare
+PPG;PPG Industries;US6935061076;Action;Basic Materials
+PPL;PPL;US69351T1060;Action;Utilities
+PRU;Prudential Financial;US7443201022;Action;Financial Services
+PRU.L;Prudential;GB0007099541;Action;Financial Services
+PSA;Public Storage;US74460D1090;Action;Real Estate
+PSP5.PA;Amundi PEA S&P 500;FR0011871128;ETF;
+PSPS.PA;Amundi PEA S&P 500 Screened S Acc;FR001400ZGS5;ETF;
+PSX;Phillips 66;US7185461040;Action;Energy
+PTC;PTC;US69370C1009;Action;Technology
+PTPXE.PA;Amundi PEA Japan Topix EUR;FR0013411980;ETF;
+PTPXH.PA;Amundi PEA Japan Topix Daily Hedged EUR;FR0013411998;ETF;
+PUB.PA;Publicis Groupe;FR0000130577;Action;Communication Services
+PUM.DE;PUMA;DE0006969603;Action;Consumer Cyclical
+PUST.PA;Amundi PEA Nasdaq-100;FR0011871110;ETF;
+PWR;Quanta Services;US74762E1029;Action;Industrials
+PYPL;PayPal Holdings;US70450Y1038;Action;Financial Services
+Q;Qnity Electronics;US74743L1008;Action;Technology
+QBTS;D-Wave Quantum;US26740W1099;Action;Technology
+QCOM;QUALCOMM Incorporated;US7475251036;Action;Technology
+QDT.PA;Quadient;FR0000120560;Action;Technology
+QQQ;Invesco QQQ Nasdaq 100;US46090E1038;ETF;
+QSR.TO;Restaurant Brands International;CA76131D1033;Action;Consumer Cyclical
+R3NK.DE;RENK Group;DE000RENK730;Action;Industrials
+RAA.DE;RATIONAL;DE0007010803;Action;Industrials
+RACE;Ferrari;NL0011585146;Action;Consumer Cyclical
+RBLX;Roblox;US7710491033;Action;Communication Services
+RCAT;Red Cat Holdings;US75644T1007;Action;Technology
+RCI-B.TO;Rogers Communications B;CA7751092007;Action;Communication Services
+RCL;Royal Caribbean Group;LR0008862868;Action;Consumer Cyclical
+RCO.PA;Rémy Cointreau;FR0000130395;Action;Consumer Defensive
+RDDT;Reddit;US75734B1008;Action;Communication Services
+RDW;Redwire;US75776W1036;Action;Industrials
+REG;Regency Centers;US7588491032;Action;Real Estate
+REGN;Regeneron Pharmaceuticals;US75886F1075;Action;Healthcare
+RF;Regions Financial;US7591EP1005;Action;Financial Services
+RF.PA;Eurazeo;FR0000121121;Action;Financial Services
+RGTI;Rigetti Computing;US76655K1034;Action;Technology
+RHM.DE;Rheinmetall;DE0007030009;Action;Industrials
+RI.PA;Pernod Ricard;FR0000120693;Action;Consumer Defensive
+RIO.L;Rio Tinto;GB0007188757;Action;Basic Materials
+RIOT;Riot Platforms;US7672921050;Action;Technology
+RIVN;Rivian Automotive;US76954A1034;Action;Consumer Cyclical
+RJF;Raymond James Financial;US7547301090;Action;Financial Services
+RKLB;Rocket Lab USA;US7731211089;Action;Industrials
+RKT;Rocket Companies;US77311W1018;Action;Financial Services
+RKT.L;Reckitt Benckiser Group;GB00B24CGK77;Action;Consumer Defensive
+RL;Ralph Lauren Corporation Class A;US7512121010;Action;Consumer Cyclical
+RMD;ResMed;US7611521078;Action;Healthcare
+RMS.PA;Hermès International;FR0000052292;Action;Consumer Cyclical
+RNO.PA;Renault;FR0000131906;Action;Consumer Cyclical
+ROIV;Roivant Sciences;BMG762791017;Action;Healthcare
+ROK;Rockwell Automation;US7739031091;Action;Industrials
+ROL;Rollins;US7757111049;Action;Industrials
+ROP;Roper Technologies;US7766961061;Action;Technology
+ROST;Ross Stores;US7782961038;Action;Consumer Cyclical
+RR.L;Rolls-Royce Holdings;GB00B63H8491;Action;Industrials
+RSG;Republic Services;US7607591002;Action;Industrials
+RTX;RTX;US75513E1010;Action;Industrials
+RUI.PA;Rubis;FR0013269123;Action;Energy
+RVTY;Revvity;US7140461093;Action;Healthcare
+RWE.DE;RWE;DE0007037129;Action;Utilities
+RXL.PA;Rexel;FR0010451203;Action;Industrials
+RXRX;Recursion Pharmaceuticals;US75629V1044;Action;Healthcare
+RY.TO;Royal Bank of Canada;CA7800871021;Action;Financial Services
+S92.DE;SMA Solar Technology;DE000A0DJ6J9;Action;Industrials
+SAF.PA;Safran;FR0000073272;Action;Industrials
+SAN;Banco Santander;US05964H1059;Action;Financial Services
+SAN.PA;Sanofi;FR0000120578;Action;Healthcare
+SAP.DE;SAP;DE0007164600;Action;Technology
+SAX.DE;Ströer;DE0007493991;Action;Communication Services
+SBAC;SBA Communications;US78410G1040;Action;Real Estate
+SBUX;Starbucks;US8552441094;Action;Consumer Cyclical
+SCHD;Schwab U.S. Dividend Equity ETF;US8085247976;ETF;
+SCHW;The Charles Schwab;US8085131055;Action;Financial Services
+SCR.PA;SCOR;FR0010411983;Action;Financial Services
+SDF.DE;K+S;DE000KSAG888;Action;Basic Materials
+SE;Sea;US81141R1005;Action;Communication Services
+SESG.PA;Ses;LU0088087324;Action;Communication Services
+SGO.PA;Saint-Gobain;FR0000125007;Action;Industrials
+SHA0.DE;Schaeffler;DE000SHA0100;Action;Consumer Cyclical
+SHEL.L;Shell;GB00BP6MXD84;Action;Energy
+SHL.DE;Siemens Healthineers;DE000SHL1006;Action;Healthcare
+SHOP;Shopify;CA82509L1076;Action;Technology
+SHW;Sherwin-Williams;US8243481061;Action;Basic Materials
+SIE.DE;Siemens;DE0007236101;Action;Industrials
+SIX2.DE;Sixt;DE0007231326;Action;Industrials
+SJM;J.M. Smucker Company;US8326964058;Action;Consumer Defensive
+SK.PA;Groupe SEB;FR0000121709;Action;Consumer Cyclical
+SKYD;Skydance;US69932A2042;Action;Communication Services
+SLB;SLB;AN8068571086;Action;Energy
+SLF.TO;Sun Life Financial;CA8667961053;Action;Financial Services
+SMCI;Super Micro Computer;US86800U1043;Action;Technology
+SMCP.PA;SMCP;FR0013214145;Action;Consumer Cyclical
+SMH;VanEck Semiconductor ETF;US92189F6768;ETF;
+SMR;NuScale Power;US67079K1007;Action;Industrials
+SN;SharkNinja;KYG8068L1086;Action;Consumer Cyclical
+SNA;Snap-on Incorporated;US8330341012;Action;Industrials
+SNAP;Snap;US83304A1060;Action;Communication Services
+SNDK;SanDisk;US80004C2008;Action;Technology
+SNOW;Snowflake;US8334451098;Action;Technology
+SNPS;Synopsys;US8716071076;Action;Technology
+SO;Southern Company;US8425871071;Action;Utilities
+SOFI;SoFi Technologies;US83406F1021;Action;Financial Services
+SOI.PA;Soitec;FR0013227113;Action;Technology
+SOLV;Solventum;US83444M1018;Action;Healthcare
+SONY;Sony Group;US8356993076;Action;Consumer Cyclical
+SOP.PA;Sopra Steria Group;FR0000050809;Action;Technology
+SOUN;SoundHound AI;US8361001071;Action;Technology
+SOXX;iShares Semiconductor ETF;US4642875235;ETF;
+SPEA.PA;iShares S&P 500 Swap PEA EUR (Acc);IE000DQLYVB9;ETF;
+SPG;Simon Property Group;US8288061091;Action;Real Estate
+SPGI;S&P Global;US78409V1044;Action;Financial Services
+SPIE.PA;SPIE;FR0012757854;Action;Industrials
+SPOT;Spotify Technology;LU1778762911;Action;Communication Services
+SPY;SPDR S&P 500;US78462F1030;ETF;
+SPYI.DE;SPDR MSCI ACWI IMI;IE00B3YLTY66;ETF;
+SPYY.DE;SPDR MSCI ACWI UCITS ETF;IE00B44Z5B48;ETF;
+SRE;Sempra Energy;US8168511090;Action;Utilities
+SRT3.DE;Sartorius;DE0007165631;Action;Healthcare
+STE;STERIS;IE00BFY8C754;Action;Healthcare
+STLAP.PA;Stellantis;NL00150001Q9;Action;Consumer Cyclical
+STLD;Steel Dynamics;US8581191009;Action;Basic Materials
+STMPA.PA;STMicroelectronics;NL0000226223;Action;Technology
+STT;State Street;US8574771031;Action;Financial Services
+STX;Seagate Technology Holdings;IE00BKVD2N49;Action;Technology
+STZ;Constellation Brands;US21036P1084;Action;Consumer Defensive
+SU.PA;Schneider Electric;FR0000121972;Action;Industrials
+SU.TO;Suncor Energy;CA8672241079;Action;Energy
+SW;Smurfit WestRock;IE00028FXN24;Action;Basic Materials
+SW.PA;Sodexo;FR0000121220;Action;Industrials
+SWK;Stanley Black & Decker;US8545021011;Action;Industrials
+SWKS;Skyworks Solutions;US83088M1027;Action;Technology
+SXR8.DE;iShares Core S&P 500 UCITS ETF USD (Acc);IE00B5BMR087;ETF;
+SY1.DE;Symrise;DE000SYM9999;Action;Basic Materials
+SYF;Synchrony Financial;US87165B1035;Action;Financial Services
+SYK;Stryker;US8636671013;Action;Healthcare
+SYY;Sysco;US8718291078;Action;Consumer Defensive
+SZG.DE;Salzgitter;DE0006202005;Action;Basic Materials
+SZU.DE;Südzucker;DE0007297004;Action;Consumer Defensive
+T;AT&T;US00206R1023;Action;Communication Services
+T.TO;Telus;CA87971M1032;Action;Communication Services
+TCOM;Trip.com Group;US89677Q1076;Action;Consumer Cyclical
+TD.TO;Toronto-Dominion Bank;CA8911605092;Action;Financial Services
+TDG;TransDigm Group Incorporated;US8936411003;Action;Industrials
+TDY;Teledyne Technologies Incorporated;US8793601050;Action;Technology
+TE.PA;Technip Energies;NL0014559478;Action;Energy
+TEAM;Atlassian Corporation;US0494681010;Action;Technology
+TEG.DE;TAG Immobilien;DE0008303504;Action;Real Estate
+TEL;TE Connectivity;IE000IVNQZ81;Action;Technology
+TEM;Tempus AI;US88023B1035;Action;Healthcare
+TEP.PA;TP (Teleperformance);FR0000051807;Action;Industrials
+TER;Teradyne;US8807701029;Action;Technology
+TFC;Truist Financial;US89832Q1094;Action;Financial Services
+TFI.PA;TF1;FR0000054900;Action;Communication Services
+TGT;Target;US87612E1064;Action;Consumer Defensive
+TJX;TJX Companies;US8725401090;Action;Consumer Cyclical
+TKA.DE;thyssenkrupp;DE0007500001;Action;Industrials
+TKMS.DE;TKMS;DE000TKMS001;Action;Industrials
+TKO;TKO Group Holdings;US87256C1018;Action;Communication Services
+TKO.PA;Tikehau Capital;FR0013230612;Action;Financial Services
+TLT;iShares 20+ Year Treasury Bond ETF;US4642874329;ETF;
+TLX.DE;Talanx;DE000TLX1005;Action;Financial Services
+TM;Toyota Motor;US8923313071;Action;Consumer Cyclical
+TMO;Thermo Fisher Scientific;US8835561023;Action;Healthcare
+TMUS;T-Mobile US;US8725901040;Action;Communication Services
+TPL;Texas Pacific Land;US88262P1021;Action;Energy
+TPR;Tapestry;US8760301072;Action;Consumer Cyclical
+TRGP;Targa Resources Corp.;US87612G1013;Action;Energy
+TRI.PA;Trigano;FR0005691656;Action;Consumer Cyclical
+TRMB;Trimble;US8962391004;Action;Technology
+TROW;T. Rowe Price Group;US74144T1088;Action;Financial Services
+TRP.TO;TC Energy;CA87807B1076;Action;Energy
+TRV;Travelers Companies;US89417E1091;Action;Financial Services
+TSCO;Tractor Supply Company;US8923561067;Action;Consumer Cyclical
+TSCO.L;Tesco;GB00BLGZ9862;Action;Consumer Defensive
+TSLA;Tesla;US88160R1014;Action;Consumer Cyclical
+TSM;Taiwan Semiconductor (TSMC);US8740391003;Action;Technology
+TSN;Tyson Foods A;US9024941034;Action;Consumer Defensive
+TT;Trane Technologies;IE00BK9ZQ967;Action;Industrials
+TTD;The Trade Desk;US88339J1051;Action;Technology
+TTE.PA;TotalEnergies;FR0000120271;Action;Energy
+TTWO;Take-Two Interactive Software;US8740541094;Action;Communication Services
+TUI1.DE;TUI;DE000TUAG505;Action;Consumer Cyclical
+TWLO;Twilio;US90138F1021;Action;Technology
+TXN;Texas Instruments Incorporated;US8825081040;Action;Technology
+TXT;Textron;US8832031012;Action;Industrials
+TYL;Tyler Technologies;US9022521051;Action;Technology
+U;Unity Software;US91332U1016;Action;Technology
+UAL;United Airlines Holdings;US9100471096;Action;Industrials
+UBER;Uber Technologies;US90353T1007;Action;Industrials
+UBI.PA;Ubisoft Entertainment;FR0000054470;Action;Communication Services
+UDR;UDR;US9026531049;Action;Real Estate
+UHS;Universal Health Services B;US9139031002;Action;Healthcare
+ULTA;Ulta Beauty;US90384S3031;Action;Consumer Cyclical
+ULVR.L;Unilever;GB00BVZK7T90;Action;Consumer Defensive
+UN0.DE;Uniper;DE000UNSE026;Action;Utilities
+UNH;UnitedHealth Group;US91324P1021;Action;Healthcare
+UNP;Union Pacific;US9078181081;Action;Industrials
+UPS;United Parcel Service;US9113121068;Action;Industrials
+UPST;Upstart Holdings;US91680M1071;Action;Financial Services
+URI;United Rentals;US9113631090;Action;Industrials
+URW.PA;Unibail-Rodamco-Westfield;FR0013326246;Action;Real Estate
+USAR;USA Rare Earth;US91733P1075;Action;Basic Materials
+USB;U.S. Bancorp;US9029733048;Action;Financial Services
+USVE.PA;Amundi PEA MSCI USA Value Advanced Acc;FR001400KH45;ETF;
+UTDI.DE;United Internet;DE0005089031;Action;Communication Services
+V;Visa;US92826C8394;Action;Financial Services
+VALE;Vale;US91912E1055;Action;Basic Materials
+VCT.PA;Vicat;FR0000031775;Action;Basic Materials
+VEA;Vanguard FTSE Developed Markets Index Fund ETF Shares;US9219438580;ETF;
+VEEV;Veeva Systems A;US9224751084;Action;Healthcare
+VETO.PA;Vetoquinol;FR0004186856;Action;Healthcare
+VGWL.DE;Vanguard FTSE All-World;IE00B3RBWM25;ETF;
+VICI;VICI Properties;US9256521090;Action;Real Estate
+VIE.PA;Veolia Environnement;FR0000124141;Action;Utilities
+VIG;Vanguard Dividend Appreciation Index Fund ETF Shares;US9219088443;ETF;
+VIL.PA;VIEL & Cie;FR0000050049;Action;Financial Services
+VIRI.PA;Viridien;FR001400PVN6;Action;Energy
+VIRP.PA;Virbac;FR0000031577;Action;Healthcare
+VIV.PA;Vivendi;FR0000127771;Action;Communication Services
+VK.PA;Vallourec;FR0013506730;Action;Basic Materials
+VLA.PA;Valneva;FR0004056851;Action;Healthcare
+VLO;Valero Energy;US91913Y1001;Action;Energy
+VLTO;Veralto Corp;US92338C1036;Action;Industrials
+VLTSA.PA;Voltalia;FR0011995588;Action;Utilities
+VMC;Vulcan Materials Company;US9291601097;Action;Basic Materials
+VMRK;Vivmark Residential;US29476L1070;Action;Real Estate
+VNA.DE;Vonovia;DE000A1ML7J1;Action;Real Estate
+VOD.L;Vodafone Group;GB00BH4HKS39;Action;Communication Services
+VOO;Vanguard S&P 500;US9229083632;ETF;
+VOW.DE;Volkswagen (ordinaire);DE0007664005;Action;Consumer Cyclical
+VOW3.DE;Volkswagen (préférence);DE0007664039;Action;Consumer Cyclical
+VRLA.PA;Verallia;FR0013447729;Action;Basic Materials
+VRSK;Verisk Analytics;US92345Y1064;Action;Industrials
+VRSN;VeriSign;US92343E1029;Action;Technology
+VRT;Vertiv Holdings Co;US92537N1081;Action;Industrials
+VRTX;Vertex Pharmaceuticals Incorporated;US92532F1003;Action;Healthcare
+VST;Vistra Corp.;US92840M1027;Action;Utilities
+VT;Vanguard Total World Stock Index Fund ETF Shares;US9220427424;ETF;
+VTI;Vanguard Total Stock Market;US9229087690;ETF;
+VTR;Ventas;US92276F1003;Action;Real Estate
+VTRS;Viatris;US92556V1061;Action;Healthcare
+VU.PA;VusionGroup;FR0010282822;Action;Technology
+VUAA.DE;Vanguard S&P 500 USD Accumulation;IE00BFMXXD54;ETF;
+VUSA.DE;Vanguard S&P 500 UCITS ETF Dist;IE00B3XXRP09;ETF;
+VWCE.DE;Vanguard FTSE All-World USD Accumulation;IE00BK5BQT80;ETF;
+VWO;Vanguard FTSE Emerging Markets Index Fund ETF Shares;US9220428588;ETF;
+VXUS;Vanguard Total International Stock Index Fund ETF Shares;US9219097683;ETF;
+VYLR;Vylor;US92892R1086;Action;Basic Materials
+VYM;Vanguard High Dividend Yield Index Fund ETF Shares;US9219464065;ETF;
+VZ;Verizon;US92343V1044;Action;Communication Services
+WAB;Westinghouse Air Brake Technologies;US9297401088;Action;Industrials
+WAGA.PA;Waga Energy;FR0012532810;Action;Industrials
+WAT;Waters;US9418481035;Action;Healthcare
+WAT.PA;Amundi World Water Dist;FR0010527275;ETF;
+WAVE.PA;Wavestone;FR0013357621;Action;Technology
+WCH.DE;Wacker Chemie;DE000WCH8881;Action;Basic Materials
+WCN.TO;Waste Connections;CA94106B1013;Action;Industrials
+WDAY;Workday A;US98138H1014;Action;Technology
+WDC;Western Digital;US9581021055;Action;Technology
+WEC;WEC Energy Group;US92939U1060;Action;Utilities
+WELL;Welltower;US95040Q1040;Action;Real Estate
+WFC;Wells Fargo;US9497461015;Action;Financial Services
+WIX;Wix.com;IL0011301780;Action;Technology
+WLD.PA;Amundi MSCI World Dist;FR0010315770;ETF;
+WLN.PA;Worldline;FR00140182K6;Action;Technology
+WM;Waste Management;US94106L1098;Action;Industrials
+WMB;The Williams Companies;US9694571004;Action;Energy
+WMT;Walmart;US9311421039;Action;Consumer Defensive
+WPEA.PA;iShares MSCI World Swap PEA;IE0002XZSHO1;ETF;
+WPEH.PA;iShares MSCI World Swap PEA EUR Hedged (Acc);IE00055B2JD3;ETF;
+WPM.TO;Wheaton Precious Metals Corp;CA9628791027;Action;Basic Materials
+WRB;W. R. Berkley;US0844231029;Action;Financial Services
+WSM;Williams-Sonoma;US9699041011;Action;Consumer Cyclical
+WST;West Pharmaceutical Services;US9553061055;Action;Healthcare
+WTW;Willis Towers Watson Public Limited Company;IE00BDB6Q211;Action;Financial Services
+WULF;TeraWulf;US88080T1043;Action;Financial Services
+WY;Weyerhaeuser Company;US9621661043;Action;Real Estate
+WYNN;Wynn Resorts;US9831341071;Action;Consumer Cyclical
+XDW0.DE;Xtrackers MSCI World Energy 1C;IE00BM67HM91;ETF;
+XDWD.DE;Xtrackers MSCI World 1C;IE00BJ0KDQ92;ETF;
+XEL;Xcel Energy;US98389B1008;Action;Utilities
+XLB;Materials Select Sector SPDR Fund;US81369Y1001;ETF;
+XLC;Communication Services Select Sector SPDR Fund;US81369Y8527;ETF;
+XLE;Energy Select Sector SPDR Fund;US81369Y5069;ETF;
+XLF;Financial Select Sector SPDR Fund;US81369Y6059;ETF;
+XLI;Industrial Select Sector SPDR Fund;US81369Y7040;ETF;
+XLK;Technology Select Sector SPDR Fund;US81369Y8030;ETF;
+XLP;Consumer Staples Select Sector SPDR Fund;US81369Y3080;ETF;
+XLRE;The Real Estate Select Sector SPDR Fund;US81369Y8600;ETF;
+XLU;Utilities Select Sector SPDR Fund;US81369Y8865;ETF;
+XLV;Health Care Select Sector SPDR Fund;US81369Y2090;ETF;
+XLY;Consumer Discretionary Select Sector SPDR Fund;US81369Y4070;ETF;
+XMME.DE;Xtrackers MSCI Emerging Markets 1C;IE00BTJRMP35;ETF;
+XOM;Exxon Mobil;US30233Q1085;Action;Energy
+XPEV;XPeng;US98422D1054;Action;Consumer Cyclical
+XYL;Xylem;US98419M1009;Action;Industrials
+XYZ;Block (Square);US8522341036;Action;Financial Services
+YUM;Yum! Brands;US9884981013;Action;Consumer Cyclical
+Z;Zillow Group C;US98954M2008;Action;Communication Services
+ZAL.DE;Zalando;DE000ZAL1111;Action;Consumer Cyclical
+ZBH;Zimmer Biomet Holdings;US98956P1021;Action;Healthcare
+ZBRA;Zebra Technologies Corporation Class A;US9892071054;Action;Technology
+ZG;Zillow Group A;US98954M1018;Action;Communication Services
+ZM;Zoom Communications;US98980L1017;Action;Technology
+ZPRV.DE;SPDR MSCI USA Small Cap Value Weighted USD Acc;IE00BSPLC413;ETF;
+ZPRX.DE;SPDR MSCI Europe Small Cap Value Weighted EUR Acc;IE00BSPLC298;ETF;
+ZS;Zscaler;US98980G1022;Action;Technology
+ZTS;Zoetis;US98978V1035;Action;Healthcare

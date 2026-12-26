@@ -408,6 +408,9 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .fresh-filter { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .fresh-filter input[type=checkbox] { min-width: 20px; min-height: 20px; margin: 0; flex: none; }
 .sectors button:hover, .sectors button:focus-visible { border-color: var(--outline); }
+.catalog-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-block: 12px; font-variant-numeric: tabular-nums; }
+.catalog-pages button:first-child svg { transform: rotate(180deg); }
+.catalog-pages select { font-size: var(--small); padding-inline: 12px; text-align: center; }
 .search-results small { display: block; margin-top: 4px; }
 .search-results .row-sub { white-space: normal; }
 .search-results .row-end { max-width: 38%; font-size: var(--small); }

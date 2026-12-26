@@ -8,6 +8,27 @@ import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
 import Icon from '../components/Icon.jsx'
 import { compact } from '../format.js'
 
+const PAGE_SIZE = 20
+const formatCount = new Intl.NumberFormat('fr-FR').format
+
+function Pagination({ count, page, onChange, bottom = false }) {
+  const pages = Math.ceil(count / PAGE_SIZE)
+  if (pages <= 1) return null
+  const range = index => formatCount(index * PAGE_SIZE + 1) + ' – ' + formatCount(Math.min((index + 1) * PAGE_SIZE, count))
+  return <div className="catalog-pages" role="group" aria-label={bottom ? 'Fin des résultats' : 'Pages de résultats'}>
+    <button className="icon-btn" disabled={!page} aria-label="Page précédente" onClick={() => onChange(page - 1)}>
+      <Icon name="arrow" />
+    </button>
+    {bottom ? <span className="muted">{range(page)} sur {formatCount(count)}</span> :
+      <select aria-label="Plage de titres" value={page} onChange={e => onChange(Number(e.target.value))}>
+        {Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{range(i)} sur {formatCount(count)}</option>)}
+      </select>}
+    <button className="icon-btn" disabled={page === pages - 1} aria-label="Page suivante" onClick={() => onChange(page + 1)}>
+      <Icon name="arrow" />
+    </button>
+  </div>
+}
+
 const PRESETS = [ ['all', 'Tous'], ['value', 'Valorisation modérée'], ['growth', 'Profil croissance'], ['dividend', 'Dividendes'], ['margin', 'Marge nette'] ]
 const DESCRIPTIONS = {
   all: 'Les titres avec capitalisation sont classés par taille, puis les autres par nom.',
@@ -114,7 +135,7 @@ export default function Search({ onOpen }) {
   const [rows, setRows] = useState([])
   const [busy, setBusy] = useState(false)
   const [revision, retry] = useState(0)
-  const [limit, setLimit] = useState(12)
+  const [page, setPage] = useState(0)
   const [hint, setHint] = useState('')
   const { items, sectors, loading, error, places } = useListings(filters, revision)
   const active = Object.keys(defaults).filter(key => filters[key] !== defaults[key])
@@ -123,14 +144,22 @@ export default function Search({ onOpen }) {
     fresh: 'Moins de 24 h', kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
     preset: PRESETS.find(([id]) => id === filters.preset)[1],
   }
-  const results = query.trim() ? search(items, query, filters.kind, filters.place)
-    : items.filter(i => (!filters.kind || i.kind === filters.kind) && (!filters.place || i.place === filters.place))
+  const results = useMemo(() => {
+    if (query.trim()) return search(items, query, filters.kind, filters.place)
+    return items.filter(i => (!filters.kind || i.kind === filters.kind) && (!filters.place || i.place === filters.place))
+  }, [items, query, filters])
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1))
+  const start = currentPage * PAGE_SIZE
   const reports = results.filter(r => r.annual_archive)
+  function showResults() {
+    heading.current.focus({ preventScroll: true })
+    heading.current.scrollIntoView()
+  }
   function apply(next) {
-    setFilters(next); showFilters(false); setLimit(12); setHint('')
+    setFilters(next); showFilters(false); setPage(0); setHint('')
   }
   function change(text) {
-    setQuery(text); setHint(''); setLimit(12)
+    setQuery(text); setHint(''); setPage(0)
   }
   function choose(symbol) {
     if (!comparing) return onOpen(symbol)
@@ -191,14 +220,14 @@ export default function Search({ onOpen }) {
       {error && <div className="banner" role="alert">Liste partielle. {error} <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button></div>}
       {!query.trim() && !active.length && !!sectors.length && <section>
         <div className="head-row"><h2>Secteurs</h2>
-          <InfoTip title="Couverture des secteurs"><p>Les secteurs regroupent les actions du catalogue américain et européen, même sans ratios. Les filtres financiers et le pays du siège utilisent uniquement les fiches américaines déjà actualisées.</p></InfoTip>
+          <InfoTip title="Couverture des secteurs"><p>Les secteurs regroupent les actions du catalogue, même sans ratios. Les filtres financiers et le pays du siège utilisent uniquement les fiches de la sélection américaine déjà actualisées.</p></InfoTip>
         </div>
         <div className="sectors" role="group" aria-label="Secteur">
           {sectors.map(s => <button key={s.id} aria-label={s.label} onClick={() => apply({ ...filters, sector: s.id })}>
             <Icon name={sectorIcons[s.id] || 'chart'} /><span>{s.label}</span>
             <small className="sector-count" aria-hidden="true">{s.count}</small>
           </button>)}
-          <button onClick={() => { heading.current.focus({ preventScroll: true }); heading.current.scrollIntoView() }}>
+          <button onClick={showResults}>
             <Icon name="list" />Voir les titres
           </button>
         </div>
@@ -211,7 +240,7 @@ export default function Search({ onOpen }) {
       </details>}
       <section>
         <div className="head-row"><h2 ref={heading} tabIndex={-1}>{query.trim() || active.length ? 'Résultats' : 'Tous les titres'}</h2>
-          <small className="muted" aria-live="polite">{!loading && results.length + (results.length > 1 ? ' titres' : ' titre')}</small>
+          <small className="muted" aria-live="polite">{!loading && formatCount(results.length) + (results.length > 1 ? ' titres' : ' titre')}</small>
           <InfoTip title="Recherche et données">
             <p>Recherche par nom, symbole ou ISIN disponible. Pour un titre absent de la liste, saisis son symbole complet sans filtre et ouvre sa fiche.</p>
             <p>Les capitalisations sont exprimées en dollars. Elles sont affichées par taille décroissante hors recherche par nom. Les titres sans capitalisation suivent.</p>
@@ -220,8 +249,9 @@ export default function Search({ onOpen }) {
         </div>
         {!!filters.sector && !loading && results.some(r => !r.marketCap) &&
           <small className="muted">Les titres sans capitalisation restent consultables. Un filtre financier les exclut.</small>}
+        <Pagination count={results.length} page={currentPage} onChange={setPage} />
         {!!results.length && <div className="list card search-results">
-          {results.slice(0, limit).map(item => {
+          {results.slice(start, start + PAGE_SIZE).map(item => {
             const checked = selection.includes(item.symbol)
             return <ListRow key={item.symbol} onClick={() => choose(item.symbol)} title={item.name}
               icon={<Logo symbol={item.symbol} />} subtitle={[item.symbol, item.kind, item.place].filter(Boolean).join(' · ')}
@@ -240,7 +270,7 @@ export default function Search({ onOpen }) {
           onClick={() => active.length ? apply(defaults) : change('')}>
           {active.length ? 'Aucun titre enregistré ne correspond à ces filtres.' : 'Aucun résultat dans le catalogue. Tu peux essayer le symbole exact avec « Voir ».'}
         </Empty>}
-        {limit < results.length && <button className="btn" onClick={() => setLimit(n => n + 12)}>Plus de titres</button>}
+        <Pagination count={results.length} page={currentPage} bottom onChange={next => { setPage(next); showResults() }} />
       </section>
     </div>
     {archive && <Sheet title={archive.name} className="stock-sheet" onClose={() => showArchive(null)}>
