@@ -299,11 +299,11 @@ def references(browser, width, height, theme):
         if screen == "recherche":
             page.get_by_role("button", name="Technologie").wait_for()
             page.locator(".search-results").get_by_text("LVMH").wait_for()
-            # Un secteur à deux chiffres doit garder son compteur sur une ligne.
+            # Même les secteurs de plus de cent actions gardent leur compteur sur une ligne.
             counter = page.get_by_role("button", name="Consommation discrétionnaire").locator(".sector-count")
             assert counter.evaluate("""el => {
                 const previous = el.textContent
-                el.textContent = '12'
+                el.textContent = '149'
                 const fits = el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1
                     && el.parentNode.scrollWidth <= el.parentNode.clientWidth
                 el.textContent = previous
@@ -321,6 +321,50 @@ def references(browser, width, height, theme):
             page.get_by_text("Quotas du jour").wait_for()
             page.get_by_text("5 / 40", exact=True).wait_for()
             visual(page, "avance", theme)
+    page.close()
+
+
+def large_catalog(browser, width):
+    """Un catalogue paginé reste consultable sans nouvelle lecture de cours."""
+    page = app_page(browser, viewport={"width": width, "height": 800}, service_workers="block")
+    page.set_default_timeout(5000)
+    page.route("**/api/**", dashboard_fixture(page))
+    # Deux actions sont aussi présentes dans la sélection financière de la fixture.
+    items = [dict(symbol=s, name=name, kind="Action", place="États-Unis", catalog_sector="Technology")
+             for s, name in [("AAPL", "Apple"), ("MSFT", "Microsoft")]]
+    items += [dict(symbol=f"TEST{i}.PA", name=f"Société {i}", kind="Action", place="Paris",
+                   catalog_sector="Industrials") for i in range(1, 998)]
+    items.append(dict(symbol="MERY.PA", name="Mercialys", kind="Action", place="Paris",
+                      isin="FR0010241638", catalog_sector="Real Estate"))
+    page.route("**/api/catalog", lambda route: route.fulfill(json={"items": items}))
+    requests = []
+    page.on("request", lambda r: requests.append(urlparse(r.url).path) if "/api/" in r.url else None)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=search")
+    page.get_by_text("1 000 titres", exact=True).wait_for()
+    initial = requests.copy()
+    pager = page.get_by_label("Plage de titres")
+    rows = page.locator(".search-results .row")
+    assert rows.count() == 20 and pager.locator("option").count() == 50
+    pager.select_option("49")
+    assert "TEST997.PA" in rows.last.inner_text()
+    bottom = page.get_by_role("group", name="Fin des résultats")
+    assert bottom.get_by_label("Page suivante").is_disabled()
+    bottom.get_by_label("Page précédente").click()
+    assert pager.input_value() == "48" and "TEST977.PA" in rows.last.inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.get_by_role("button", name="Filtrer").click()
+    page.get_by_label("Place de cotation").select_option("Paris")
+    page.get_by_role("button", name="Appliquer").click()
+    assert pager.input_value() == "0" and "Mercialys" in rows.first.inner_text()
+    pager.select_option("49")
+    assert rows.count() == 18
+    entry = page.get_by_role("searchbox")
+    entry.fill("FR00 1024 1638")
+    assert rows.count() == 1 and "MERY.PA" in rows.first.inner_text() and not pager.count()
+    entry.fill("")
+    assert pager.input_value() == "0"
+    assert initial == requests and requests.count("/api/catalog") == 1
+    assert not any(path.startswith(("/api/stock/", "/api/history/")) for path in requests)
     page.close()
 
 
@@ -1268,6 +1312,7 @@ if __name__ == "__main__":
         accounts(browser)
         first_visit(browser)
         for width in (320, 390, 1280):
+            large_catalog(browser, width)
             initial_balance(browser, width)
             notification_test(browser, width)
             assessment(browser, width)

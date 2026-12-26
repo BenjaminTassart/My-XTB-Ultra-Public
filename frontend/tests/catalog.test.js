@@ -24,6 +24,33 @@ test('filtres cumulés et priorité au symbole', () => {
   assert.equal(search(items, 'or', 'Action', 'États-Unis')[0].symbol, 'ORCL')
 })
 
+test('un ticker court ne remonte pas tous les ISIN du même pays', () => {
+  const catalog = [
+    { symbol: 'FR.PA', name: 'Valeo', isin: 'FR0013176526' },
+    { symbol: 'MERY.PA', name: 'Mercialys', isin: 'FR0010241638' },
+    { symbol: 'ABCA.PA', name: 'ABC Arbitrage', isin: 'FR0004040608' },
+  ]
+  assert.deepEqual(search(catalog, 'FR').map(item => item.symbol), ['FR.PA'])
+  assert.equal(search(catalog, 'FR00').length, 3)
+  assert.equal(resolve(search(catalog, 'FR00 1024 1638'), 'FR00 1024 1638'), 'MERY.PA')
+})
+
+test('saisie directe du ticker, de la classe ou du nom complet parmi de nombreux résultats', () => {
+  const catalog = [
+    { symbol: 'SAN', name: 'Banco Santander' }, { symbol: 'SAN.PA', name: 'Sanofi' },
+    { symbol: 'BRK-B', name: 'Berkshire Hathaway B' }, { symbol: 'CA.PA', name: 'Carrefour' },
+    { symbol: 'CAT', name: 'Caterpillar' }, { symbol: 'SAP.DE', name: 'SAP' },
+    { symbol: 'MRK', name: 'Merck' }, { symbol: 'MRK.DE', name: 'Merck KGaA' },
+  ]
+  const pick = q => resolve(search(catalog, q), q)
+  assert.equal(pick('san'), 'SAN')
+  assert.equal(pick('san.pa'), 'SAN.PA')
+  assert.equal(pick('brk.b'), 'BRK-B')
+  assert.equal(pick('ca'), 'CA.PA')
+  assert.equal(pick('merck'), 'MRK')
+  assert.equal(pick('sa'), null)
+})
+
 test('base 100 calculée sur les mêmes dates, sans extrapolation', () => {
   const point = (day, close) => ['2026-01-0' + day, 0, 0, 0, close]
   const a = { symbol: 'A', points: [point(1, 1), point(2, 10), point(3, 5), point(4, 12)] }

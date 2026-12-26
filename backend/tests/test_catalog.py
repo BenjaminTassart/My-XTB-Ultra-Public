@@ -17,16 +17,30 @@ def test_catalog_is_local_and_protected(client):
     assert not calls
 
 
-def test_paris_etf_metadata_and_cost(client):
-    data = client.get('/api/stock/WPEA.PA', headers=H).json()
+def test_catalog_compressed_or_plain_same_content(client):
+    compressed = client.get('/api/catalog', headers={**H, 'Accept-Encoding': 'br, gzip'})
+    plain = client.get('/api/catalog', headers={**H, 'Accept-Encoding': 'gzip;q=0, identity'})
+    assert compressed.headers['content-encoding'] == 'gzip'
+    assert compressed.headers['vary'] == 'Accept-Encoding'
+    assert plain.headers['cache-control'] == compressed.headers['cache-control'] == 'no-store'
+    assert 'content-encoding' not in plain.headers
+    assert int(compressed.headers['content-length']) < len(plain.content) / 3
+    assert compressed.json() == plain.json()
+    assert not calls
+
+
+@pytest.mark.parametrize('symbol', ['WPEA.PA', 'NPEA.PA', 'VWCE.DE'])
+def test_european_etf_metadata_and_cost(client, symbol):
+    data = client.get('/api/stock/' + symbol, headers=H).json()
     assert data['instrument']['kind'] == 'ETF'
-    assert data['name'] == catalog.ITEMS['WPEA.PA']['name']
+    assert data['name'] == catalog.ITEMS[symbol]['name']
     assert not data['indicators'] and data['currency'] == 'EUR'
     assert len(calls) == 1
 
 
-def test_us_etf_skips_ratios(client):
-    data = client.get('/api/stock/VOO', headers=H).json()
+@pytest.mark.parametrize('symbol', ['VOO', 'SCHD'])
+def test_us_etf_skips_ratios(client, symbol):
+    data = client.get('/api/stock/' + symbol, headers=H).json()
     assert data['indicators'] == [] and len(calls) == 2
 
 

@@ -1,11 +1,12 @@
 """API My XTB Ultra (FastAPI). Sert aussi l'interface compilee en production."""
 from datetime import date
+import gzip
 import logging
 import os
 import re
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -116,9 +117,20 @@ def get_quota():
     return {"providers": quota.status(), "tasks": operations.latest(), "automated_tasks": operations.latest("task:auto:"), "runtime": runtime.snapshot()}
 
 
+# Le répertoire est identique pour toute la durée du processus. Préparer les deux
+# représentations une seule fois sans conserver de réponse personnalisée.
+_CATALOG = JSONResponse({"items": list(catalog.ITEMS.values())}).body
+_CATALOG_GZIP = gzip.compress(_CATALOG, mtime=0)
+
+
 @app.get("/api/catalog", dependencies=[Depends(require_code)])
-def get_catalog():
-    return {"items": list(catalog.ITEMS.values())}
+def get_catalog(request: Request):
+    headers = {"Vary": "Accept-Encoding"}
+    encodings = request.headers.get("accept-encoding", "").lower().split(",")
+    compressed = any(value.strip() == "gzip" for value in encodings)
+    if compressed:
+        headers["Content-Encoding"] = "gzip"
+    return Response(_CATALOG_GZIP if compressed else _CATALOG, media_type="application/json", headers=headers)
 
 
 @app.get("/api/favorites", dependencies=[Depends(require_code)])

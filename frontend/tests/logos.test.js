@@ -13,12 +13,16 @@ test('le logo conserve la place de cotation et la classe du titre', () => {
 })
 
 test('une image commune à plusieurs cotations ou fonds conserve les initiales du symbole affiché', () => {
-  for (const ticker of ['CW8.PA', 'DCAM.PA', 'CAC.PA']) {
+  for (const ticker of ['CW8.PA', 'DCAM.PA', 'CAC.PA', 'PAEEM.PA', 'PNAS.PA']) {
     assert.equal(companyLogo(ticker).src, base + 'AMDUF.png')
     assert.equal(companyLogo(ticker).initials, ticker.slice(0, 2))
   }
   assert.equal(companyLogo('TTE.PA').src, base + 'TTE.png')
   assert.equal(companyLogo('SHEL.L').src, base + 'SHEL.png')
+  assert.equal(companyLogo('NPEA.PA').src, base + 'WPEA.PA.png')
+  assert.equal(companyLogo('SPEA.PA').initials, 'SP')
+  assert.equal(companyLogo('ESE.PA').src, base + 'BNP.PA.png')
+  assert.equal(companyLogo('ESE').src, base + 'ESE.png')
 })
 
 test('un logo blanc reste sur fond sombre même en thème clair', () => {
