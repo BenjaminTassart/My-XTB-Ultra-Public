@@ -132,6 +132,66 @@ def ranking(browser, width):
     page.close()
 
 
+def multi_analysis(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 740}, service_workers="block")
+    page.set_default_timeout(5000)
+    requests, errors = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if path == "/api/history/MC.PA":
+            points = [[str(date(2025, 1, 1) + timedelta(days=i)), *([100 + i] * 4), 10] for i in range(90)]
+            return route.fulfill(json=dict(symbol="MC.PA", source="fmp", points=points))
+        if path == "/api/analysis/MC.PA":
+            req = route.request.post_data_json
+            requests.append(req)
+            items = [dict(role="technical", source="fmp", date="2025-03-31", values={"rsi14": 100})]
+            data = dict(items=items, model="gemini-test", configured=True, used=0, limit=2,
+                        fingerprint="a"*64, analysis=None)
+            if len(requests) == 2:
+                return route.fulfill(status=502, json={"detail": "Modèle indisponible"})
+            if len(requests) >= 4:
+                data["analysis"] = dict(model="gemini-test", generated_at=1760000000, cached=len(requests) > 4,
+                    sections=dict(technical="Le mouvement récent est positif.", counter="La série reste courte.",
+                                  facts="La dynamique est positive.", hypotheses="La poursuite est incertaine.",
+                                  uncertainties="Les comptes manquent."))
+            return route.fulfill(json=data)
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator("nav").get_by_text("Recherche").click()
+    page.get_by_label("Symbole boursier").fill("MC.PA")
+    page.get_by_role("button", name="Voir", exact=True).click()
+    page.get_by_role("button", name="Charger le graphique").click()
+    page.get_by_role("slider", name="Graphique du cours de MC.PA").wait_for()
+    assert not requests
+    panel = page.locator(".multi-analysis")
+    toggle = panel.get_by_text("Analyse IA multi-rôles", exact=True)
+    toggle.press("Enter")
+    panel.get_by_text("Technique · 1").click()
+    panel.get_by_text("100,00", exact=True).wait_for()
+    assert len(requests) == 1 and set(requests[0]) == {"technical"} and requests[0]["technical"]["rsi14"] == 100
+    generate = panel.get_by_text("Générer avec Gemini")
+    generate.click()
+    panel.get_by_text("Modèle indisponible").wait_for()
+    panel.get_by_text("Relire les sources").click()
+    generate.click()
+    panel.get_by_text("La série reste courte.").wait_for()
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
+    toggle.press("Enter")
+    generate.wait_for(state="detached")
+    panel.get_by_text("La série reste courte.").wait_for(state="detached")
+    toggle.press("Enter")
+    panel.get_by_text("Analyse enregistrée", exact=False).wait_for()
+    assert [r.get("generate", False) for r in requests] == [False, True, False, True, False]
+    assert not errors, errors
+    page.close()
+
+
 def chart_alerts(browser, width):
     page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
@@ -1785,6 +1845,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactive_chart(browser, 320, offline=True)
         for width in (320, 1280):
+            multi_analysis(browser, width)
             chart_alerts(browser, width)
             interactive_chart(browser, width)
         interactions(browser)

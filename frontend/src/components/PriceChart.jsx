@@ -19,7 +19,7 @@ const fmtDate = (d, long) =>
   new Date(d + 'T00:00:00').toLocaleDateString('fr-FR',
     long ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short', year: '2-digit' })
 
-export default function PriceChart({ symbol, factor, currency, shownCurrency, markers, alerts, allowAlerts }) {
+export default function PriceChart({ symbol, factor, currency, shownCurrency, markers, alerts, allowAlerts, onHistory }) {
   const [interactive, setInteractive] = useState(false)
   const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
@@ -41,9 +41,10 @@ export default function PriceChart({ symbol, factor, currency, shownCurrency, ma
       const preferred = d.source === 'alphavantage' ? 'Tout' : '3M'
       setRange(options.find(r => r.id === preferred)?.id || options.at(-1)?.id)
       setHist(d)
+      onHistory?.(d)
     }).catch((e) => alive && setError(e))
     return () => { alive = false }
-  }, [symbol, attempt])
+  }, [symbol, attempt, onHistory])
 
   const ranges = useMemo(() => hist ? windows(hist.points) : [], [hist])
   const indicators = useMemo(() => hist ? dailyIndicators(hist.points) : null, [hist])
