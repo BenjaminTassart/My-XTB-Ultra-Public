@@ -154,6 +154,38 @@ Les fenêtres incomplètes ou trouées sont écartées. Les résultats sont reco
 Ils peuvent changer si le fournisseur révise ou raccourcit la série. Ce contrôle
 des fréquences observées ne valide pas les probabilités futures.
 
+## Alertes sur le graphique
+
+Sur la fiche titre, les deux graphiques montrent les seuils de prix compris dans
+la plage visible. Les tirets longs signalent une alerte active, le trait plein une
+alerte récurrente déclenchée qui attend le retour du cours de l’autre côté du seuil,
+les pointillés une alerte unique désactivée après déclenchement. La liste sous le
+graphique interactif indique aussi les prix hors champ et leur état.
+
+1. Dans **Graphique interactif**, choisir une séance au clavier, au toucher ou
+   avec la souris, puis **Alerte à la clôture sélectionnée**. Pour modifier un
+   seuil actif, choisir **Déplacer** dans la liste.
+2. Toucher ou faire glisser le pointeur dans le panneau des prix pour placer
+   la ligne de prévisualisation. Le champ numérique permet la même opération.
+   Le graphique applique le taux d’affichage. La saisie et la confirmation
+   restent dans la devise de cotation. Si le taux de conversion est périmé,
+   revenir à la devise d’origine.
+3. Choisir **Vérifier le seuil**, puis **Enregistrer le seuil**. Annuler la
+   confirmation revient à l’aperçu. Annuler l’aperçu abandonne la modification.
+   Après une erreur réseau, recharger les alertes pour vérifier l’état enregistré.
+
+Les variations journalières restent gérées dans **Portefeuille → Alertes**.
+Un pourcentage du prix d’achat est converti en prix fixe lors de la création
+du seuil. Le journal des alertes ne conserve que ce prix. Le réarmement manuel
+reste réservé à la gestion des alertes du portefeuille.
+
+La création passe par la validation habituelle. Le déplacement utilise la route
+authentifiée `PATCH /api/alerts/{ident}/threshold`. Elle vérifie l’ancien seuil,
+le titre, la devise, le sens, la récurrence et l’état actif avant d’écrire
+uniquement le nouveau prix. Elle ne modifie ni l’historique ni la dernière
+observation. Les contrôles programmés et les notifications restent indépendants.
+Avant de partager un PNG, masquer les lignes et désactiver le journal si nécessaire.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.

@@ -560,6 +560,16 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .probability-cone dl > div:nth-child(3) { background: var(--surface-2); font-weight: 600; }
 .probability-cone dd { margin: 0; font-variant-numeric: tabular-nums; }
 .chart-mode { margin-block: 8px; }
+.alert-line { stroke: var(--muted); stroke-dasharray: 2 4; }
+.alert-line.armed { stroke: var(--warn); stroke-dasharray: 6 3; }
+.alert-line.triggered { stroke: var(--down); stroke-dasharray: none; }
+.chart-frame { position: relative; }
+.threshold-picker { position: absolute; inset: 0; z-index: 4; touch-action: none; cursor: crosshair; }
+.chart-alerts { border-block: 1px solid var(--border); margin-block: 12px; padding-block: 8px; }
+.chart-alerts .head-row { flex-wrap: wrap; }
+.chart-alerts h3 { margin: 0; }
+.chart-alerts fieldset { margin: 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.chart-alerts .btn { margin-top: 8px; white-space: normal; }
 .interactive-chart { min-width: 0; font-size: var(--small); overflow-wrap: anywhere; }
 .interactive-chart a { color: inherit; text-decoration: underline; }
 .interactive-plot { width: 100%; margin-block: 8px; }

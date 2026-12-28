@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { candleData, groupEvents, lineData, zoomRange } from '../chartData.js'
 import { num, quantity } from '../format.js'
+import ChartAlerts from './ChartAlerts.jsx'
 
 const labels = { BUY: 'Achat', SELL: 'Vente', DIVIDEND: 'Dividende' }
 
 export default function InteractiveChart({ rows, points, markers, candles, showSma, showRsi,
-  symbol, currency, hover, setHover, navigate, price, onFailure }) {
+  symbol, currency, native, factor, alerts, allowAlerts, hover, setHover, navigate, price, onFailure }) {
+  const frame = useRef(null)
+  const [controller, setController] = useState(null)
   const mount = useRef(null)
   const active = useRef(null)
   const keyboard = useRef(true)
@@ -83,8 +86,9 @@ export default function InteractiveChart({ rows, points, markers, candles, showS
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
       const scale = chart.timeScale()
       scale.fitContent()
-      const controller = { chart, main, scale, pointer: null }
+      const controller = { chart, main, scale, pointer: null, disposed: false }
       active.current = controller
+      setController(controller)
       function selectPoint(e) {
         if (disposed) return
         const index = e.logical
@@ -93,7 +97,7 @@ export default function InteractiveChart({ rows, points, markers, candles, showS
       }
       chart.subscribeClick(selectPoint)
       chart.subscribeCrosshairMove(e => {
-        if (!keyboard.current && e.sourceEvent) selectPoint(e)
+        if (!keyboard.current && e.sourceEvent && e.logical != null) selectPoint(e)
       })
       setReady(true)
     }
@@ -101,6 +105,7 @@ export default function InteractiveChart({ rows, points, markers, candles, showS
     return () => {
       disposed = true
       observer?.disconnect()
+      if (active.current) active.current.disposed = true
       active.current = null
       chart?.remove()
     }
@@ -146,6 +151,7 @@ export default function InteractiveChart({ rows, points, markers, candles, showS
       <button className="chip" disabled={!ready} onClick={download}>PNG</button>
     </div>
     {!ready && <p role="status">Chargement du graphique interactif…</p>}
+    <div className="chart-frame" ref={frame}>
     <div className="interactive-plot" ref={mount} style={{ height: 260 + (volumePane ? 84 : 0) + (showRsi ? 90 : 0) }}
       role="slider" tabIndex={0} aria-label={'Graphique interactif de ' + symbol}
       aria-valuemin={1} aria-valuemax={n} aria-valuenow={(hover ?? n - 1) + 1}
@@ -153,6 +159,7 @@ export default function InteractiveChart({ rows, points, markers, candles, showS
       onPointerDownCapture={() => { keyboard.current = false }}
       onPointerMoveCapture={e => { if (e.movementX || e.movementY) keyboard.current = false }}
       onKeyDown={e => { keyboard.current = true; navigate(e) }} />
+    </div>
     <div className="session-detail" role="status">
       <strong>{selected.begin !== selected.date && selected.begin + ' – '}{selected.date} · {currency}</strong>
       <div>O {price(selected.o)} · H {price(selected.h)} · B {price(selected.l)} · C {price(selected.c)}</div>
@@ -166,6 +173,8 @@ export default function InteractiveChart({ rows, points, markers, candles, showS
       <button className="chip" disabled={!markers} aria-pressed={journal && !!markers} onClick={() => toggleJournal(v => !v)}>Journal</button>
     </div>
     {journal && markers && <small className="muted">↑ Achat · ↓ Vente · ● Dividende · dates cotées uniquement</small>}
+    <ChartAlerts controller={controller} frame={frame} selected={selected} symbol={symbol}
+      currency={currency} native={native} factor={factor} alerts={alerts} allowAlerts={allowAlerts} />
     {volumes && rows.some(r => r.volume == null) && <p className="muted">Volume indisponible sur certaines périodes.</p>}
     {exportError && <p role="alert">Export PNG indisponible.</p>}
     <p className="muted">TradingView Lightweight Charts™ · Copyright (с) 2025 <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView, Inc.</a>

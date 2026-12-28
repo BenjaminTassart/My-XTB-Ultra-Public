@@ -132,6 +132,100 @@ def ranking(browser, width):
     page.close()
 
 
+def chart_alerts(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
+    page.set_default_timeout(5000)
+    writes, checks, errors, history = [], [], [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    base = dict(currency="USD", direction="above", recurring=True, daily=False)
+    alerts = [dict(base, id="a", threshold=100), dict(base, id="b", threshold=99, triggered_at=1),
+              dict(base, id="c", threshold=101, triggered_at=1, recurring=False),
+              dict(base, id="d", threshold=2, daily=True)]
+
+    def fixture(route):
+        req = route.request
+        path = urlparse(req.url).path
+        if path == "/api/stock/AAPL":
+            return route.fulfill(json=dict(symbol="AAPL", currency="USD", price=102, name="Exemple", indicators=[]))
+        if path == "/api/fx":
+            return route.fulfill(json=dict(rate=.9, date="2026-01-03", stale=False))
+        if path == "/api/history/AAPL":
+            history.append(path)
+            return route.fulfill(json=dict(symbol="AAPL", source="fmp", points=[
+                ["2026-01-02", 98, 99, 97, 98, 10], ["2026-01-03", 101, 103, 100, 102, 10]]))
+        if path == "/api/portfolio/holding/AAPL":
+            return route.fulfill(json=dict(symbol="AAPL", lots=[], alerts=alerts, markers=[]))
+        if path.startswith("/api/alerts") and req.method != "GET":
+            if path not in ("/api/alerts/a/threshold", "/api/alerts"):
+                checks.append(path)
+                return route.fulfill(json={})
+            data = req.post_data_json
+            writes.append((req.method, path, data))
+            if len(writes) == 1:
+                return route.abort()
+            if req.method == "PATCH":
+                alerts[0]["threshold"] = data["threshold"]
+            else:
+                alerts.append(dict(data, id="new"))
+            return route.fulfill(json={"id": "a" if req.method == "PATCH" else "new"})
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator("nav").get_by_text("Recherche").click()
+    page.get_by_label("Symbole boursier").fill("AAPL")
+    page.get_by_role("button", name="Voir", exact=True).click()
+    line = page.locator(".alert-line.armed")
+    line.wait_for(state="attached")
+    assert line.evaluate("el => el.getTotalLength() > 0 && getComputedStyle(el).stroke !== 'none'")
+    assert page.locator(".alert-line").count() == 3
+    page.get_by_role("button", name="Graphique interactif", exact=True).tap()
+    page.locator(".interactive-plot canvas").first.wait_for()
+    panel = page.locator(".chart-alerts")
+    move = panel.get_by_role("button", name="Déplacer")
+    move.wait_for()
+    assert move.count() == 1 and "Désactivée" in panel.inner_text() and "Déclenchée" in panel.inner_text()
+    move.tap()
+    field = panel.get_by_label("Seuil en USD")
+    picker = page.locator(".threshold-picker")
+    picker.tap(position={"x": 40, "y": 45})
+    assert 100 < float(field.input_value()) < 104
+    first = field.input_value()
+    box = picker.bounding_box()
+    page.mouse.move(box["x"] + 40, box["y"] + 45)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 40, box["y"] + 125, steps=4)
+    page.mouse.up()
+    assert float(field.input_value()) < float(first)
+    panel.get_by_text("Vérifier le seuil").click()
+    page.get_by_role("dialog", name="Confirmer le déplacement").get_by_text("Annuler").click()
+    panel.get_by_text("Annuler").click()
+    assert not writes
+    for attempt in range(2):
+        move.click()
+        field.fill("101.5")
+        panel.get_by_text("Sur le graphique · 91,35 EUR").wait_for()
+        panel.get_by_text("Vérifier le seuil").click()
+        assert len(writes) == attempt
+        page.get_by_text("Enregistrer le seuil").click()
+        if not attempt:
+            panel.get_by_text("Recharger les alertes", exact=True).click()
+    panel.get_by_text("Seuil modifié.").wait_for()
+    assert writes[-1] == ("PATCH", "/api/alerts/a/threshold", dict(base, previous=100, threshold=101.5, symbol="AAPL"))
+    page.locator(".interactive-plot").press("End")
+    panel.get_by_text("Alerte à la clôture sélectionnée").click()
+    assert float(field.input_value()) == 102
+    panel.get_by_text("Vérifier le seuil").click()
+    page.get_by_text("Enregistrer le seuil").click()
+    panel.get_by_text("Alerte créée.").wait_for()
+    assert writes[-1] == ("POST", "/api/alerts", dict(base, threshold=102, recurring=False, symbol="AAPL"))
+    assert len(history) == 1 and len(writes) == 3 and not checks and not errors, (checks, errors)
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.close()
+
+
 def interactive_chart(browser, width, offline=False):
     page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
@@ -1691,6 +1785,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactive_chart(browser, 320, offline=True)
         for width in (320, 1280):
+            chart_alerts(browser, width)
             interactive_chart(browser, width)
         interactions(browser)
         accounts_without_quote(browser)

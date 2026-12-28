@@ -32,7 +32,12 @@ function Panel({ path, children }) {
     setError('')
     api.request(path).then(d => { if (alive) setItems(d.items) })
       .catch(e => { if (alive) setError(e.message) })
-    return () => { alive = false }
+    const refresh = () => retry(v => v + 1)
+    if (path === '/alerts') window.addEventListener('xtb-alerts-checked', refresh)
+    return () => {
+      alive = false
+      window.removeEventListener('xtb-alerts-checked', refresh)
+    }
   }, [path, attempt])
   if (error) return <div role="alert" className="banner error">{error}
     <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>

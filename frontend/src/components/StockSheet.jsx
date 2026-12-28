@@ -101,7 +101,9 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
             <button className="btn" onClick={() => setHistoryRequested(symbol)}><Icon name="chart" />Charger le graphique</button>
             <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si nécessaire.</p>
           </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} currency={data.currency}
-            shownCurrency={shown} markers={holding?.symbol === symbol ? holding.markers : undefined} />}
+            shownCurrency={shown} markers={holding?.symbol === symbol ? holding.markers : undefined}
+            alerts={holding?.symbol === symbol ? holding.alerts : undefined}
+            allowAlerts={canTrack && !(fx.stale && shown !== data.currency)} />}
         <Holding symbol={symbol} holding={holding} retry={retryHolding} />
         {canTrack && <div className="quick">
           <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>
@@ -175,10 +177,15 @@ function useHolding(symbol) {
     let active = true
     setHolding(null)
     if (!symbol) return
+    const refresh = () => retry(n => n + 1)
+    window.addEventListener('xtb-alerts-checked', refresh)
     api.request('/portfolio/holding/' + encodeURIComponent(symbol)).then(d => {
       if (active) setHolding(d)
     }).catch(e => { if (active) setHolding({ error: e.message }) })
-    return () => { active = false }
+    return () => {
+      active = false
+      window.removeEventListener('xtb-alerts-checked', refresh)
+    }
   }, [symbol, attempt])
   return [holding, retry]
 }

@@ -9,6 +9,7 @@ import Backtest from './Backtest.jsx'
 import ProbabilityCone from './ProbabilityCone.jsx'
 import InteractiveChart from './InteractiveChart.jsx'
 import { path } from '../chartPath.js'
+import { alertState, priceAlerts } from '../chartAlerts.js'
 
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22
@@ -18,7 +19,7 @@ const fmtDate = (d, long) =>
   new Date(d + 'T00:00:00').toLocaleDateString('fr-FR',
     long ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short', year: '2-digit' })
 
-export default function PriceChart({ symbol, factor, currency, shownCurrency, markers }) {
+export default function PriceChart({ symbol, factor, currency, shownCurrency, markers, alerts, allowAlerts }) {
   const [interactive, setInteractive] = useState(false)
   const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
@@ -131,6 +132,7 @@ export default function PriceChart({ symbol, factor, currency, shownCurrency, ma
 
       {failed && <p role="alert" className="warning">Vue interactive indisponible. Le graphique classique reste accessible.</p>}
       {interactive ? <InteractiveChart rows={rows} points={hist.points} markers={markers}
+        alerts={alerts} allowAlerts={allowAlerts} native={currency} factor={factor}
         candles={candles} showSma={showSma} showRsi={showRsi} symbol={symbol} currency={shownCurrency || currency}
         hover={hover} setHover={setHover} price={price} navigate={navigate}
         onFailure={() => { setInteractive(false); setFailed(true) }} /> : <>
@@ -166,6 +168,13 @@ export default function PriceChart({ symbol, factor, currency, shownCurrency, ma
         })}
         {showSma && <path d={path(rows, x, y, 's50')} fill="none" stroke={COLORS.sma50} strokeWidth="1.3" />}
         {showSma && <path d={path(rows, x, y, 's200')} fill="none" stroke={COLORS.sma200} strokeWidth="1.3" />}
+        {priceAlerts(alerts, currency).map((a, i) => {
+          const value = a.threshold * factor
+          if (value < min || value > max) return null
+          const state = alertState(a)
+          return <line key={a.id || i} x1={L} x2={W - R} y1={y(value)} y2={y(value)}
+            className={'alert-line ' + state} />
+        })}
         {h && <line x1={x(hover)} x2={x(hover)} y1={T} y2={PH - B} className="cross" />}
         {!candles && <circle cx={x(current)} cy={y(rows[current].c)} r={h ? 3.6 : 2.8}
           fill={h ? 'var(--text)' : trendColor} stroke="var(--surface)" strokeWidth="1.2" />}
