@@ -1,6 +1,12 @@
 # Historique de My XTB Ultra
 
-## En développement — Screener intelligent
+## En développement — Graphiques interactifs
+
+- Vue facultative avec zoom, déplacement, réticule et export PNG. Les volumes, les opérations datées et le détail de chaque séance accompagnent les indicateurs existants.
+
+## Screener intelligent — déployé le 29 décembre 2026 (heure de Paris)
+
+[PR nº 59](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/59) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52405200666) · [Vérification Render de e6676d8](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52405491488) · 442 tests backend et 115 tests frontend réussis localement.
 
 - Cinq profils et six dimensions sur données disponibles, sélection quotidienne et comparaison à SPY à 1, 5 et 21 séances.
 

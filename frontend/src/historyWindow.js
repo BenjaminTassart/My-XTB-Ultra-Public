@@ -40,13 +40,15 @@ export function priceWindow(points, { id, start }, factor, indicators) {
   const convert = value => value == null ? null : value * factor
   let low = Infinity, high = -Infinity
   for (let i = start; i < points.length; i++) {
-    const [date, open, max, min, close] = points[i]
+    const [date, open, max, min, close, volume] = points[i]
     low = Math.min(low, min)
     high = Math.max(high, max)
     const previous = rows.at(-1)
     const sameWeek = weekly && previous && week(previous.date) === week(date)
     const row = {
       date, begin: sameWeek ? previous.begin : date,
+      volume: Number.isFinite(volume) && volume >= 0 && (!sameWeek || previous.volume != null)
+        ? volume + (sameWeek ? previous.volume : 0) : null,
       o: sameWeek ? previous.o : convert(open), c: convert(close),
       h: sameWeek ? Math.max(previous.h, convert(max)) : convert(max),
       l: sameWeek ? Math.min(previous.l, convert(min)) : convert(min),
