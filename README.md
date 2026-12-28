@@ -110,8 +110,10 @@ Sur le dépôt d’origine, les tâches sont actives par défaut sur `main`. Pou
 définir la variable GitHub Actions `XTB_TASKS_ENABLED` à `false`. Le workflow attend que
 `my-xtb-ultra.onrender.com` serve le commit attendu avant de demander un jeton GitHub
 OIDC à durée limitée, propre à chaque route. Le serveur vérifie la signature, le dépôt,
-son propriétaire, le workflow `tasks.yml`, la branche et le commit déployé. Ce mode est
+son propriétaire, le workflow autorisé pour la route, la branche et le commit déployé. Ce mode est
 limité à cette adresse Render et ne requiert aucun secret dans GitHub.
+
+Le suivi des [comptes annuels](#actualiser-les-archives) utilise son propre workflow `annual-accounts.yml`. Il accepte uniquement l’identité GitHub du dépôt d’origine. Les trois traitements ci-dessous utilisent `tasks.yml`.
 
 Dans Actions → Tâches planifiées, choisir `main` et le traitement à lancer. Pour vérifier
 les trois traitements ensemble après une modification de `tasks.yml` sur le dépôt
@@ -465,7 +467,7 @@ Ce rattrapage vérifie le dernier cours admissible. Il ne reconstitue pas les fr
 
 Dans **Recherche → Comptes annuels**, saisir un nom, un symbole ou un ISIN dans la recherche, puis choisir le titre dans la liste des archives. **Filtrer → Avec comptes annuels archivés** se combine avec le secteur et la place de cotation. La lecture directe ne demande ni cotation, ni conversion, ni appel à un fournisseur de marché. Si la cotation échoue, la fiche propose aussi un accès direct aux comptes disponibles.
 
-L’archive contient 1 708 exercices pour 574 titres du catalogue, dont 550 cotés aux États-Unis, 11 à Paris, 9 à Londres et 4 sur XETRA. Plusieurs classes d’actions peuvent partager les comptes du même émetteur. Chaque fiche présente deux ou trois exercices, la source et un lien vers la publication. La date de clôture des données SEC est affichée au mois, car les fichiers trimestriels normalisent les dates. Il peut exister des publications plus récentes.
+L’archive fournie contient 1 915 exercices pour 677 titres du catalogue, dont 550 cotés aux États-Unis, 114 à Paris, 9 à Londres et 4 sur XETRA. Plusieurs classes d’actions peuvent partager les comptes du même émetteur. Chaque fiche présente deux ou trois exercices, la source et un lien vers la publication. La date de clôture des données SEC est affichée au mois, car les fichiers trimestriels normalisent les dates. Il peut exister des publications plus récentes.
 
 Les montants conservent la devise publiée. Pour comparer des marges, vérifier le résultat retenu sur chaque fiche (part du groupe, part des actionnaires ordinaires ou résultat consolidé incluant les minoritaires). Le bénéfice dilué par action peut être absent ou se rapporter à une action ordinaire de l’émetteur plutôt qu’au certificat coté. Les trimestres, bénéfices manquants et consensus ne sont jamais extrapolés.
 
@@ -473,13 +475,27 @@ L’onglet **Résultats** conserve les sources habituelles pour les marchés cou
 
 ### Actualiser les archives
 
-Onze dossiers européens sont saisis dans `backend/app/annual_reports.py` à partir des rapports liés sur chaque fiche. Les autres proviennent des [jeux de données financières de la SEC](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets). Pour reproduire cette sélection, utiliser Python 3.11 ou plus récent, le [répertoire de cotations SEC](https://www.sec.gov/files/company_tickers_exchange.json) et les quatre ZIP du dernier trimestre 2025 au troisième trimestre 2026. Depuis la racine du dépôt, lancer la commande suivante.
+Le workflow **Comptes annuels** vérifie les nouveaux exercices les 10 et 24 de chaque mois à 6 h 43 UTC. On peut aussi le lancer depuis Actions sur `main`. Il s’exécute après une modification de ses scripts de collecte, de sa configuration ou des archives CSV sur `main`. La variable `XTB_TASKS_ENABLED` à `false` le suspend avec les autres tâches GitHub.
+
+Le suivi automatique couvre 673 titres. Les fiches indiquent le dernier contrôle de la source et distinguent la date du dépôt de la clôture de l’exercice.
+
+- Pour 110 titres cotés à Paris, `scripts/refresh_annual.py` interroge les [dépôts AMF diffusés par la DILA](https://www.data.gouv.fr/dataservices/api-info-financiere). L’ISIN du catalogue et le LEI de l’émetteur dans le rapport doivent correspondre. `scripts/build_amf_archive.py` extrait les données IFRS consolidées des documents ESEF. Les liens AMF téléchargent des fichiers ZIP ou XBRI qui peuvent être volumineux.
+- Pour 563 titres, le script consulte les [jeux de données financières de la SEC](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets). À chaque passage, il traite au maximum un trimestre clos après le dernier intégré, initialement le troisième trimestre 2026. Pour personnaliser l’identification du collecteur auprès de la SEC, définir le secret GitHub Actions `SEC_USER_AGENT` avec le nom de l’application et un contact. Cette option est indépendante du réglage sur Render.
+- Sept fiches suivies par l’AMF conservent le lien direct de l’émetteur jusqu’au prochain exercice accepté. TotalEnergies, SAP, adidas et BASF restent en suivi manuel dans `backend/app/annual_reports.py`.
+
+Une publication doit conserver l’émetteur, la devise et les rubriques du chiffre d’affaires et du résultat. Elle doit inclure l’exercice précédent et au moins un nouvel exercice consécutif. Les modifications d’un exercice déjà archivé et les séries non comparables exigent une vérification manuelle. Les journaux GitHub signalent les dossiers écartés. Un échec de téléchargement conserve les données précédentes et signale le passage en échec, même si d’autres dossiers valides ont pu être intégrés.
+
+Le workflow attend la version déployée puis utilise `GET` et `POST /api/tasks/annual-accounts` avec une identité GitHub OIDC dédiée. Il ne consulte ni les positions ni les clés des fournisseurs de marché. Le serveur valide le lot et l’enregistre en une transaction dans `public.cache` sous la clé `public-reports:v1`. Les fichiers livrés avec l’application restent disponibles si le cache est absent ou illisible. Le workflow ne modifie aucun fichier du dépôt.
+
+### Reproduire la sélection initiale de la SEC
+
+Utiliser Python 3.11 ou plus récent, le [répertoire de cotations SEC](https://www.sec.gov/files/company_tickers_exchange.json) et les quatre ZIP du dernier trimestre 2025 au troisième trimestre 2026. Depuis la racine du dépôt, lancer la commande suivante.
 
 ```sh
 python scripts/build_sec_archive.py company_tickers_exchange.json 2025q4.zip 2026q1.zip 2026q2.zip 2026q3.zip > annual.csv
 ```
 
-Le script travaille hors ligne. Il rapproche le symbole complet de l’identifiant SEC (CIK), conserve l’ISIN du catalogue et vérifie séparément les correspondances européennes. Il sélectionne les données annuelles non segmentées d’un même compte de résultat et d’une même devise. Avant de remplacer `backend/app/sec_annual.csv`, contrôler les changements d’émetteur, les rubriques de revenus et de bénéfice, les unités et les dates dans les publications. Les données structurées sont déclarées par les émetteurs et peuvent comporter des erreurs. Relancer les tests après chaque mise à jour.
+Le script travaille hors ligne. Il rapproche le symbole complet de l’identifiant SEC (CIK), conserve l’ISIN du catalogue et vérifie séparément les correspondances européennes. Il sélectionne les données annuelles non segmentées d’un même compte de résultat et d’une même devise. Avant de remplacer `backend/app/sec_annual.csv` ou `backend/app/amf_annual.csv`, contrôler les changements d’émetteur, les rubriques de revenus et de bénéfice, les unités et les dates dans les publications. Les données structurées sont déclarées par les émetteurs et peuvent comporter des erreurs. Relancer les tests après chaque mise à jour.
 
 ## Secours Supabase des contrôles d’alertes
 

@@ -1,4 +1,4 @@
-"""Authentification réservée aux trois traitements automatiques."""
+"""Authentification réservée aux traitements automatiques."""
 import os
 import re
 import secrets
@@ -7,13 +7,15 @@ import time
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
-from . import config, db, portfolio, screener, valuations
+from . import annual_updates, config, db, portfolio, screener, valuations
 
 HOST = "my-xtb-ultra.onrender.com"
 ISSUER = "https://token.actions.githubusercontent.com"
 REPO = "BenjaminTassart/My-XTB-Ultra-Public"
 REF = "refs/heads/main"
 WORKFLOW = f"{REPO}/.github/workflows/tasks.yml@{REF}"
+ANNUAL_WORKFLOW = f"{REPO}/.github/workflows/annual-accounts.yml@{REF}"
+ANNUAL_PATH = '/api/tasks/annual-accounts'
 KEYS = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks", timeout=5)
 
 
@@ -33,14 +35,15 @@ def github_event(token: str, path: str) -> str | None:
         )
     except (jwt.PyJWTError, ValueError, TypeError, RecursionError):
         return None
+    workflow = ANNUAL_WORKFLOW if path == ANNUAL_PATH else WORKFLOW
     if (
         claims.get("repository_id") == "1440292021"
         and claims.get("repository_owner_id") == "189707154"
         and claims.get("repository") == REPO
         and claims.get("ref") == REF
         and claims.get("sha") == revision
-        and claims.get("workflow_ref") == WORKFLOW
-        and claims.get("job_workflow_ref", WORKFLOW) == WORKFLOW
+        and claims.get("workflow_ref") == workflow
+        and claims.get("job_workflow_ref", workflow) == workflow
         and claims.get("event_name") in ("schedule", "workflow_dispatch", "push")
     ):
         return claims["event_name"]
@@ -48,7 +51,7 @@ def github_event(token: str, path: str) -> str | None:
 
 
 def require_task(request: Request, x_cron_secret: str | None = Header(default=None)):
-    if config.CRON_SECRET and x_cron_secret and secrets.compare_digest(
+    if request.url.path != ANNUAL_PATH and config.CRON_SECRET and x_cron_secret and secrets.compare_digest(
         config.CRON_SECRET.encode(), x_cron_secret.encode("latin-1")
     ):
         return
@@ -90,3 +93,25 @@ def cron_refresh(only_if_overdue: bool = False):
     if only_if_overdue:
         return screener.refresh(automatic=True, only_if_overdue=True)
     return screener.refresh(automatic=True)
+
+
+@router.get('/annual-accounts')
+def annual_cursor():
+    return annual_updates.cursor()
+
+
+@router.post('/annual-accounts')
+async def annual_delivery(request: Request):
+    # Seul le traitement dédié de la révision déployée peut livrer des données publiques.
+    from starlette.concurrency import run_in_threadpool
+    import json
+
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > annual_updates.MAX_BYTES:
+            raise HTTPException(413, 'Lot trop volumineux.')
+        body.extend(chunk)
+    try:
+        return await run_in_threadpool(annual_updates.publish, json.loads(body))
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError) as exc:
+        raise HTTPException(422, 'Lot annuel incohérent. Aucune modification.') from exc

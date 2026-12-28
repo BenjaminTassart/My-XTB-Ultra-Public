@@ -78,7 +78,7 @@ export default function Results({ symbol, annualOnly = false, hasArchive = false
       {data && <InfoTip title="Source et calcul des variations">
         <p className="muted">Source · {data.source}. Montants abrégés en k, M et Md. Montant complet au survol. {data.archive ? 'Les montants conservent la devise des comptes.' : 'Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée.'} Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
         <p>La marge nette correspond au résultat net divisé par le chiffre d’affaires, exprimé en pourcentage. Sa variation est en points de pourcentage. Une base de chiffre d’affaires nulle ou négative empêche le calcul.</p>
-        {data.archive?.filed && <p>Le bénéfice par action est celui publié par la société. Il peut différer du montant par certificat de dépôt coté.</p>}
+        {data.archive?.month_precision && <p>Le bénéfice par action est celui publié par la société. Il peut différer du montant par certificat de dépôt coté.</p>}
         <p>Choisis une barre pour consulter une période. Le graphique garde la devise publiée. Les montants des autres devises sont écartés.</p>
         {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
       </InfoTip>}
@@ -91,8 +91,16 @@ export default function Results({ symbol, annualOnly = false, hasArchive = false
         {data.archive && <div className="archive-note">
           <strong>Comptes annuels · {data.rows.at(-1).date.slice(0, 4)}–{data.rows[0].date.slice(0, 4)}</strong>
           {data.archive.fallback && <p>Les données du fournisseur sont indisponibles. Voici les comptes archivés.</p>}
-          <p>{data.archive.filed ? 'Dépôt SEC du ' + displayDate(data.archive.filed) + '. Clôtures indiquées au mois.' : 'Archive mise à jour manuellement.'} La marge utilise le résultat net {data.archive.income_basis || 'part du groupe'}. {data.archive.note}</p>
-          <a className="link" href={data.archive.url} target="_blank" rel="noopener noreferrer">{data.source} ↗</a>
+          {data.archive.filed && <p>Dépôt {data.archive.provider === 'amf' ? 'AMF' : 'SEC'} du {displayDate(data.archive.filed)}.
+            {data.archive.month_precision && ' Clôtures indiquées au mois.'}</p>}
+          <p>La marge utilise le résultat net {data.archive.income_basis || 'part du groupe'}. {data.archive.note}</p>
+          <p>{data.archive.automatic
+            ? (data.archive.updated ? 'Archive actualisée automatiquement.' : 'Suivi automatique des publications.')
+            : 'Archive mise à jour manuellement.'}
+            {data.archive.checked && ' Dernier contrôle le ' + displayDate(data.archive.checked) + '.'}</p>
+          <a className="link" href={data.archive.url} target="_blank" rel="noopener noreferrer">
+            {data.archive.provider === 'amf' ? 'Télécharger le rapport AMF (' + data.archive.url.split('.').at(-1).toUpperCase() + ')' : data.source + ' ↗'}
+          </a>
         </div>}
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
         {!data.rows.length && <div className="card pad">

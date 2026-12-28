@@ -1,0 +1,64 @@
+name: Comptes annuels
+on:
+  schedule:
+    - cron: '43 6 10,24 * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/annual-accounts.yml
+      - scripts/refresh_annual.py
+      - scripts/build_amf_archive.py
+      - scripts/build_sec_archive.py
+      - backend/app/*_annual.csv
+
+permissions: {}
+concurrency:
+  group: annual-accounts
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.repository_id == '1440292021' && github.ref == 'refs/heads/main' &&
+      (vars.XTB_TASKS_ENABLED == 'true' || vars.XTB_TASKS_ENABLED == '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      XTB_BASE_URL: https://my-xtb-ultra.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Attendre la version déployée
+        run: bash scripts/check-deploy.sh
+      - name: Contrôler les publications et livrer les nouveaux exercices
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          set -euo pipefail
+          endpoint="$XTB_BASE_URL/api/tasks/annual-accounts"
+          dossier="$(mktemp -d)"
+          trap 'rm -rf "$dossier"' EXIT
+          appeler() {
+            local jeton
+            jeton=$(curl -fsS --max-time 25 -G --data-urlencode "audience=$endpoint" \
+              -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" |
+              jq -er '.value | select(type == "string" and length > 0)') || return 1
+            echo "::add-mask::$jeton"
+            curl -fsS --max-time 65 -H "Authorization: Bearer $jeton" "$@" "$endpoint"
+          }
+          appeler -o "$dossier/state.json"
+          python scripts/refresh_annual.py "$dossier/state.json" "$dossier/publications.json"
+          appeler -H 'Content-Type: application/json' --data-binary "@$dossier/publications.json" -o "$dossier/result.json"
+          jq -er '"Exercices actualisés · " + (.updated | tostring) + " · SEC jusqu’à " + .through' "$dossier/result.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ -f "$dossier/publications.json.retry" ]]; then
+            echo "::error::Certains téléchargements ont échoué. Les anciennes publications restent disponibles."
+            exit 1
+          fi
