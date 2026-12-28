@@ -1,5 +1,5 @@
 from test_api import client, fake_http, H
-from test_ledger import create, BUY, SELL
+from test_ledger import create, BUY, SELL, DIV
 from app import service
 
 
@@ -11,6 +11,7 @@ def test_holding_is_private_scoped_and_never_refreshes_prices(client, monkeypatc
     for ident, quantity in ((first, 4), (second, 10)):
         assert client.post(f'/api/positions/{ident}/movements', headers=H,
                            json=dict(SELL, quantity=quantity)).is_success
+    assert client.post(f'/api/positions/{first}/movements', headers=H, json=DIV).is_success
     for symbol in ['AAPL', 'MSFT']:
         assert client.post('/api/alerts', headers=H, json=dict(
             symbol=symbol, daily=True, recurring=True, threshold=3, direction='below')).is_success
@@ -25,7 +26,9 @@ def test_holding_is_private_scoped_and_never_refreshes_prices(client, monkeypatc
     assert client.get(url + 'A%20B', headers=H).status_code == 400
     assert client.get(url + 'aapl', headers=H).json() == {
         'symbol': 'AAPL', 'lots': [{'portfolio': 'PEA', 'quantity': 6}],
+        'markers': [dict(day=BUY['purchase_date'], kind='BUY')] * 2 +
+                   [dict(day=SELL['day'], kind='SELL')] * 2 + [dict(day=DIV['day'], kind='DIVIDEND')],
         'alerts': [dict(threshold=3, direction='below', daily=True, recurring=True,
                         currency='USD', triggered_at=None)]}
     assert client.get(url + 'MC.PA', headers=H).json() == {
-        'symbol': 'MC.PA', 'lots': [], 'alerts': []}
+        'symbol': 'MC.PA', 'lots': [], 'alerts': [], 'markers': []}

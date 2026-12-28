@@ -132,6 +132,74 @@ def ranking(browser, width):
     page.close()
 
 
+def interactive_chart(browser, width, offline=False):
+    page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
+    page.set_default_timeout(5000)
+    calls, errors, library = [], [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: library.append(r.url) if "lightweight-charts" in r.url else None)
+    if offline:
+        page.route("**/assets/lightweight-charts*.js", lambda r: r.abort())
+
+    def fixture(route):
+        if "/api/history/" in route.request.url:
+            calls.append(route.request.url)
+            points = [[str(date(2025, 1, 1) + timedelta(days=i)), 98+i, 102+i, 97+i, 100+i,
+                       1000+i if i else None] for i in range(90)]
+            return route.fulfill(json=dict(symbol="MC.PA", source="fmp", points=points))
+        if "/api/portfolio/holding/" in route.request.url:
+            return route.fulfill(json=dict(symbol="MC.PA", lots=[], alerts=[],
+                markers=[dict(kind="BUY", day="2025-01-01"), dict(kind="DIVIDEND", day="2025-03-31")]))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator("nav").get_by_text("Recherche").click()
+    page.get_by_label("Symbole boursier").fill("MC.PA")
+    page.get_by_role("button", name="Voir", exact=True).click()
+    page.get_by_role("button", name="Charger le graphique").click()
+    page.locator(".periods").get_by_text("Tout", exact=True).click()
+    classic = page.get_by_role("slider", name="Graphique du cours de MC.PA")
+    classic.press("End")
+    assert "189,00" in classic.get_attribute("aria-valuetext") and not library
+    page.get_by_role("button", name="Graphique interactif", exact=True).tap()
+    if offline:
+        page.get_by_text("Vue interactive indisponible", exact=False).wait_for()
+        assert classic.is_visible() and len(calls) == 1
+        page.close()
+        return
+    chart = page.locator(".interactive-plot")
+    chart.locator("canvas").first.wait_for()
+    detail = page.locator(".session-detail")
+    chart.press("End")
+    assert "C 189,00" in detail.inner_text(), detail.inner_text()
+    detail.get_by_text("Dividende · 2025-03-31").wait_for()
+    chart.press("Home")
+    assert "Achat · 2025-01-01" in detail.inner_text() and "Volume · —" in detail.inner_text()
+    chart.press("ArrowRight")
+    assert "C 101,00" in detail.inner_text()
+    page.get_by_text("Options du graphique").click()
+    for label in ("Chandeliers", "Moyennes mobiles", "RSI 14"):
+        page.get_by_role("button", name=label).click()
+    chart.press("End")
+    assert "MM50 164,50" in detail.inner_text(), (detail.inner_text(), errors)
+    assert "RSI 14 · 100,0" in detail.inner_text()
+    page.get_by_role("button", name="Zoom avant").tap()
+    chart.tap(position={"x": 44, "y": 120})
+    page.wait_for_function("document.querySelector('.interactive-plot').getAttribute('aria-valuenow') !== '90'")
+    page.get_by_role("button", name="Zoom arrière").click()
+    page.get_by_role("button", name="Recadrer").click()
+    with page.expect_download() as download:
+        page.get_by_role("button", name="PNG").click()
+    assert download.value.path().read_bytes().startswith(b"\x89PNG")
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
+    page.get_by_text("Revenir au graphique classique").click()
+    assert classic.is_visible() and len(calls) == 1 and len(library) == 1 and not errors, errors
+    page.close()
+
+
 def backtesting(browser, width):
     page = app_page(browser, viewport={"width": width, "height": 740}, service_workers="block")
     page.set_default_timeout(5000)
@@ -1606,6 +1674,9 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        interactive_chart(browser, 320, offline=True)
+        for width in (320, 1280):
+            interactive_chart(browser, width)
         interactions(browser)
         accounts_without_quote(browser)
         confirmations(browser)

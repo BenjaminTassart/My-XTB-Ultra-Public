@@ -97,6 +97,33 @@ La couverture dépend des historiques consultés, y compris SPY, ce qui introdui
 un biais de sélection. Le budget supplémentaire est de zéro appel fournisseur.
 Il peut donc ne pas y avoir de classement ou de résultat pour une séance donnée.
 
+## Graphique interactif
+
+Sur une fiche, ouvrir **Aperçu → Graphique interactif**. Le graphique classique
+reste le choix initial et prend le relais si le module ne peut pas se charger.
+Les deux vues partagent l’historique, les périodes et le calcul des indicateurs.
+La bibliothèque est servie par l’application à la demande. Le zoom, le déplacement
+et l’export ne déclenchent aucune requête de marché.
+
+- Utiliser la molette, le pincement ou les boutons de zoom. Faire glisser pour se
+  déplacer et choisir **Recadrer** pour retrouver la période complète.
+- Survoler ou toucher une séance pour lire ses valeurs sous le graphique.
+  Les flèches gauche et droite, Début et Fin parcourent les séances au clavier.
+- **Options du graphique** contrôle les chandeliers, les MM50 et MM200 et le RSI 14.
+  Les moyennes et le RSI restent calculés sur les clôtures quotidiennes.
+- Les volumes ne sont pas convertis en devise. En vue hebdomadaire, la somme
+  est omise si une des séances fournies ne renseigne pas son volume.
+- Le journal regroupe tous les portefeuilles, y compris les lots soldés.
+  Les flèches indiquent achats et ventes, les points les dividendes. Un événement
+  sans date ou sans séance correspondante est omis. Les dates réelles restent
+  visibles dans le détail d’une semaine. Désactiver **Journal** avant un export
+  PNG si les marqueurs d’opérations doivent rester privés.
+
+La vue utilise [TradingView Lightweight Charts™ 5.4.0](https://tradingview.github.io/lightweight-charts/docs)
+([Apache 2.0](frontend/public/lightweight-charts-license.txt)) et Fancy Canvas
+([MIT](frontend/public/fancy-canvas-license.txt)). L’attribution et les liens vers les
+licences figurent sous la vue interactive.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.

@@ -6,6 +6,7 @@ import { dailyIndicators, priceWindow, windows } from '../historyWindow.js'
 import Icon from './Icon.jsx'
 import Quantitative from './Quantitative.jsx'
 import Backtest from './Backtest.jsx'
+import InteractiveChart from './InteractiveChart.jsx'
 import { path } from '../chartPath.js'
 
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
@@ -16,7 +17,9 @@ const fmtDate = (d, long) =>
   new Date(d + 'T00:00:00').toLocaleDateString('fr-FR',
     long ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short', year: '2-digit' })
 
-export default function PriceChart({ symbol, factor, currency }) {
+export default function PriceChart({ symbol, factor, currency, shownCurrency, markers }) {
+  const [interactive, setInteractive] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
   const [hist, setHist] = useState(null)
   const [error, setError] = useState(null)
@@ -125,6 +128,11 @@ export default function PriceChart({ symbol, factor, currency }) {
         )}
       </div>
 
+      {failed && <p role="alert" className="warning">Vue interactive indisponible. Le graphique classique reste accessible.</p>}
+      {interactive ? <InteractiveChart rows={rows} points={hist.points} markers={markers}
+        candles={candles} showSma={showSma} showRsi={showRsi} symbol={symbol} currency={shownCurrency || currency}
+        hover={hover} setHover={setHover} price={price} navigate={navigate}
+        onFailure={() => { setInteractive(false); setFailed(true) }} /> : <>
       <svg ref={ref} viewBox={`0 0 ${W} ${PH}`} className="chart" role="slider" tabIndex={0}
            aria-valuemin={1} aria-valuemax={n} aria-valuenow={(hover ?? n - 1) + 1}
            aria-valuetext={dateLabel(h || rows[n - 1]) + ' · ' + price(h?.c ?? last)}
@@ -176,6 +184,11 @@ export default function PriceChart({ symbol, factor, currency }) {
         </svg>
       )}
 
+      </>}
+      <button type="button" className="chip chart-mode" aria-pressed={interactive}
+        onClick={() => { setInteractive(!interactive); setHover(null); setFailed(false) }}>
+        {interactive ? 'Revenir au graphique classique' : 'Graphique interactif'}
+      </button>
       <SegmentedControl label="Période" className="periods" value={range}
         options={ranges.map(r => [r.id, r.id])} onChange={value => { setRange(value); setHover(null) }} />
       <div className="session-nav">

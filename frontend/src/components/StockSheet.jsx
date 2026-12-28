@@ -48,6 +48,7 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
   }
 
   const fx = useRate(data?.currency)
+  const [holding, retryHolding] = useHolding(data?.symbol)
   const { rate, currency: shown } = fx
   const cv = (v) => (v == null ? null : v * rate)
   const t = trend(data?.change)
@@ -99,8 +100,9 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
           <div className="empty">
             <button className="btn" onClick={() => setHistoryRequested(symbol)}><Icon name="chart" />Charger le graphique</button>
             <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si nécessaire.</p>
-          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} currency={data.currency} />}
-        <Holding symbol={symbol} />
+          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} currency={data.currency}
+            shownCurrency={shown} markers={holding?.symbol === symbol ? holding.markers : undefined} />}
+        <Holding symbol={symbol} holding={holding} retry={retryHolding} />
         {canTrack && <div className="quick">
           <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>
           <button className="btn" onClick={() => onStart('positions', data.currency)}>Ajouter une position</button>
@@ -166,17 +168,22 @@ function Indicators({ data, capital }) {
   </>
 }
 
-function Holding({ symbol }) {
+function useHolding(symbol) {
   const [holding, setHolding] = useState(null)
   const [attempt, retry] = useState(0)
   useEffect(() => {
     let active = true
     setHolding(null)
+    if (!symbol) return
     api.request('/portfolio/holding/' + encodeURIComponent(symbol)).then(d => {
       if (active) setHolding(d)
     }).catch(e => { if (active) setHolding({ error: e.message }) })
     return () => { active = false }
   }, [symbol, attempt])
+  return [holding, retry]
+}
+
+function Holding({ symbol, holding, retry }) {
   if (!holding) return <Skeleton label="Chargement des positions et alertes…" />
   if (holding.error || holding.symbol !== symbol) return <p className="warning">
     Positions et alertes indisponibles. <button className="link" onClick={() => retry(n => n + 1)}>Réessayer</button>

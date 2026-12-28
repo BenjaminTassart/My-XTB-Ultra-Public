@@ -439,14 +439,23 @@ def router(require_code, clean_symbol):
     def holding(symbol: str):
         """Contexte de la fiche sans lancer la valorisation des autres titres."""
         code = clean_symbol(symbol)
+        positions = ledger.lots(code)
         lots = [{'portfolio': p.get('portfolio_name') or 'Principal', 'quantity': p['quantity']}
-                for p in ledger.lots(code) if p['quantity'] > 0]
+                for p in positions if p['quantity'] > 0]
+        # Le graphique inclut aussi les lots soldés, sans montant ni identifiant.
+        markers = []
+        for position in positions:
+            if position['purchase_date']:
+                markers.append(dict(day=position['purchase_date'], kind='BUY'))
+            markers.extend(dict(day=m['day'], kind=m['kind']) for m in position['movements']
+                           if m['day'] and m['kind'] in ('SELL', 'DIVIDEND'))
+        markers.sort(key=lambda m: (m['day'], m['kind']))
         a = db.alerts.c
         query = select(a.threshold, a.direction, a.currency, a.daily, a.recurring,
                        a.triggered_at).where(a.symbol == code).order_by(a.threshold, a.id)
         with db.engine.connect() as conn:
             alerts = [dict(row) for row in conn.execute(query).mappings()]
-        return {'symbol': code, 'lots': lots, 'alerts': alerts}
+        return {'symbol': code, 'lots': lots, 'alerts': alerts, 'markers': markers}
 
     @r.post('/positions/{ident}/movements')
     def record_movement(ident: uuid.UUID, body: ledger.Movement):
