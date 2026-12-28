@@ -1,13 +1,15 @@
 import React, { useState } from 'react'
 import { api } from '../api.js'
-import { compare, readIndex } from '../benchmark.js'
-import { num, signedPct } from '../format.js'
+import { compare, compareDrawdowns, readIndex } from '../benchmark.js'
+import { num, pct, signedPct } from '../format.js'
 import { Skeleton } from './UI.jsx'
 
 const funds = {
   EUR: { 'CW8.PA': 'MSCI World', 'ESE.PA': 'S&P 500', 'CAC.PA': 'CAC 40' },
   USD: { URTH: 'MSCI World', SPY: 'S&P 500' },
 }
+
+const date = day => day ? day.split('-').reverse().join('/') : '—'
 
 function Chart({ points, label }) {
   const [selected, setSelected] = useState('')
@@ -18,8 +20,9 @@ function Chart({ points, label }) {
   const y = v => 12 + 134 * (high - v) / (high - low)
   const x = day => 64 + 320 * (Date.parse(day) - Date.parse(first.day)) / (Date.parse(last.day) - Date.parse(first.day))
   const gap = current.portfolio - current.reference
+  const risk = compareDrawdowns(points, current.day)
   return <>
-    <p className="muted">Base 100 du {first.day} au {last.day} · {points.length} dates communes</p>
+    <p className="muted">Base 100 du {date(first.day)} au {date(last.day)} · {points.length} dates communes</p>
     <svg viewBox="0 0 400 160" width="100%" role="img" aria-label={'Rendement du portefeuille et de ' + label + ' en base 100'}>
       {[high, 100, low].filter(n => n === 100 || Math.abs(y(n) - y(100)) > 15).map(n => <g key={n}>
         <line x1="64" x2="384" y1={y(n)} y2={y(n)} stroke="var(--border)" />
@@ -34,16 +37,36 @@ function Chart({ points, label }) {
     </svg>
     <label className="record">Date comparée
       <select value={current.day} onChange={e => setSelected(e.target.value)}>
-        {[...points].reverse().map(p => <option key={p.day}>{p.day}</option>)}
+        {[...points].reverse().map(p => <option key={p.day} value={p.day}>{date(p.day)}</option>)}
       </select>
     </label>
-    <p>Portefeuille (trait plein) · <strong>{signedPct(current.portfolio - 100)}</strong></p>
-    <p>{label} (pointillés) · <strong>{signedPct(current.reference - 100)}</strong></p>
-    <p>Écart · <strong>{gap > 0 ? '+' : ''}{num(gap)} points</strong></p>
+    <table className="benchmark-table" aria-label={'Comparaison du ' + date(first.day) + ' au ' + date(current.day)}>
+      <thead><tr><td /><th scope="col">Portefeuille</th><th scope="col">{label}</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Rendement</th>
+          <td>{signedPct(current.portfolio - 100)}</td><td>{signedPct(current.reference - 100)}</td></tr>
+        {risk && <>
+          <tr><th scope="row">Baisse max.</th>
+            <td>{pct(risk.portfolio.worst)}</td><td>{pct(risk.reference.worst)}</td></tr>
+          {(risk.portfolio.start || risk.reference.start) && <>
+            <tr><th scope="row">Sommet</th>
+              <td>{date(risk.portfolio.start)}</td><td>{date(risk.reference.start)}</td></tr>
+            <tr><th scope="row">Creux</th>
+              <td>{date(risk.portfolio.trough)}</td><td>{date(risk.reference.trough)}</td></tr>
+          </>}
+        </>}
+      </tbody>
+    </table>
+    <p>Écart de rendement · <strong>{gap > 0 ? '+' : ''}{num(gap)} points</strong></p>
+    {risk && Math.abs(risk.gap) >= 0.00005 && <p>La baisse maximale du portefeuille est{' '}
+      <strong>{risk.gap > 0 ? 'moins' : 'plus'} forte de {num(Math.abs(risk.gap) * 100)} points</strong> que celle de la référence.</p>}
+    <p className="muted">{risk
+      ? 'Les baisses utilisent uniquement les dates communes jusqu’au ' + date(current.day) + '. Des creux entre deux dates peuvent manquer.'
+      : 'Choisis une date plus récente pour comparer les baisses.'}</p>
   </>
 }
 
-export default function Benchmark({ curve, currency }) {
+export default function Benchmark({ curve, currency, followPeriod = false }) {
   const choices = funds[currency]
   const [symbol, choose] = useState(Object.keys(choices)[0])
   const [series, setSeries] = useState(null)
@@ -87,9 +110,10 @@ export default function Benchmark({ curve, currency }) {
     {error && <p role="alert">{error}</p>}
     {series && <>
       <p className="muted" style={{ overflowWrap: 'anywhere' }}>Source · {series.source}</p>
-      <div className="chips">{[30, 90, 365, 0].map(n => <button key={n} className="chip" aria-pressed={days === n}
-        onClick={() => setDays(n)}>{n ? n + ' j' : 'Tout'}</button>)}</div>
-      {points ? <Chart key={days} points={points} label={choices[symbol] || 'Indice importé'} />
+      {followPeriod ? <p className="muted">La comparaison suit la période du bilan.</p>
+        : <div className="chips">{[30, 90, 365, 0].map(n => <button key={n} className="chip" aria-pressed={days === n}
+          onClick={() => setDays(n)}>{n ? n + ' j' : 'Tout'}</button>)}</div>}
+      {points ? <Chart key={days + ':' + curve[0].day} points={points} label={choices[symbol] || 'Indice importé'} />
         : <p>Il faut deux dates communes et un capital initial positif. Élargis la période ou importe une autre série.</p>}
     </>}
   </details>

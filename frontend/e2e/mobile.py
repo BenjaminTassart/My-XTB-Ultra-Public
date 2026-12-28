@@ -1180,6 +1180,7 @@ def assessment(browser, width):
             return route.fulfill(json={"ok": True})
         if url.path == "/api/portfolio":
             items = [dict(portfolio_name=name, currency="EUR", symbol=symbol, quantity=1, value=value,
+                          unrealized=[100, -25][i], realized=0, dividends=[0, 5][i],
                           id=i, movements=[], purchase_date=days[0])
                      for i, (name, symbol, value) in enumerate(zip(accounts, ["AAA", "BBB"], [600, 300]))]
             cash = [dict(kind="OPEN", currency="EUR", day=days[0], amount="700", portfolio_name=accounts[0]),
@@ -1210,7 +1211,31 @@ def assessment(browser, width):
     assert "11,11 %" in review.inner_text()
     assert "08/01/2026, 3 jours" in review.inner_text()
     assert review.get_by_text("Volatilité annualisée", exact=True).is_visible()
+    results = page.locator(".holding-results")
+    assert "80,00" in results.locator(".result-sum").inner_text()
+    results.locator("summary").filter(has_text="BBB").click()
+    assert "-25,00" in results.locator(".result-row[open]").inner_text()
+    change = review.locator("summary").filter(has_text="Comprendre la variation")
+    change.click()
+    assert "1 000,00" in " ".join(review.locator(".amounts").inner_text().split())
     visual(page, "bilan", theme)
+    review.locator("summary").filter(has_text="Comparer à un indice").click()
+    review.get_by_role("combobox", name="Référence").select_option("csv")
+    series = "date;close;currency\n" + "\n".join(f"{days[i]};{v};EUR" for i, v in
+                                                [(0, 100), (2, 115), (4, 103.5), (7, 115), (33, 120), (40, 108)])
+    review.get_by_label("Importer les clôtures").set_input_files({
+        "name": "indice.csv", "mimeType": "text/csv", "buffer": series.encode()})
+    table = review.get_by_role("table")
+    drawdown = table.get_by_role("row").filter(has_text="Baisse max.")
+    drawdown.wait_for()
+    assert drawdown.get_by_role("cell").all_text_contents() == ["-25,00 %", "-10,00 %"]
+    review.get_by_text("plus forte de 15,00 points", exact=True).wait_for()
+    visual(page, "bilan-indice", theme)
+    comparison = review.get_by_label("Date comparée")
+    comparison.select_option(days[2])
+    assert drawdown.get_by_role("cell").all_text_contents() == ["0,00 %", "0,00 %"]
+    comparison.select_option(days[0])
+    assert not drawdown.count()
     review.get_by_role("button", name="Drawdown maximal").click()
     chart = review.get_by_role("slider", name="Baisse depuis le sommet")
     assert chart.get_attribute("aria-valuetext") == "05/01/2026 · -25,00 %"
@@ -1229,6 +1254,9 @@ def assessment(browser, width):
     review.get_by_text("7 / 30").wait_for()
     assert not review.get_by_text("Volatilité annualisée", exact=True).count()
     assert "03/02/2026 – 10/02/2026" in review.inner_text()
+    assert drawdown.get_by_role("cell").all_text_contents() == ["0,00 %", "-10,00 %"]
+    assert "03/02/2026" in review.locator(".amounts").inner_text()
+    assert "80,00" in results.locator(".result-sum").inner_text()
     review.get_by_role("button", name="30 j", exact=True).click()
     review.get_by_text("Volatilité annualisée", exact=True).wait_for()
     assert rate.input_value() == "2,5"
@@ -1245,15 +1273,73 @@ def assessment(browser, width):
     page.get_by_label("Portefeuille affiché").select_option(accounts[1])
     review.get_by_text("Premier relevé avec liquidités", exact=False).wait_for()
     assert not review.get_by_text("Drawdown maximal", exact=False).count()
+    assert "-20,00" in results.locator(".result-sum").inner_text() and "AAA" not in results.inner_text()
     assert "30,00" in stress.inner_text()
     assert ("/api/valuations", {"currency": ["EUR"], "portfolio_name": [accounts[1]]}) in requests
     page.get_by_label("Portefeuille affiché").select_option(accounts[0])
     review.get_by_text("39 jours sans relevé", exact=False).wait_for()
     assert review.get_by_text("0 / 30").is_visible()
+    assert "100,00" in results.locator(".result-sum").inner_text() and "BBB" not in results.inner_text()
     assert "60,00" in stress.inner_text()
     visual(page, "bilan-espacé", theme)
     assert not [p for p, q in requests if p.startswith(("/api/history/", "/api/stock/", "/api/fx"))]
     assert not errors and not writes, (errors, writes)
+    page.close()
+
+
+def holding_results(browser, width):
+    """Un mouvement sans relevé limite le bilan. Les résultats restent propres à chaque devise."""
+    page = app_page(browser, viewport={"width": width, "height": 800}, service_workers="block")
+    page.set_default_timeout(5000)
+    errors, unexpected = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    first, gap, start, end = ("2026-03-0" + str(i) for i in range(1, 5))
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if route.request.method != "GET" or path.startswith(("/api/history/", "/api/stock/", "/api/fx")):
+            unexpected.append(path)
+        if path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if path == "/api/portfolio":
+            items = [dict(id=i, symbol=symbol, purchase_date=first, currency="EUR", movements=[],
+                          quantity=0, value=0, realized=profit, dividends=1, unrealized=0)
+                     for i, (symbol, profit) in enumerate(zip(
+                         ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "AAA"], [9, -6, 2, 1, 0, -1, 4]))]
+            items.append(dict(id=8, symbol="USX", currency="USD", quantity=1, value=100, purchase_date=first,
+                              movements=[], realized=3, dividends=4, unrealized=99, quote_stale=True, stale=True))
+            cash = [dict(kind="OPEN", currency=unit, day=first, amount="100") for unit in ["EUR", "USD"]]
+            cash.extend([dict(kind="DEPOSIT", currency="EUR", day=gap, amount="30"),
+                         dict(kind="WITHDRAW", currency="EUR", day=end, amount="10")])
+            return route.fulfill(json=dict(items=items, total=100, currency="EUR", complete=True, stale=True,
+                                           cash=cash, today=end, cash_total=110, net_value=210))
+        if path == "/api/valuations":
+            return route.fulfill(json={"items": [dict(day=d, net_value=v, currency="EUR", verified=True)
+                                                  for d, v in [(first, 170), (start, 200), (end, 210)]]})
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio&view=bilan")
+    review, results = page.locator(".review"), page.locator(".holding-results")
+    review.get_by_text("Un relevé manque le 02/03/2026", exact=False).wait_for()
+    assert "03/03/2026 – 04/03/2026" in review.inner_text()
+    assert "+10,00 %" in review.inner_text()
+    review.locator("summary").filter(has_text="Comprendre la variation").click()
+    assert "-10,00" in review.locator(".amounts").inner_text() and "+20,00" in review.locator(".amounts").inner_text()
+    rows = results.locator(".result-row")
+    assert rows.count() == 5 and "15,00" in rows.first.inner_text()
+    rows.first.locator("summary").click()
+    assert "2 lots regroupés" in rows.first.inner_text() and "Clôturée" in rows.first.inner_text()
+    results.get_by_role("button", name="Voir les 6 titres").click()
+    assert rows.count() == 6 and "16,00" in results.locator(".result-sum").inner_text()
+    visual(page, "bilan-titres", "dark")
+    results.get_by_role("button", name="USD", exact=True).click()
+    assert rows.count() == 1 and "USX" in rows.first.inner_text()
+    assert "Indisponible" in results.inner_text() and "99,00" not in results.inner_text()
+    assert "3,00" in results.inner_text() and "4,00" in results.inner_text()
+    results.get_by_role("button", name="EUR", exact=True).click()
+    assert "USX" not in results.inner_text() and rows.count() == 5
+    assert not errors and not unexpected, (errors, unexpected)
     page.close()
 
 
@@ -1316,6 +1402,7 @@ if __name__ == "__main__":
             initial_balance(browser, width)
             notification_test(browser, width)
             assessment(browser, width)
+            holding_results(browser, width)
             benchmark(browser, width)
             check(browser, width)
             dashboard(browser, width)

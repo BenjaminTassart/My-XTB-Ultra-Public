@@ -44,6 +44,12 @@ export function ReferenceRates({ rates, result, currency }) {
   </details>
 }
 
+export function HistoryGap({ result }) {
+  if (!result.gap) return null
+  return <p className="warning">Un relevé manque le {result.gap.split('-').reverse().join('/')}, jour d’un dépôt ou d’un retrait.
+    {' '}Le calcul exclut les dates antérieures au {result.start.split('-').reverse().join('/')}.</p>
+}
+
 export function Performance({ items, data }) {
   const { result, rates, loading, retry } = usePerformance(items, data)
   const currency = data.currency
@@ -53,6 +59,7 @@ export function Performance({ items, data }) {
   </p>
   return <section>
     <h3>Performance du {result.start} au {result.end}</h3>
+    <HistoryGap result={result} />
     <p>Gain hors apports nets · <strong>{money(result.gain, data.currency)}</strong></p>
     <p>Rendement cumulé (TWR) · <strong>{pct(result.twr)}</strong></p>
     <p>Rendement annualisé (XIRR) · <strong>{pct(result.xirr)}</strong></p>

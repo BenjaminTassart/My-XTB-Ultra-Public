@@ -44,11 +44,21 @@ function historyRows(items, data) {
       : 'Il faut deux relevés avec liquidités à des dates différentes depuis le dernier solde initial.' }
   if (rows.some((r, i) => i > 0 && rows[i - 1].day === r.day))
     return { reason: 'Plusieurs relevés portent la même date. Vérifie ton historique.' }
+  // Sans valeur le jour d'un flux, on ne peut pas séparer le mouvement du
+  // rendement. Le premier relevé suivant intègre déjà ce flux.
+  const known = new Set(rows.map(r => r.day))
+  const gap = data.cash.filter(e => (e.kind === 'DEPOSIT' || e.kind === 'WITHDRAW')
+    && e.day > rows[0].day && e.day < rows.at(-1).day && !known.has(e.day))
+    .map(e => e.day).sort().at(-1)
+  if (gap) rows = rows.filter(r => r.day > gap)
   // Un compte ouvert à zéro n'a pas de rendement avant son premier financement.
   // Conserver les zéros ultérieurs, qui peuvent correspondre à une perte totale.
   const firstFunded = rows.findIndex(r => r.net_value !== 0)
   if (firstFunded > 0) rows = rows.slice(firstFunded)
-  return { rows, corrected: lastInvalid >= 0 }
+  if (gap && rows.length < 2)
+    return { reason: 'Un relevé manque le jour d’un dépôt ou d’un retrait (' + gap.split('-').reverse().join('/') +
+      '). Il faut deux relevés complets à des dates différentes après ce mouvement pour reprendre le calcul.' }
+  return { rows, gap, corrected: lastInvalid >= 0 }
 }
 
 function periodStart(rows, days) {
@@ -107,7 +117,7 @@ export function performance(items, data, rates = {}, days = 0) {
     if (e.kind === 'DEPOSIT') daily.incoming += Number(e.amount) * rate
     else daily.outgoing += Number(e.amount) * rate
   }
-  let factor = 1, net = 0
+  let factor = 1, deposits = 0, withdrawals = 0
   const curve = [{ day: first.day, value: 100 }]
   const flows = new Map([[first.day, -first.net_value]])
   for (let i = 1; i < rows.length; i++) {
@@ -119,11 +129,17 @@ export function performance(items, data, rates = {}, days = 0) {
     if (!Number.isFinite(factor * 100) || !Number.isFinite(capital) || !Number.isFinite(incoming + outgoing))
       return { reason: 'Le rendement dépasse la plage de calcul.' }
     curve.push({ day: row.day, value: factor * 100 })
-    net += incoming - outgoing
+    deposits += incoming
+    withdrawals += outgoing
     flows.set(row.day, outgoing - incoming)
   }
   flows.set(last.day, flows.get(last.day) + last.net_value)
-  return { curve, start: first.day, end: last.day, gain: last.net_value - first.net_value - net,
+  const gain = last.net_value - first.net_value - (deposits - withdrawals)
+  if (![gain, deposits, withdrawals].every(Number.isFinite))
+    return { reason: 'Les mouvements dépassent la plage de calcul.' }
+  return { curve, start: first.day, end: last.day, gain, deposits, withdrawals,
+    startValue: first.net_value, endValue: last.net_value,
+    gap: first.day === history.rows[0].day ? history.gap : undefined,
     corrected: history.corrected, twr: factor - 1, xirr: annualReturn(flows) }
 }
 

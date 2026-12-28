@@ -123,3 +123,53 @@ test('les cours périmés et les autres portefeuilles ne contaminent pas le bila
   assert.ok(performance(values, all).reason)
   near(performance(values, selected).twr, 4)
 })
+
+test('décompose la valeur au début et à la fin de la fenêtre, mouvements au taux historique', () => {
+  const rows = [row(0, 100), row(3, 125), row(4, 225), row(10, 180)]
+  const data = { ...account, cash: [...account.cash, entry(3, 'DEPOSIT', 25),
+    { ...entry(4, 'DEPOSIT', 100), currency: 'USD' }, entry(10, 'WITHDRAW', 50), entry(11, 'DEPOSIT', 200)] }
+  const rates = { ['USD:' + day(4)]: { rate: 0.9 } }
+  const r = performance(rows, data, rates, 7)
+  assert.deepEqual([r.startValue, r.deposits, r.withdrawals, r.gain, r.endValue], [125, 90, 50, 15, 180])
+  near(r.twr, 230 / 215 - 1)
+  const all = performance(rows, data, rates)
+  assert.equal(all.deposits, 115)
+  assert.equal(all.startValue + all.deposits - all.withdrawals + all.gain, all.endValue)
+  assert.equal(all.gain, r.gain)
+})
+
+test('reprise après le dernier flux sans relevé, sans extrapolation ni change inutile', () => {
+  const data = { ...account, cash: [...account.cash, entry(6, 'WITHDRAW', 50),
+    { ...entry(2, 'DEPOSIT', 25), currency: 'USD' }, entry(7, 'DEPOSIT', 10),
+    entry(8, 'DEPOSIT', 50), entry(20, 'WITHDRAW', 123)] }
+  const rows = [row(0, 1000), row(3, 900), row(7, 100), row(8, 150), row(12, 135), row(16, 150)]
+  const r = performance(rows, data)
+  assert.equal(r.gap, day(6))
+  assert.equal(r.start, day(7))
+  assert.equal(r.deposits, 50)
+  assert.equal(r.withdrawals, 0)
+  assert.equal(r.gain, 0)
+  near(r.twr, 0)
+  near(r.xirr, 0)
+  near(historicalRisk(r.curve).worst, -.1)
+  assert.deepEqual(assessmentPeriods(rows, data).map(([id]) => id), [7, 0])
+  const week = performance(rows, data, {}, 7)
+  assert.equal(week.gap, undefined)
+  assert.equal(week.start, day(12))
+  near(week.twr, 150 / 135 - 1)
+  const pending = performance(rows.slice(0, 3), data)
+  assert.match(pending.reason, /07\/01\/2025.*deux relevés/)
+  assert.equal(pending.curve, undefined)
+})
+
+test('après un flux sans relevé, les corrections du journal et le change restent contrôlés', () => {
+  const data = { ...account, cash: [...account.cash, entry(1, 'DEPOSIT', 20),
+    { ...entry(5, 'WITHDRAW', 10), currency: 'USD' }] }
+  const rows = [row(0, 100), row(2, 120), { ...row(3, 150), verified: false }, row(4, 150), row(5, 141)]
+  assert.equal(performance(rows, data).missing, 'USD:' + day(5))
+  const r = performance(rows, data, { ['USD:' + day(5)]: { rate: .9 } })
+  assert.equal(r.start, day(4))
+  assert.equal(r.corrected, true)
+  assert.equal(r.gap, undefined)
+  near(r.twr, 0)
+})

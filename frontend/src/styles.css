@@ -294,6 +294,32 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .risk-progress h3 { margin: 0; }
 .review > details { border-top: 1px solid var(--border); }
 .review > details:last-child:not([open]) { margin-bottom: -8px; }
+.value-change strong { margin-left: auto; flex: none; max-width: 46%; text-align: right; }
+.amounts { font-size: var(--small); margin: 8px 0 16px; }
+.amounts > div, .result-sum { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.amounts > div { padding: 4px 0; }
+.amounts dt { color: var(--muted); }
+.amounts dd { margin: 0 0 0 auto; font-weight: 600; }
+.amounts .amount-total { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 4px; }
+.result-sum { margin-top: 16px; font-weight: 600; }
+.result-sum strong { font-size: var(--heading); }
+.result-row { border-top: 1px solid var(--border); }
+.result-row summary { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.2fr) 16px; padding-block: 12px; }
+.result-row summary strong { text-align: right; }
+.result-row small { display: block; font-weight: 400; }
+.result-bar { height: 6px; position: relative; border-radius: 6px; background: var(--surface-2); }
+.result-bar::before { content: ''; position: absolute; width: 1px; top: -3px; bottom: -3px; left: 50%; background: var(--muted); }
+.result-bar i { position: absolute; left: 50%; height: 100%; background: currentColor; border-radius: 0 6px 6px 0; }
+.result-bar.down i { left: auto; right: 50%; border-radius: 6px 0 0 6px; }
+.benchmark-table { border-collapse: collapse; width: 100%; font-size: var(--small); margin: 16px 0; table-layout: fixed; }
+.benchmark-table th, .benchmark-table td { border-bottom: 1px solid var(--border); padding: 8px 0; text-align: right; }
+.benchmark-table th[scope=row] { text-align: left; color: var(--muted); font-weight: 400; }
+.benchmark-table th[scope=col]::before { content: ''; display: block; width: 28px; margin: 0 0 4px auto; border-top: 3px solid #368bdf; }
+.benchmark-table th:last-child::before { border-top: 3px dashed #9185c3; }
+@media (max-width: 620px) {
+  .result-row summary { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.25fr) 16px; font-size: var(--small); }
+  .result-bar { grid-area: 2 / 2 / 3 / 4; }
+}
 @media (max-width: 420px) {
   .portfolio-nav .tabs button { padding-inline: 3px; }
   .review-switch button, .stress { padding: 10px; }
