@@ -41,8 +41,9 @@ def screening():
 
 
 @contextmanager
-def search_budget(reserve, daily_limit=40, remaining=20):
-    budget = {'reserve': reserve, 'calls': 0, 'daily': daily_limit, 'remaining': remaining}
+def search_budget(reserve, daily_limit=40, remaining=20, *, provider='fmp'):
+    budget = {'reserve': reserve, 'calls': 0, 'daily': daily_limit, 'remaining': remaining,
+              'provider': provider}
     token = _search.set(budget)
     try:
         yield budget
@@ -51,7 +52,9 @@ def search_budget(reserve, daily_limit=40, remaining=20):
 
 
 def hit(provider):
-    budget = _search.get() if provider == 'fmp' else None
+    budget = _search.get()
+    if budget and provider != budget['provider']:
+        raise ProviderError('quota', provider, 'Fournisseur réservé aux autres usages.')
     limit = config.LIMITS[provider] - (budget['reserve'] if budget else 0)
     if budget and budget['calls'] >= budget['remaining']:
         raise ProviderError('quota', provider, 'Budget du lot de recherche atteint.')

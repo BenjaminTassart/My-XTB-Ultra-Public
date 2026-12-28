@@ -58,9 +58,10 @@ export default function SearchSettings({ onRefresh, revision }) {
     {!meta && !error && <Skeleton />}
     {meta && <>
       {session && <MarketHours session={session} />}
-      {meta.loaded != null && <div className="setting"><span>Fiches disponibles</span><strong>{meta.loaded} / {meta.universe_size}</strong></div>}
-      <div className="setting"><span>Titres actualisés en 24 h</span><strong>{meta.fresh ?? 0} / {meta.universe_size}</strong></div>
-      {meta.daily_budget != null && <div className="setting"><span>Appels de recherche du jour</span><strong>{meta.daily_calls} / {meta.daily_budget}</strong></div>}
+      {meta.loaded != null && <div className="setting"><span>Actions classées en USD</span><strong>{meta.loaded} / {meta.universe_size}</strong></div>}
+      <div className="setting"><span>Classements de moins de 24 h</span><strong>{meta.fresh ?? 0} / {meta.universe_size}</strong></div>
+      {meta.daily_budget != null && <div className="setting"><span>Appels de recherche FMP</span><strong>{meta.daily_calls} / {meta.daily_budget}</strong></div>}
+      {meta.av_daily_budget != null && <div className="setting"><span>Cours sur demande · Alpha Vantage</span><strong>{meta.av_daily_calls} / {meta.av_daily_budget}</strong></div>}
       {meta.paused > 0 && <p className="muted">{meta.paused} titre(s) hors offre gratuite. Nouvel essai 30 jours après chaque refus, ou plus tôt si la fiche est disponible en cache.</p>}
       {meta.failed > (meta.paused || 0) && <p className="warning">{meta.failed - (meta.paused || 0)} autre(s) échec(s) lors de la dernière tentative.</p>}
     </>}

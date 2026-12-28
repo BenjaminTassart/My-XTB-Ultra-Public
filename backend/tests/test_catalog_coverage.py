@@ -45,7 +45,7 @@ def test_catalog_identifiers_and_markets():
     assert base['SAN']['isin'] == 'US05964H1059'
 
 
-def test_extra_symbols_do_not_replace_catalog_or_expand_scheduled_selection():
+def test_extra_symbols_do_not_replace_catalog_or_turn_etfs_into_stocks():
     items = catalog._load_items(['CUSTOM', 'AAPL', 'SCHD'])
     assert len(items) == 1001 and items['CUSTOM']['isin'] is None
     assert items['AAPL']['name'] == 'Apple' and items['SCHD']['kind'] == 'ETF'

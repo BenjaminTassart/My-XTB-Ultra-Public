@@ -128,7 +128,7 @@ export default function App() {
       <main className={tab === 'home' ? 'main wide' : 'main'}>
         {quotaMsg && <div className="banner" role="alert">{quotaMsg}</div>}
         {tab === 'home' && <Home version={favVersion} onOpen={openSheet} go={go} />}
-        {tab === 'search' && <Search onOpen={openSheet} />}
+        {tab === 'search' && <Search onOpen={openSheet} sheetOpen={!!symbol} />}
         {tab === 'portfolio' && <Portfolio intent={intent} />}
         {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setSymbol(null); setIntent(null); setLoginError(''); setAuth('needcode') }} />}
       </main>

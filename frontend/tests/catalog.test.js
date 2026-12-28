@@ -91,3 +91,36 @@ test('secteurs locaux, pays et filtres financiers avec couverture partielle', ()
   assert.deepEqual(codes({ region: 'US', fresh: true, preset: 'margin' }), ['ORCL'])
   assert.deepEqual(codes({ preset: 'growth' }), [])
 })
+
+test('cotations datées, ordre de classement et signes des variations', () => {
+  const details = {
+    'OR.PA': { quote: { changePercent: -1.5, freshness: 'old' } },
+    'WPEA.PA': { quote: { changePercent: 0 } },
+    ORCL: { quote: { changePercent: 4.2 } },
+    'CW8.PA': { quote: { changePercent: null } },
+  }
+  const combined = combineListings([...items, { symbol: 'XYZ' }], [{ symbol: 'ORCL', marketCap: 20 }], false, details)
+  const codes = price => filterListings(combined, { price }).map(r => r.symbol)
+  assert.equal(codes('all').length, 5)
+  assert.equal(codes('dated').length, 4)
+  assert.deepEqual(codes('up'), ['ORCL'])
+  assert.deepEqual(codes('down'), ['OR.PA'])
+  assert.equal(combined[0].marketCap, 20)
+  assert.equal(combined[0].quote.changePercent, 4.2)
+  assert.equal(items[0].quote, undefined)
+})
+
+test('ratios hors classement, marges annuelles et fraîcheur indépendante de la cotation', () => {
+  const rows = [
+    { symbol: 'MC.PA', ratios: { netMargin: .12 }, presets: ['margin'], fiscal_end: '2025-12-31', ratios_fresh: false },
+    { symbol: 'ASML', ratios: { per: 10, pb: 1.5 }, presets: ['value'], ratios_fresh: true },
+    { symbol: 'ORCL', ratios: { per: 30 }, presets: [], ratios_fresh: false, outdated: false },
+    { symbol: 'ETF', quote: { changePercent: 3 } },
+  ]
+  const codes = filter => filterListings(rows, filter).map(r => r.symbol)
+  assert.deepEqual(codes({ preset: 'margin' }), ['MC.PA'])
+  assert.deepEqual(codes({ preset: 'available' }), ['MC.PA', 'ASML', 'ORCL'])
+  assert.deepEqual(codes({ preset: 'margin', fresh: true }), [])
+  assert.deepEqual(codes({ fresh: true }), ['ASML'])
+  assert.deepEqual(codes({ price: 'up', preset: 'available' }), [])
+})

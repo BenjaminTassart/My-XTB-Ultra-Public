@@ -368,6 +368,74 @@ def large_catalog(browser, width):
     page.close()
 
 
+def market_search(browser, width):
+    """Sélection explicite, compteurs, changement de filtre sans appel de marché."""
+    page = app_page(browser, viewport={"width": width, "height": 800}, service_workers="block")
+    page.set_default_timeout(6000)
+    errors, posts, reads = [], [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    today = page.evaluate("new Date().toISOString().slice(0,10)")
+    future = page.evaluate("Date.now()/1000 + 5000")
+    symbols = ["ASML", "MC.PA", "WPEA.PA", "ENB.TO", "SIE.DE", "RUI.PA"]
+    items = [dict(symbol=s, name=s, place=place, kind="ETF" if s == "WPEA.PA" else "Action")
+             for s, place in zip(symbols, ["États-Unis", "Paris", "Paris", "Toronto", "XETRA", "Paris"])]
+    details = {
+        "MC.PA": dict(ratios={"netMargin": .12}, presets=["margin"], fiscal_end="2025-12-31", ratios_fresh=False),
+        "ASML": dict(quote=dict(price=1234.56, currency="USD", changePercent=-0.5,
+                    market_time="2025-01-03", source="fmp", freshness="old"))
+    }
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if path == "/api/catalog":
+            return route.fulfill(json={"items": items})
+        if path == "/api/screener":
+            reads.append(route.request.url)
+            return route.fulfill(json=dict(items=[], sectors=[], details=details,
+                daily_calls=5, daily_budget=40, av_daily_calls=len(posts), av_daily_budget=5,
+                session=dict(open=True, closes_at=future)))
+        if path == "/api/screener/quotes":
+            posts.append(route.request.post_data_json)
+            details["WPEA.PA"] = dict(quote=dict(price=6.01, currency="EUR", changePercent=1.5,
+                                      market_time=today, freshness="daily", source="alphavantage"))
+            return route.fulfill(json=dict(statuses={"WPEA.PA": "ok", "SIE.DE": "quota"}, calls=1))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=search")
+    panel = page.locator(".market-panel")
+    panel.locator("summary").click()
+    assert "1 cotation" in panel.inner_text() and "1 titre avec ratios" in panel.inner_text()
+    assert page.get_by_text("Cours à actualiser", exact=False).count() == 1
+    assert "Exercice 2025" in page.locator(".search-results").inner_text()
+    choices = page.get_by_role("group", name="Cours à charger")
+    for s in symbols[:5]:
+        choices.get_by_role("button", name=s, exact=True).click()
+    assert choices.get_by_role("button", name="RUI.PA").is_disabled()
+    for s in ("ASML", "MC.PA", "ENB.TO"):
+        choices.get_by_role("button", name=s, exact=True).click()
+    assert not posts and len(reads) == 1 and "full=true" in reads[0]
+    panel.get_by_role("button", name="Charger les cours (2/5)").click()
+    panel.get_by_text("SIE.DE (budget ou quota atteint)", exact=False).wait_for()
+    panel.get_by_text("2 cotations", exact=False).wait_for()
+    assert posts == [{"symbols": ["WPEA.PA", "SIE.DE"]}]
+    visual(page, "cours", "dark")
+    page.get_by_role("button", name="Filtrer").click()
+    page.get_by_label("Cotation et variation").select_option("up")
+    page.get_by_role("button", name="Appliquer").click()
+    rows = page.locator(".search-results .row")
+    assert rows.count() == 1 and "WPEA.PA" in rows.first.inner_text() and "+1,50" in rows.first.inner_text()
+    page.get_by_role("button", name="Dernière variation positive").click()
+    page.get_by_role("button", name="Filtrer").click()
+    page.get_by_label("Filtre financier").select_option("margin")
+    page.get_by_role("button", name="Appliquer").click()
+    assert rows.count() == 1 and "MC.PA" in rows.first.inner_text()
+    assert len(posts) == 1 and len(reads) == 2 and not errors, errors
+    page.close()
+
+
 def accounts_without_quote(browser):
     page = app_page(browser, viewport={"width": 320, "height": 640}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
@@ -1437,6 +1505,7 @@ if __name__ == "__main__":
         first_visit(browser)
         for width in (320, 390, 1280):
             large_catalog(browser, width)
+            market_search(browser, width)
             initial_balance(browser, width)
             notification_test(browser, width)
             assessment(browser, width)

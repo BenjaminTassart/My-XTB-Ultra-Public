@@ -140,7 +140,8 @@ def increment(provider, n=1, limit=None, search_limit=None):
     with engine.begin() as c:
         # Une seule transaction réserve les deux compteurs, même entre processus.
         if search_limit is not None:
-            search = upsert(usage).values(provider='screener', day=day, count=n)
+            counter = 'screener_av' if provider == 'alphavantage' else 'screener'
+            search = upsert(usage).values(provider=counter, day=day, count=n)
             search = search.on_conflict_do_update(
                 index_elements=[usage.c.provider, usage.c.day], set_={'count': usage.c.count + n},
                 where=usage.c.count + n <= search_limit)
