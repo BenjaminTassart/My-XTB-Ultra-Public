@@ -458,8 +458,9 @@ def accounts_without_quote(browser):
             assert parse_qs(urlparse(route.request.url).query) == {"period": ["annual"], "archive": ["true"]}
             sec = path.endswith("/DEMO")
             return route.fulfill(json=dict(source="Rapport annuel", earnings=[],
-                archive=dict(url="https://example.org/report", note="", month_precision=sec,
-                             filed="2026-02-13" if sec else None), rows=[
+                archive=dict(url="https://example.org/report.zip", note="", month_precision=sec,
+                             provider="sec" if sec else "amf", automatic=True, checked="2026-07-14",
+                             filed="2026-02-13" if sec else "2026-03-26"), rows=[
                     dict(date="2025-12-31", period="FY", currency="USD", revenue=20000000, netIncome=3000000, eps=1),
                     dict(date="2024-12-31", period="FY", currency="USD", revenue=10000000, netIncome=1000000, eps=.5)]))
         return api(route)
@@ -472,7 +473,11 @@ def accounts_without_quote(browser):
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Mesure affichée").select_option("margin")
     assert "15,00 %" in dialog.locator(".statement-value").inner_text()
-    assert dialog.get_by_role("link").get_attribute("href") == "https://example.org/report"
+    assert dialog.get_by_role("link").get_attribute("href") == "https://example.org/report.zip"
+    assert "Télécharger le rapport AMF (ZIP)" in dialog.inner_text()
+    assert "Dépôt AMF du 26/03/2026" in dialog.inner_text()
+    assert "Dernier contrôle le 14/07/2026" in dialog.inner_text()
+    assert "31/12/2025" in dialog.inner_text()
     assert not dialog.get_by_text("Trimestres", exact=True).count()
     assert dialog.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
     assert not any(path.startswith(("/api/stock/", "/api/fx", "/api/history/")) for path in reads)

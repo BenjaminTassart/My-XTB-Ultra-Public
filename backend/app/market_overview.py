@@ -5,7 +5,7 @@ import time
 
 from sqlalchemy import select
 
-from . import annual_reports, catalog, db, providers, validation
+from . import annual_updates, catalog, db, providers, validation
 from .errors import ProviderError
 
 RATIOS = ('per', 'pb', 'peg', 'roe', 'netMargin', 'dividendYield')
@@ -97,7 +97,7 @@ def overview(ranked, now=None):
     """Une seule source et une seule date par jeu de ratios, sans compléter les trous."""
     now = time.time() if now is None else now
     details = {}
-    for symbol, filing in annual_reports.FILINGS.items():
+    for symbol, filing in annual_updates.current().items():
         if catalog.ITEMS.get(symbol, {}).get('has_archive'):
             row = filing.rows()[0]
             if row['revenue'] > 0:

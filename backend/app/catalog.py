@@ -14,7 +14,7 @@ def _load_items(extra):
             symbol = row['symbol']
             if symbol in items:
                 raise ValueError(f'Symbole en double dans le catalogue : {symbol}')
-            filing = annual_reports.FILINGS.get(symbol)
+            filing = annual_reports.SOURCES.get(symbol) or annual_reports.FILINGS.get(symbol)
             if filing and (row['kind'] != 'Action' or (filing.isin and filing.isin != row['isin'])):
                 raise ValueError(f'Archive et titre du catalogue incompatibles pour {symbol}')
             items[symbol] = {

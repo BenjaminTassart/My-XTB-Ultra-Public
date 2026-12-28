@@ -43,7 +43,7 @@ def test_separate_price_and_publication_currencies(client):
     assert results.report('TTE.PA', 'annual')['rows'][0]['currency'] == 'USD'
     assert len(calls) == 1
     assert client.get('/api/results/WPEA.PA?period=annual', headers=H).status_code == 404
-    assert client.get('/api/results/UBI.PA?period=annual', headers=H).status_code == 403
+    assert client.get('/api/results/ABCA.PA?period=annual', headers=H).status_code == 403
 
 
 def test_archive_does_not_replace_configured_worldwide_provider(client, monkeypatch):
@@ -59,8 +59,8 @@ def test_archive_integrity_and_issuer_identity():
     from math import isfinite
 
     filings = annual_reports.FILINGS
-    assert len(filings) >= 570
-    assert len([s for s in filings if '.' in s]) >= 24
+    assert len(filings) >= 675
+    assert len([s for s in filings if '.' in s]) >= 125
     for symbol, filing in filings.items():
         item = catalog.ITEMS[symbol]
         assert item['kind'] == 'Action' and item['has_archive']
@@ -73,7 +73,10 @@ def test_archive_integrity_and_issuer_identity():
         if filing.filed:
             assert ends[0] <= date.fromisoformat(filing.filed)
             assert item['isin'] == filing.isin
-            assert filing.url.startswith('https://www.sec.gov/Archives/edgar/data/')
+            if filing.provider == 'amf':
+                assert filing.url.startswith(annual_reports.AMF_ROOT) and symbol.endswith('.PA')
+            else:
+                assert filing.url.startswith('https://www.sec.gov/Archives/edgar/data/')
     assert '/1121404/' in filings['SAN.PA'].url and 'SANOFI' in filings['SAN.PA'].source
     assert 'T.TO' not in filings and 'AT&T' in filings['T'].source
     assert filings['GOOGL'].isin != filings['GOOG'].isin and filings['GOOGL'].url == filings['GOOG'].url
@@ -124,4 +127,21 @@ def test_annual_fallback_does_not_replace_quarters(client, monkeypatch, kind):
     archived = client.get('/api/results/CAT?period=annual', headers=H).json()
     assert archived['archive']['fallback'] and archived['rows'][0]['netIncome'] == 8884000000
     assert client.get('/api/results/CAT?period=quarter', headers=H).status_code == ProviderError.HTTP[kind]
+    assert not calls
+
+
+@pytest.mark.parametrize('ticker, end, amount, profit, diluted', [
+    ('CAP.PA', '2025-12-31', 22465000000, 1601000000, 9.13),
+    ('RMS.PA', '2025-12-31', 16002000000, 4524000000, 43.07),
+    ('UBI.PA', '2026-03-31', 1395700000, -1475200000, -11.16),
+    ('OVH.PA', '2026-08-31', 1145100000, 9400000, .06),
+    ('NRG.PA', '2025-12-31', 338627000, 83797000, None),
+])
+def test_amf_fiscal_date_and_currency(client, ticker, end, amount, profit, diluted):
+    data = client.get(f'/api/results/{ticker}?period=annual', headers=H).json()
+    archive, latest = data['archive'], data['rows'][0]
+    assert archive['provider'] == 'amf' and archive['automatic'] and not archive['month_precision']
+    assert archive['url'].startswith(annual_reports.AMF_ROOT) and archive['filed'] >= end
+    assert latest['date'] == end and latest['currency'] == 'EUR'
+    assert (latest['revenue'], latest['netIncome'], latest['eps']) == (amount, profit, diluted)
     assert not calls
