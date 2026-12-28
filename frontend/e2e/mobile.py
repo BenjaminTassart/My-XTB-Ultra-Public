@@ -220,6 +220,18 @@ def backtesting(browser, width):
     page.get_by_label("Symbole boursier").fill("MC.PA")
     page.get_by_role("button", name="Voir", exact=True).click()
     page.get_by_role("button", name="Charger le graphique").click()
+    cone = page.locator(".probability-cone")
+    cone.get_by_text("Cône de probabilité").press("Enter")
+    cone.get_by_role("img").wait_for()
+    assert cone.locator("dd").count() == 5
+    for horizon in (5, 21, 63):
+        cone.get_by_role("button", name=f"J+{horizon}", exact=True).click()
+        cone.get_by_text(f"À {horizon} séances · EUR").wait_for()
+        assert cone.locator("dd").nth(2).inner_text() == "189,00"
+    cone.get_by_text("Vérification historique à 63 séances").click()
+    cone.get_by_text("Aucune période complète", exact=False).wait_for()
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
+    cone.get_by_text("Cône de probabilité").press("Enter")
     panel = page.locator(".backtest")
     panel.get_by_text("Backtesting de stratégies").press("Enter")
     panel.get_by_role("table").wait_for()
@@ -293,6 +305,9 @@ def check(browser, width):
     panel = page.locator(".quantitative")
     panel.get_by_text("Momentum des cours").wait_for()
     assert "2 clôtures" in panel.inner_text()
+    page.get_by_text("Cône de probabilité").click()
+    page.locator(".probability-cone").get_by_text("Il faut au moins 64", exact=False).wait_for()
+    page.get_by_text("Cône de probabilité").click()
     assert panel.get_by_text("—", exact=True).count() == 12
     assert len(history) == 1
     assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width

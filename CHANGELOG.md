@@ -1,6 +1,12 @@
 # Historique de My XTB Ultra
 
-## En développement — Graphiques interactifs
+## En développement — Cône de probabilité
+
+- Scénarios lognormaux à 5, 21 et 63 séances, quantiles et contrôle historique sur les clôtures disponibles.
+
+## Graphiques interactifs — déployés le 29 décembre 2026 (heure de Paris)
+
+[PR nº 60](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/60) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52406629521) · [Vérification Render de fe82739](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52406911309) · 442 tests backend et 118 tests frontend réussis localement.
 
 - Vue facultative avec zoom, déplacement, réticule et export PNG. Les volumes, les opérations datées et le détail de chaque séance accompagnent les indicateurs existants.
 

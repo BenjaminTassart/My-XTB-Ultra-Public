@@ -551,8 +551,14 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .history-report strong { color: var(--line-2); }
 
 /* Analyse des cours, indépendante des périodes d'affichage du graphique. */
-.quantitative, .backtest { margin-top: 16px; border-block: 1px solid var(--border); padding-block: 12px; }
-.quantitative summary, .backtest summary { font-weight: 600; }
+.quantitative, .backtest, .probability-cone { margin-top: 16px; border-block: 1px solid var(--border); padding-block: 12px; }
+.quantitative summary, .backtest summary, .probability-cone summary { font-weight: 600; }
+.probability-cone { overflow-wrap: anywhere; font-size: var(--small); }
+.probability-cone > summary { font-size: 1rem; }
+.probability-cone .seg { display: flex; margin-top: 12px; }
+.probability-cone dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); }
+.probability-cone dl > div:nth-child(3) { background: var(--surface-2); font-weight: 600; }
+.probability-cone dd { margin: 0; font-variant-numeric: tabular-nums; }
 .chart-mode { margin-block: 8px; }
 .interactive-chart { min-width: 0; font-size: var(--small); overflow-wrap: anywhere; }
 .interactive-chart a { color: inherit; text-decoration: underline; }
