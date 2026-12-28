@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import select, update, insert
-from . import catalog, config, db, ledger, market, operations, quota, service, us_session
+from . import catalog, config, db, ledger, market, operations, quota, ranking, service, us_session
 from .errors import ProviderError
 from .market_overview import PRESETS, finite, matches, overview, quote_details
 from .universe import SECTORS
@@ -212,6 +212,10 @@ def refresh(*, automatic=False, only_if_overdue=False):
                 if stale_quotes >= 2 and not updated:
                     warnings.append('Deux cours trop anciens. Lot interrompu pour préserver le budget.')
                 break
+        try:
+            ranking.record(SYMBOLS)
+        except Exception:
+            warnings.append('Suivi des sélections indisponible. Nouvelle tentative au prochain passage.')
         left = max(0, DAILY_BUDGET - db.usage_get('screener'))
         if limited and not warnings and not updated:
             warnings.append('Appels suspendus par FMP.' if blocked else
@@ -277,6 +281,10 @@ def router(require_code):
         if sector and sector not in SECTORS:
             raise HTTPException(400, 'Secteur inconnu.')
         return listing(sector, region, preset, offset, compact=compact, full=full)
+
+    @r.get('/screener/ranking')
+    def get_ranking():
+        return ranking.report(SYMBOLS)
 
     @r.post('/screener/quotes')
     def load_quotes(symbols: list[str] = Body(embed=True, min_length=1, max_length=5)):

@@ -553,6 +553,13 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 /* Analyse des cours, indépendante des périodes d'affichage du graphique. */
 .quantitative, .backtest { margin-top: 16px; border-block: 1px solid var(--border); padding-block: 12px; }
 .quantitative summary, .backtest summary { font-weight: 600; }
+.ranking { overflow-wrap: anywhere; }
+.ranking details { border-top: 1px solid var(--border); padding-block: 4px; }
+.ranking summary strong { margin-left: auto; white-space: nowrap; }
+.ranking dl > div { display: flex; justify-content: space-between; gap: 8px; padding-block: 4px; }
+.ranking dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ranking p, .ranking dl { font-size: var(--small); }
+.ranking .btn { margin-block: 8px; }
 .backtest { font-size: var(--small); overflow-wrap: anywhere; }
 .backtest > summary { font-size: 1rem; }
 .backtest details { border-top: 1px solid var(--border); padding-block: 12px; }

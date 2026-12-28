@@ -50,6 +50,53 @@ bloquent le calcul. Les lacunes plus courtes peuvent rester invisibles. Aucun aj
 supplémentaire des dividendes ou divisions, change, intérêts, fiscalité ou glissement.
 Les résultats historiques ne préjugent pas des performances futures. Aucun ordre réel.
 
+## Screener intelligent
+
+Ouvrir **Recherche → Screener intelligent** sans filtre actif. Le panneau lit
+`GET /api/screener/ranking` à l’ouverture. Les changements de profil sont locaux.
+Les 1 000 titres restent accessibles à la recherche classique. La méthode US-1
+retient les actions américaines du catalogue en USD avec données admissibles.
+La date des ratios FMP correspond à la collecte et non à la publication comptable.
+Après 24 h, ces ratios sont écartés. Les cours FMP ou Twelve Data doivent couvrir
+la dernière séance américaine terminée, avec une collecte postérieure à sa clôture.
+Les fenêtres exigent des séances consécutives du calendrier connu.
+
+Les notes descriptives sont bornées entre 0 et 100. Les seuils sont des choix de
+méthode et n’ont pas été optimisés sur les performances historiques.
+
+| Dimension | Calcul US-1 |
+|---|---|
+| Valorisation | 100 − 1,25 × PER − 25 × cours/actif net ÷ 3 |
+| Croissance | 50 − 12,5 × PEG + min(50, 125 × ROE). Indicateur indirect, aucune croissance réalisée déduite |
+| Momentum | 50 + 250 × rendement sur 21 séances |
+| Risque | 100 × volatilité des 20 variations quotidiennes, annualisée sur 252 séances |
+| Liquidité | 20 × log10(1 + moyenne sur 20 séances du produit clôture × volume en USD ÷ 10 000) |
+| Qualité | 20 points par dimension disponible, mesure de couverture uniquement |
+
+Les ratios doivent être positifs. Rendements et ROE sont exprimés en fractions.
+La décote/croissance combine à parts égales les deux premières notes.
+La tendance exige une MM20 croissante sous le cours et vaut 50 + 500 × (cours/MM20 − 1).
+La compression mesure la baisse relative de volatilité entre deux blocs de 20 variations.
+Le volume inhabituel vaut 25 fois le rapport du volume à la moyenne des 20 séances précédentes,
+à partir de 1,5. Le rebond vaut 500 fois la somme de la hausse du jour et de l’amplitude
+de la baisse préalable depuis le sommet des 20 séances précédentes (au moins 5 %).
+
+La première rotation en séance avec candidats enregistre les trois meilleurs scores
+de tendance admissibles, départagés par symbole, un par secteur connu, hors favoris.
+Les classes Alphabet, Fox et News Corp sont regroupées. Le classement, ses chiffres,
+le cours observé et la version sont figés par jour de New York dans la table persistante
+`cache` sous `research:selection:`, incluse dans les sauvegardes complètes.
+
+La performance démarre à la clôture du jour de sélection, postérieure au classement.
+Le comparateur est SPY, ETF en USD. Un résultat à 1, 5 ou 21 séances exige toutes
+les clôtures des deux séries aux mêmes dates. La rotation reprend les mesures
+manquantes des 90 dernières sélections et conserve les résultats déjà enregistrés.
+Le taux de réussite compare les rendements strictement supérieurs à SPY aux seuls
+cas mesurés. Les cours peuvent subir des divisions ou distributions non ajustées.
+La couverture dépend des historiques consultés, y compris SPY, ce qui introduit
+un biais de sélection. Le budget supplémentaire est de zéro appel fournisseur.
+Il peut donc ne pas y avoir de classement ou de résultat pour une séance donnée.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.
