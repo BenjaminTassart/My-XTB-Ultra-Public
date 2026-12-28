@@ -507,3 +507,18 @@ Le secours fonctionne uniquement avec la base de l’application et le service R
 2. Exécuter `select xtb_scheduler.dispatch_alerts(true)` puis vérifier une réponse 204 et un nouvel horodatage de `scheduler:alerts:tested` dans le cache. Un test ne modifie pas le dernier passage effectif.
 3. Activer la planification avec `scripts/supabase/enable_alert_fallback.sql`. Consulter Portefeuille → Alertes. Une réponse manquante après cinq minutes est signalée. Le contrôle suivant peut reprendre le relais.
 4. Pour désactiver le secours, exécuter `select cron.unschedule('xtb-alerts-fallback')`. La variable GitHub `XTB_TASKS_ENABLED` agit uniquement sur GitHub. La planification Supabase doit être réinstallée après un changement de projet.
+
+## Analyse quantitative des titres
+
+Dans la fiche d'un titre, ouvrir **Analyse quantitative** sous le graphique.
+Le moteur réutilise les clôtures quotidiennes existantes, sans requête supplémentaire.
+Il présente les variations des cours sur 5, 21, 63 et 252 séances observées,
+la volatilité annualisée (échantillon, 252 séances) sur 20 et 252 variations,
+le drawdown maximal sur 63 et 252 variations, le RSI de Wilder 14 et les écarts
+aux moyennes mobiles 50/200. La tendance décrit uniquement l'ordre entre le
+cours et ces deux moyennes. Aucun historique insuffisant n'est extrapolé.
+Une interruption de plus de sept jours bloque la volatilité de la fenêtre
+concernée ; les interruptions plus courtes ne sont pas nécessairement détectées.
+Les mesures sont en devise de cotation, sans retraitement supplémentaire des
+dividendes ou divisions, ni effet de change ou frais. Elles ne constituent
+ni un signal de transaction ni une prévision. Le cache et la date sont signalés.

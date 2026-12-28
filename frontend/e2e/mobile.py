@@ -143,6 +143,14 @@ def check(browser, width):
     page.get_by_text("Options du graphique").click()
     page.get_by_role("button", name="Chandeliers").click()
     page.get_by_text("Options du graphique").click()
+    page.get_by_text("Analyse quantitative", exact=True).click()
+    panel = page.locator(".quantitative")
+    panel.get_by_text("Momentum des cours").wait_for()
+    assert "2 clôtures" in panel.inner_text()
+    assert panel.get_by_text("—", exact=True).count() == 12
+    assert len(history) == 1
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
+    page.get_by_text("Analyse quantitative", exact=True).click()
     results_calls = []
     page.on("request", lambda r: results_calls.append(r.url) if "/api/results/" in r.url else None)
     page.get_by_role("button", name="Résultats", exact=True).click()
