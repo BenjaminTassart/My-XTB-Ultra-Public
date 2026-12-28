@@ -38,8 +38,11 @@ def track(name):
         def run(*args, **kwargs):
             status = "error"
             counts = {}
+            details = {}
             try:
                 result = fn(*args, **kwargs)
+                if name == 'valuation' and result.get('day'):
+                    details = dict(day=result['day'], trigger=result['trigger'])
                 if result.get("busy") or result.get("recovery_skipped"):
                     status = None
                 elif result.get("market_closed"):
@@ -59,7 +62,7 @@ def track(name):
                         if status != "closed":
                             db.cache_set("task:" + name, json.dumps(status))
                         if kwargs.get("automatic"):
-                            db.cache_set("task:auto:" + name, json.dumps(dict(status=status, counts=counts)))
+                            db.cache_set("task:auto:" + name, json.dumps(dict(status=status, counts=counts, **details)))
                     except SQLAlchemyError:
                         logging.getLogger("uvicorn.error.xtb").warning("task_status_unavailable")
         return run

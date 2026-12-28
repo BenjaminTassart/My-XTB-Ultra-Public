@@ -1,6 +1,7 @@
 import { purchasesHeader, previewPurchases } from '../purchases.js'
 import { InfoTip, Skeleton } from './UI.jsx'
 import { Performance } from './Performance.jsx'
+import Reconstruction from './Reconstruction.jsx'
 import Assessment from './Assessment.jsx'
 import { Balance } from './Overview.jsx'
 import React, { useEffect, useState } from 'react'
@@ -63,6 +64,7 @@ export function Valuations({ currency, selected, data, busy, action, initiallyOp
   const [items, setItems] = useState(null)
   const [version, update] = useState(0)
   const [error, setError] = useState('')
+  const [visible, setVisible] = useState(30)
   const [expanded, setExpanded] = useState(initiallyOpen)
   const hasAssets = data.items.length > 0 || data.cash.length > 0
   const savedToday = items?.some(item => item.day === data.today)
@@ -76,6 +78,8 @@ export function Valuations({ currency, selected, data, busy, action, initiallyOp
     api.request(path).then(d => { if (active) setItems(d.items) }).catch(e => { if (active) setError(e.message) })
     return () => { active = false }
   }, [path, version, data])
+  const reconstruction = hasAssets && <Reconstruction data={data} items={items} selected={selected}
+    busy={busy} action={action} refresh={() => update(v => v + 1)} />
   const capture = <>
     {hasAssets && unavailable && <p className="warning">Enregistrement en attente de cours ou de taux de change récents pour toute la sélection.</p>}
     {hasAssets ? <button className="btn" disabled={busy || unavailable || !items} onClick={() => action(async () => {
@@ -87,17 +91,19 @@ export function Valuations({ currency, selected, data, busy, action, initiallyOp
     {error && <p role="alert">{error} <button className="chip" onClick={() => update(v => v + 1)}>Réessayer</button></p>}
     {!items && !error && <Skeleton label="Chargement des relevés…" />}
   </>
-  if (assessment) return <Assessment data={data} items={items} capture={capture} status={status}
+  if (assessment) return <Assessment reconstruction={reconstruction} data={data} items={items} capture={capture} status={status}
     onCash={onCash} onPositions={onPositions} />
   return <details className="card pad" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
     <summary>Historique de valorisation · {currency}</summary>
     <div className="head-row"><span className="muted">{selected || 'Tous les portefeuilles'} · un relevé par jour</span><InfoTip title="Enregistrement des relevés"><p>Les anciens relevés communs se consultent dans « Tous les portefeuilles ». La sauvegarde du jour concerne la sélection affichée. La vue globale enregistre aussi les relevés individuels disponibles. Un enregistrement par jour UTC et par devise. Un nouvel enregistrement remplace celui du jour.</p></InfoTip></div>
     {capture}
+    {reconstruction}
     {status}
     {items?.length === 0 && <p className="muted">Aucun relevé en {currency}. {selected && 'Les anciens relevés communs restent dans « Tous les portefeuilles ».'} {!hasAssets && 'Ajoute une position ou ouvre « Liquidités » pour saisir ton solde initial. Le rendement nécessite deux relevés avec liquidités à des dates différentes.'}</p>}
     {expanded && items && hasAssets && data.currency === currency && <Performance items={items} data={data} />}
     {!!items?.length && <Balance currency={currency} items={items} />}
-    {items?.map(i => <p key={i.day}>{i.day} {i.verified === false && '· journal modifié'}{i.verified === null && '· ancien relevé non vérifiable'} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
+    {items?.slice(0, visible).map(i => <p key={i.day}>{i.day}{i.source === 'reconstructed' && ' · reconstitué'}{i.source === 'close' && ' · clôture'} {i.verified === false && '· journal modifié'}{i.verified === null && '· ancien relevé non vérifiable'} · {money(i.value, i.currency)} de titres {i.cash != null && <>· {money(i.cash, i.currency)} de liquidités · total {money(i.net_value, i.currency)}</>}</p>)}
+    {items?.length > visible && <button className="chip" onClick={() => setVisible(n => n + 30)}>Afficher les relevés précédents</button>}
   </details>
 }
 

@@ -28,6 +28,7 @@ function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
         <p>{lastRun(tasks[id])}</p>
         <p className="muted">{id === 'alerts' ? 'Dernier passage GitHub' : 'Dernier passage planifié'} · {lastRun(auto)}</p>
         {auto?.overdue && <p className="warning">Aucun appel enregistré depuis le créneau attendu (marge de 90 min).{id === 'alerts' && ' Le suivi du secours se trouve dans Portefeuille → Alertes.'}</p>}
+        {id === 'valuation' && auto?.day && <p className="muted">Journée du {auto.day.split('-').reverse().join('/')} UTC · {auto.trigger === 'supabase' ? 'Secours Supabase' : 'GitHub'}</p>}
         {id === 'valuation' && counts?.updated === 0 && auto.status === 'ok' &&
           <p className="muted">Aucun relevé créé. Il n’y avait ni position ni solde à enregistrer lors du dernier passage.</p>}
         {id === 'valuation' && counts?.updated === 0 && auto.status === 'warning' &&

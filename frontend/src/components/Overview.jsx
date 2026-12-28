@@ -28,7 +28,7 @@ export function Balance({ items, currency, onStart }) {
       {net ? 'Afficher les titres seuls' : 'Inclure les liquidités suivies'}
     </button>}
     <div className="price">{money(point.value, currency)}</div>
-    <div className="muted">Relevé du {date(point.day)} · {net ? 'avec liquidités suivies' : 'hors espèces'}</div>
+    <div className="muted">Relevé {point.source === 'reconstructed' ? 'reconstitué ' : point.source === 'close' ? 'de clôture ' : ''}du {date(point.day)} · {net ? 'avec liquidités suivies' : 'hors espèces'}</div>
     {points.length > 1 ? <>
       <svg className="balance" viewBox="0 0 500 126" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id={id} x2="0" y2="1">
