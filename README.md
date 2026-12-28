@@ -15,6 +15,41 @@ Le navigateur charge les logos depuis `images.financialmodelingprep.com` lorsque
 
 Après une première visite, si le navigateur a conservé l’interface publique, celle-ci peut s’afficher à l’ouverture de la page d’accueil pendant le réveil du serveur. L’accès aux données attend toujours la vérification de la session. Le service worker ne conserve aucune réponse de l’API.
 
+## Backtesting de stratégies
+
+Dans **Recherche → Aperçu**, charger le graphique et ouvrir **Backtesting de stratégies**.
+Le calcul utilise les clôtures quotidiennes déjà chargées, même si le graphique affiche
+des semaines ou une conversion de devise. La période se termine à la dernière clôture.
+Pour comparer plusieurs règles entre elles, choisir le même nombre de séances.
+Le maximum disponible varie selon les données nécessaires avant la première exécution.
+
+| Règle | Clôtures préalables | Achat | Vente |
+|---|---:|---|---|
+| Buy and Hold | 1 | Première exécution | Aucune |
+| Tendance | 50 | Clôture supérieure à la MM50 | Sinon |
+| Momentum | 22 | Variation strictement positive sur 21 séances | Sinon |
+| RSI de Wilder | 15 minimum | RSI 14 ≤ 30 | RSI 14 ≥ 70 |
+
+Le RSI est initialisé depuis le début de l’historique chargé. Chaque simulation démarre
+en liquidités à la date du premier signal. L’ordre est exécuté à la clôture suivante.
+Un achat investit tout le capital disponible après frais fixes en parts fractionnaires.
+Une vente liquide la position et déduit les mêmes frais. Les positions encore ouvertes
+sont valorisées au dernier cours, sans frais de sortie hypothétiques. La référence suit
+exactement les mêmes dates, le même capital et les mêmes frais par ordre.
+
+Le rendement net compare le capital final au capital initial. Dès 365 jours, le taux
+annualisé utilise la croissance composée sur une base de 365 jours calendaires.
+La volatilité est l’écart-type d’échantillon des variations relatives du capital
+multiplié par √252. La baisse maximale part du plus haut atteint, capital initial inclus.
+L’exposition compte les intervalles entre clôtures passés en position, y compris
+celui qui se termine par une vente. Le taux de réussite exclut les positions ouvertes.
+
+Deux intervalles minimum sont nécessaires. Les dates désordonnées, les clôtures
+invalides et les interruptions de plus de sept jours dans les données utilisées
+bloquent le calcul. Les lacunes plus courtes peuvent rester invisibles. Aucun ajustement
+supplémentaire des dividendes ou divisions, change, intérêts, fiscalité ou glissement.
+Les résultats historiques ne préjugent pas des performances futures. Aucun ordre réel.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.

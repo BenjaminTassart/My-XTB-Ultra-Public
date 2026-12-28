@@ -5,6 +5,8 @@ import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 import { dailyIndicators, priceWindow, windows } from '../historyWindow.js'
 import Icon from './Icon.jsx'
 import Quantitative from './Quantitative.jsx'
+import Backtest from './Backtest.jsx'
+import { path } from '../chartPath.js'
 
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22
@@ -14,16 +16,7 @@ const fmtDate = (d, long) =>
   new Date(d + 'T00:00:00').toLocaleDateString('fr-FR',
     long ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short', year: '2-digit' })
 
-function path(rows, x, y, key) {
-  let d = ''
-  rows.forEach((r, i) => {
-    if (r[key] == null) return
-    d += (d ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(r[key]).toFixed(1)
-  })
-  return d
-}
-
-export default function PriceChart({ symbol, factor }) {
+export default function PriceChart({ symbol, factor, currency }) {
   const [attempt, retry] = useState(0)
   const [hist, setHist] = useState(null)
   const [error, setError] = useState(null)
@@ -226,6 +219,7 @@ export default function PriceChart({ symbol, factor }) {
       </div>
       {hist.stale && <p className="warning">Historique en cache. Le fournisseur est momentanément indisponible.</p>}
       <Quantitative history={hist} />
+      <Backtest history={hist} currency={currency} source={sources[hist.source]} />
     </div>
   )
 }

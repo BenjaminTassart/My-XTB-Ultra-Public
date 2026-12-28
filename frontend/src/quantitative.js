@@ -6,7 +6,7 @@ const DAY = 86400000
 const TRADING_DAYS = 252
 const finite = value => Number.isFinite(value) ? value : null
 
-function validSeries(points) {
+export function validSeries(points) {
   if (!Array.isArray(points) || !points.length) return false
   let previous = ''
   for (const point of points) {
@@ -27,7 +27,7 @@ function windowReturn(closes, n) {
 // Une rupture de plus de 7 jours ne permet pas de traiter le rendement
 // correspondant comme une variation quotidienne. Les autres trous ne sont pas
 // détectables sans calendrier complet de la place.
-function hasGap(points, n) {
+export function hasGap(points, n) {
   const start = Math.max(1, points.length - n)
   for (let i = start; i < points.length; i++) {
     if (Date.parse(points[i][0]) - Date.parse(points[i - 1][0]) > 7 * DAY) return true

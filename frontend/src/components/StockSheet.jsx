@@ -99,7 +99,7 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
           <div className="empty">
             <button className="btn" onClick={() => setHistoryRequested(symbol)}><Icon name="chart" />Charger le graphique</button>
             <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si nécessaire.</p>
-          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} />}
+          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} currency={data.currency} />}
         <Holding symbol={symbol} />
         {canTrack && <div className="quick">
           <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>
