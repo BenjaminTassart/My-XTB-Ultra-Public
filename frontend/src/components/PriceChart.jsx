@@ -4,6 +4,7 @@ import { num, signedPct } from '../format.js'
 import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 import { dailyIndicators, priceWindow, windows } from '../historyWindow.js'
 import Icon from './Icon.jsx'
+import Quantitative from './Quantitative.jsx'
 
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22
@@ -224,6 +225,7 @@ export default function PriceChart({ symbol, factor }) {
         </InfoTip>
       </div>
       {hist.stale && <p className="warning">Historique en cache. Le fournisseur est momentanément indisponible.</p>}
+      <Quantitative history={hist} />
     </div>
   )
 }
