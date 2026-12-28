@@ -6,6 +6,7 @@ import { dailyIndicators, priceWindow, windows } from '../historyWindow.js'
 import Icon from './Icon.jsx'
 import Quantitative from './Quantitative.jsx'
 import Backtest from './Backtest.jsx'
+import ProbabilityCone from './ProbabilityCone.jsx'
 import InteractiveChart from './InteractiveChart.jsx'
 import { path } from '../chartPath.js'
 
@@ -232,6 +233,7 @@ export default function PriceChart({ symbol, factor, currency, shownCurrency, ma
       </div>
       {hist.stale && <p className="warning">Historique en cache. Le fournisseur est momentanément indisponible.</p>}
       <Quantitative history={hist} />
+      <ProbabilityCone history={hist} currency={currency} source={sources[hist.source]} />
       <Backtest history={hist} currency={currency} source={sources[hist.source]} />
     </div>
   )

@@ -124,6 +124,36 @@ La vue utilise [TradingView Lightweight Charts™ 5.4.0](https://tradingview.git
 ([MIT](frontend/public/fancy-canvas-license.txt)). L’attribution et les liens vers les
 licences figurent sous la vue interactive.
 
+## Cône de probabilité
+
+Sur la fiche, ouvrir **Aperçu → Cône de probabilité**. Le calcul se fait dans
+le navigateur sur les 64 dernières clôtures quotidiennes chargées, en devise
+de cotation, indépendamment de la période et du change du graphique principal.
+Le point de départ est la dernière clôture datée, pas la cotation en séance.
+
+Le modèle utilise l’écart-type d’échantillon σ des 63 rendements logarithmiques
+`ln(C_t / C_{t−1})`. Il suppose des rendements logarithmiques indépendants,
+normaux, de moyenne nulle et de volatilité constante. À h séances, le quantile
+d’ordre p vaut `C × exp(σ × √h × Φ⁻¹(p))`, où C est la dernière clôture et Φ⁻¹
+le quantile normal standard. La [loi lognormale décrite par le NIST](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3669.htm)
+donne ici une médiane constante. La moyenne arithmétique du prix peut varier.
+
+Les repères à 5, 21 et 63 séances donnent les quantiles 5, 16, 50, 84 et 95 %.
+Les bandes sont ponctuelles pour chaque horizon, sans garantie que le trajet
+complet reste à l’intérieur. Une volatilité inférieure à 10⁻¹⁴ est assimilée à zéro
+pour éviter une dispersion créée par l’arrondi. Les dates incohérentes, les
+clôtures non positives, une fenêtre insuffisante, une interruption supérieure
+à sept jours dans la fenêtre ou une borne non représentable bloquent le tracé.
+Les lacunes courtes et les opérations sur titres non ajustées peuvent fausser
+le résultat.
+
+Le contrôle historique avance par blocs de h séances à partir de la 64ᵉ clôture.
+Chaque estimation utilise uniquement les informations disponibles à son origine.
+Les fenêtres incomplètes ou trouées sont écartées. Les résultats sont reconstitués
+à partir de la série disponible, sans écriture de prévisions ni optimisation.
+Ils peuvent changer si le fournisseur révise ou raccourcit la série. Ce contrôle
+des fréquences observées ne valide pas les probabilités futures.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.
