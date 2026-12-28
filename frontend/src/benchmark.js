@@ -1,3 +1,5 @@
+import { historicalRisk } from './risk.js'
+
 export function readIndex(text, currency) {
   const [header, ...lines] = text.trim().split(/\r?\n/)
   if (header !== 'date;close;currency' || !lines.length)
@@ -28,4 +30,16 @@ export function compare(curve, closes, days = 0) {
     day, portfolio: 100 * (value / start.value), reference: 100 * (prices.get(day) / prices.get(start.day))
   }))
   return points.every(p => Number.isFinite(p.portfolio) && Number.isFinite(p.reference)) ? points : null
+}
+
+// Même calendrier pour les deux baisses, sans utiliser les cours postérieurs
+// à la date lue sur le graphique. Chaque série conserve ses propres sommets.
+export function compareDrawdowns(points, day) {
+  const end = points.findIndex(p => p.day === day)
+  if (end < 1) return null
+  const rows = points.slice(0, end + 1)
+  const risk = key => historicalRisk(rows.map(p => ({ day: p.day, value: p[key] })))
+  const portfolio = risk('portfolio'), reference = risk('reference')
+  if (!portfolio || !reference) return null
+  return { portfolio, reference, gap: portfolio.worst - reference.worst }
 }

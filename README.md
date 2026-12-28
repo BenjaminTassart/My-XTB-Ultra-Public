@@ -7,7 +7,7 @@ l’ensemble du portefeuille. Chaque personne qui le connaît peut exporter ou s
 
 ## Se repérer dans l’application
 
-- **Portefeuille** affiche la valeur consolidée puis les positions. **Bilan** réunit le rendement, les risques et les simulations de baisse. Ouvrir un lot pour retrouver son journal. Le bouton **Ajouter** regroupe les positions, alertes et imports. **Activité** rassemble les relevés, les liquidités et les dividendes.
+- **Portefeuille** affiche la valeur consolidée puis les positions. **Bilan** réunit le rendement, les résultats par titre, les risques et les simulations de baisse. Ouvrir un lot pour retrouver son journal. Le bouton **Ajouter** regroupe les positions, alertes et imports. **Activité** rassemble les relevés, les liquidités et les dividendes.
 - **Recherche** permet de saisir un nom, un symbole ou un ISIN. La fiche regroupe le graphique, les lots ouverts et les alertes dans **Aperçu**. Les données comptables et les ratios ont leurs propres onglets.
 - **Paramètres** propose le thème de l’appareil, les notifications, l’export et la suppression. Ouvrir **Avancé** pour consulter les compteurs ou actualiser la sélection de titres.
 
@@ -316,7 +316,9 @@ date;close;currency
 2026-01-06;101,5;EUR
 ```
 
-La courbe du portefeuille enchaîne les rendements avant de retenir les dates communes. Un apport pendant une fermeture du marché reste donc pris en compte. Les fenêtres sont en jours calendaires depuis la dernière date commune. Chaque série démarre à 100 à la première date commune retenue. L’écart est exprimé en points de pourcentage. Le fichier reste en mémoire dans le navigateur.
+La courbe du portefeuille enchaîne les rendements avant de retenir les dates communes. Un apport pendant une fermeture du marché reste donc pris en compte. Dans Activité, les fenêtres se terminent à la dernière date commune. Dans Bilan, la comparaison suit la période du graphique principal. Chaque série démarre à 100 à la première date commune retenue. Le fichier reste en mémoire dans le navigateur.
+
+Dans **Comparer à un indice**, choisir une date pour comparer les rendements et les baisses maximales observées jusqu’à cette date. Chaque série a son propre sommet et son propre creux. Les deux calculs utilisent les mêmes dates, ce qui peut écarter un creux visible dans le bilan complet. Les écarts sont exprimés en points de pourcentage.
 
 ## Étape 15 — Import du relevé XTB
 
@@ -334,6 +336,12 @@ Dans Portefeuille → Ajouter → Importer un relevé XTB, choisir la devise du 
 Ouvrir **Portefeuille → Bilan** (`/?tab=portfolio&view=bilan`). Choisir le portefeuille et la devise d’affichage. La rubrique reprend les relevés de cette sélection dans **Activité**. Elle ne modifie aucun avoir. Deux relevés complets à des dates distinctes sont nécessaires pour le rendement. Si le compte a été ouvert à zéro, la première valorisation positive sert de départ. Une perte totale ultérieure reste comptée.
 
 Les fenêtres de 7, 30, 90 et 365 jours calendaires se terminent au dernier relevé disponible. Seules les fenêtres distinctes qui contiennent au moins deux dates sont proposées en plus de « Tout ». La première date observée dans la fenêtre sert de base au gain hors apports, au TWR, au XIRR et à la baisse maximale. Les taux historiques des mouvements en devises sont chargés si nécessaire. La comparaison à un indice reste sur demande.
+
+Ouvrir **Comprendre la variation** pour passer de la valeur initiale à la valeur finale en ajoutant les dépôts et le gain et en déduisant les retraits. Par exemple, pour une valeur qui passe de 1 000 € à 1 250 € avec un dépôt de 300 €, le gain est de −50 €. Si un relevé manque le jour d’un dépôt ou d’un retrait, Bilan et Activité indiquent la date concernée. Le calcul reprend avec deux relevés complets après le dernier mouvement sans relevé. Les valeurs manquantes ne sont pas estimées.
+
+**Résultat par titre** fonctionne dès le premier achat, même sans suivi des liquidités. Choisir la devise de cotation, puis ouvrir un titre pour consulter le gain latent, le gain réalisé et les dividendes nets. Les montants intègrent les frais du journal. Les lots clôturés restent inclus. Les cinq résultats les plus importants en valeur absolue apparaissent en premier. Un cours manquant ou périmé masque le gain latent et les totaux concernés.
+
+Cette rubrique couvre tous les achats du portefeuille sélectionné, quelle que soit la période du graphique. Les montants restent séparés par devise, sans effet de change. Les pence sont convertis en livres. Le total par devise peut donc différer du gain de la période.
 
 Sélectionner **Rendement cumulé** ou **Drawdown maximal** puis toucher la courbe ou utiliser les flèches pour lire chaque date. Les pointillés indiquent des jours sans relevé. Le délai de récupération compte les jours du creux au premier retour observé au sommet. Le rebond nécessaire au dernier relevé vaut le rapport entre le sommet de la période et le dernier niveau de la courbe TWR, diminué de un. Il est indéfini après une perte totale. Les baisses observées peuvent sous-estimer les pertes futures.
 

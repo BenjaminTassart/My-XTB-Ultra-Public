@@ -2,10 +2,11 @@ import React, { useState } from 'react'
 import { missingBalances } from '../dashboard.js'
 import { money, pct, signedPct, trend } from '../format.js'
 import { assessmentPeriods } from '../performance.js'
-import { ReferenceRates, usePerformance } from './Performance.jsx'
+import { HistoryGap, ReferenceRates, usePerformance } from './Performance.jsx'
 import { AnnualRisk, Concentration, useHistoricalRisk } from './Risk.jsx'
 import { InfoTip, Section, SegmentedControl, Skeleton } from './UI.jsx'
 import Benchmark from './Benchmark.jsx'
+import HoldingResults from './HoldingResults.jsx'
 
 const date = day => day.split('-').reverse().join('/')
 const duration = n => n + (n === 1 ? ' jour' : ' jours')
@@ -76,17 +77,35 @@ function ReviewChart({ result, stats }) {
   </>
 }
 
+function ValueChange({ result, currency }) {
+  const { start, end, startValue, endValue, deposits, withdrawals, gain } = result
+  const change = endValue - startValue
+  return <details>
+    <summary className="value-change"><span>Comprendre la variation</span><strong className="flat">{money(change, currency)}</strong></summary>
+    <dl className="amounts">
+      <div><dt>Valeur au {date(start)}</dt><dd>{money(startValue, currency)}</dd></div>
+      <div><dt>Dépôts</dt><dd>{deposits > 0 && '+'}{money(deposits, currency)}</dd></div>
+      <div><dt>Retraits</dt><dd>{money(-withdrawals || 0, currency)}</dd></div>
+      <div><dt>Gain hors apports nets</dt><dd className={trend(gain)}>{gain > 0 && '+'}{money(gain, currency)}</dd></div>
+      <div className="amount-total"><dt>Valeur au {date(end)}</dt><dd>{money(endValue, currency)}</dd></div>
+    </dl>
+    <p className="muted">Les mouvements du premier jour sont déjà compris dans la valeur de départ. Le gain inclut les dividendes encaissés sur la période.</p>
+  </details>
+}
+
 function Observations({ result, currency, rates }) {
   const risk = useHistoricalRisk(result.curve)
   const { stats } = risk
   if (!stats) return <p className="warning">Impossible de vérifier les valeurs de cette période.</p>
   return <>
     <p className="muted">{date(result.start)} – {date(result.end)} · {result.curve.length} relevés</p>
+    <HistoryGap result={result} />
     <ReviewChart key={result.start} result={result} stats={stats} />
     <dl className="review-metrics">
       <div><dt>Gain hors apports nets</dt><dd className={trend(result.gain)}>{money(result.gain, currency)}</dd></div>
       <div><dt>Repli au dernier relevé</dt><dd>{pct(stats.current)}</dd></div>
     </dl>
+    <ValueChange result={result} currency={currency} />
     {stats.start ? <p>Pour {money(100, currency)} placés au sommet du <strong>{date(stats.start)}</strong>, il restait{' '}
       <strong>{money(100 * (1 + stats.worst), currency)}</strong> au creux du <strong>{date(stats.trough)}</strong>.{' '}
       {stats.recovery ? <>Sommet retrouvé le {date(stats.recovery)}, {duration(stats.recoveryDays)} après le creux.</>
@@ -105,7 +124,7 @@ function Observations({ result, currency, rates }) {
       <p className="muted">Sur une courte durée, l’annualisation peut amplifier fortement une variation. Elle ne prédit pas le rendement futur.</p>
     </details>
     <ReferenceRates rates={rates} result={result} currency={currency} />
-    <Benchmark curve={result.curve} currency={currency} />
+    <Benchmark curve={result.curve} currency={currency} followPeriod />
   </>
 }
 
@@ -148,6 +167,7 @@ export default function Assessment({ data, items, capture, status, onCash, onPos
           <button className="btn" onClick={onCash}>Saisir le solde initial</button></div>
       </> : items ? <HistoryReview items={items} data={data} capture={capture} onCash={onCash} onPositions={onPositions} /> : status}
     </Section>
+    <HoldingResults data={data} />
     <Concentration data={data} standalone />
   </>
 }
