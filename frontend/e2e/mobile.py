@@ -1,5 +1,6 @@
 """Après npm run build, exécuter avec Playwright Python et Chromium."""
 import os
+from datetime import date, timedelta
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -88,6 +89,42 @@ def api(route):
         return route.fulfill(status=404, json={"detail": "Titre introuvable"})
     route.fulfill(json={"items": [], "sectors": [], "providers": [], "ok": True,
                         "total": 0, "loaded": 0, "universe_size": 55})
+
+
+def backtesting(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 740}, service_workers="block")
+    page.set_default_timeout(5000)
+    calls = []
+
+    def fixture(route):
+        if "/api/history/" in route.request.url:
+            calls.append(route.request.url)
+            points = [[str(date(2025, 1, 1) + timedelta(days=i)), *([100 + i] * 4), 10] for i in range(90)]
+            return route.fulfill(json=dict(symbol="MC.PA", source="fmp", points=points))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator("nav").get_by_text("Recherche").click()
+    page.get_by_label("Symbole boursier").fill("MC.PA")
+    page.get_by_role("button", name="Voir", exact=True).click()
+    page.get_by_role("button", name="Charger le graphique").click()
+    panel = page.locator(".backtest")
+    panel.get_by_text("Backtesting de stratégies").press("Enter")
+    panel.get_by_role("table").wait_for()
+    panel.get_by_label("Période simulée").select_option("63")
+    panel.get_by_text("Historique insuffisant", exact=False).wait_for()
+    panel.get_by_role("combobox", name="Stratégie").select_option("momentum")
+    panel.get_by_label("Capital virtuel").fill("1272")
+    panel.get_by_label("Frais par ordre").fill("2")
+    assert panel.locator("tbody tr").first.locator("td").first.inner_text().replace("\u202f", "") == "1890,00"
+    panel.get_by_text("Journal · Momentum", exact=False).click()
+    panel.get_by_text("Signal du 2025-01-27 · Variation", exact=False).wait_for()
+    assert page.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth"), width
+    assert len(calls) == 1
+    page.close()
 
 
 def check(browser, width):
@@ -1534,6 +1571,7 @@ if __name__ == "__main__":
         accounts(browser)
         first_visit(browser)
         for width in (320, 390, 1280):
+            backtesting(browser, width)
             large_catalog(browser, width)
             market_search(browser, width)
             initial_balance(browser, width)

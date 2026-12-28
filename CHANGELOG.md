@@ -1,5 +1,9 @@
 # Historique de My XTB Ultra
 
+## En développement — Backtesting
+
+- La fiche titre compare une règle de tendance, de momentum ou de RSI à Buy and Hold sur l’historique déjà chargé. Les simulations incluent frais fixes, courbes de capital et journal des ordres virtuels.
+
 ## Étape 11 — Interface
 
 - L’accueil regroupe valorisations enregistrées, alertes, favoris réorganisables sur cet appareil et actualités. Chaque bloc peut être rechargé en cas d’erreur.
