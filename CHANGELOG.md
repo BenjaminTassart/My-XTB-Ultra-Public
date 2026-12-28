@@ -1,6 +1,12 @@
 # Historique de My XTB Ultra
 
-## En développement — Cône de probabilité
+## En développement — Alertes interactives
+
+- Affichage des seuils sur les deux graphiques. Création et déplacement dans la vue interactive avec prévisualisation, validation explicite et contrôle de l’état côté serveur.
+
+## Cône de probabilité — déployé le 29 décembre 2026 (heure de Paris)
+
+[PR nº 61](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/61) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52407781001) · [Vérification Render de 7e756f7](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52408113890) · 123 tests frontend réussis localement.
 
 - Scénarios lognormaux à 5, 21 et 63 séances, quantiles et contrôle historique sur les clôtures disponibles.
 

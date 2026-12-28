@@ -71,6 +71,11 @@ class AlertIn(BaseModel):
     currency: Literal['EUR', 'USD', 'CAD', 'GBP', 'GBX', 'CHF', 'JPY'] = 'USD'
 
 
+class ThresholdMove(AlertIn):
+    previous: float = Field(gt=0, le=1e12, allow_inf_nan=False)
+    daily: Literal[False] = False
+
+
 class SubscriptionIn(BaseModel):
     endpoint: str = Field(max_length=2048)
     keys: dict[str, str]
@@ -372,6 +377,7 @@ def check_alerts(automatic=False, *, recovery=False):
                 with db.engine.begin() as c:
                     changed = c.execute(update(db.alerts).where(
                         db.alerts.c.id == a['id'], db.alerts.c.recurring.is_(True),
+                        db.alerts.c.threshold == a['threshold'],
                         db.alerts.c.observed_at == a['observed_at']).values(**values))
                     if changed.rowcount and reached != was_active:
                         if reached:
@@ -383,6 +389,7 @@ def check_alerts(automatic=False, *, recovery=False):
                 with db.engine.begin() as c:
                     when = time.time()
                     r = c.execute(update(db.alerts).where(db.alerts.c.id == a['id'],
+                        db.alerts.c.threshold == a['threshold'],
                         db.alerts.c.triggered_at.is_(None)).values(triggered_at=when, price=price, daily_change=change))
                     if r.rowcount:
                         record_trigger(c, a, q, when)
@@ -451,7 +458,7 @@ def router(require_code, clean_symbol):
                            if m['day'] and m['kind'] in ('SELL', 'DIVIDEND'))
         markers.sort(key=lambda m: (m['day'], m['kind']))
         a = db.alerts.c
-        query = select(a.threshold, a.direction, a.currency, a.daily, a.recurring,
+        query = select(a.id, a.threshold, a.direction, a.currency, a.daily, a.recurring,
                        a.triggered_at).where(a.symbol == code).order_by(a.threshold, a.id)
         with db.engine.connect() as conn:
             alerts = [dict(row) for row in conn.execute(query).mappings()]
@@ -640,6 +647,23 @@ def router(require_code, clean_symbol):
     @r.put('/alerts/{ident}')
     def edit_alert(ident: uuid.UUID, body: AlertIn):
         return save(db.alerts, body, str(ident))
+
+    @r.patch('/alerts/{ident}/threshold')
+    def move_threshold(ident: uuid.UUID, body: ThresholdMove):
+        # La modification graphique ne réarme pas une alerte et ne lance aucun contrôle.
+        symbol = clean_symbol(body.symbol)
+        if symbol.endswith('.L') or body.threshold == body.previous:
+            raise HTTPException(400, 'Modification de seuil indisponible.')
+        a = db.alerts.c
+        with check_lock, db.engine.begin() as conn:
+            result = conn.execute(update(db.alerts).where(
+                a.id == str(ident), a.symbol == symbol, a.currency == body.currency,
+                a.threshold == body.previous, a.direction == body.direction,
+                a.recurring == body.recurring, a.daily.is_(False), a.triggered_at.is_(None)
+            ).values(threshold=body.threshold))
+            if not result.rowcount:
+                raise HTTPException(409, 'Alerte modifiée, déclenchée ou indisponible. Recharge les alertes.')
+        return {'id': str(ident)}
 
     @r.delete('/alerts/{ident}')
     def remove_alert(ident: uuid.UUID):
