@@ -1,16 +1,19 @@
 """Recherche locale uniquement ; enrichissement FMP borné et séparé de la consultation."""
 import json
-import math
 import threading
 import time
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import select, update, insert
-from . import config, db, ledger, operations, quota, service, us_session
+from . import catalog, config, db, ledger, market, operations, quota, service, us_session
 from .errors import ProviderError
-from .universe import SECTORS, SYMBOLS
+from .market_overview import PRESETS, finite, matches, overview, quote_details
+from .universe import SECTORS
+
+SYMBOLS = sorted(symbol for symbol, item in catalog.ITEMS.items()
+                 if item['kind'] == 'Action' and item['place'] == 'États-Unis')
 
 _lock = threading.Lock()
 DAILY_BUDGET = 40
@@ -21,35 +24,12 @@ PAID_ERROR = "Donnée non incluse dans l’offre gratuite."
 # Anciens refus déjà enregistrés dans la base avant l’introduction du délai.
 PAID_ERRORS = {PAID_ERROR, "Cette donnée n'est pas incluse dans l'offre gratuite pour ce titre.",
                "Cotation FMP indisponible pour la recherche."}
-PRESETS = ('value', 'growth', 'dividend', 'margin')
+AV_BUDGET = 5
+AV_RESERVE = 20
 
 
 def paused(row, now):
     return row['error'] in PAID_ERRORS and 0 <= now - row['attempted_at'] < PAID_TTL
-
-
-def finite(value):
-    try:
-        return type(value) in (int, float) and math.isfinite(value)
-    except OverflowError:
-        return False
-
-
-def matches(data, preset):
-    values = {i['key']: i.get('value') for i in data.get('indicators', [])}
-    def between(key, low, high):
-        v = values.get(key)
-        return finite(v) and low < v <= high
-    if preset == 'value':
-        return between('per', 0, 20) and between('pb', 0, 3)
-    if preset == 'growth':
-        return between('peg', 0, 2) and between('roe', 0.15, 10)
-    if preset == 'margin':
-        return between('netMargin', 0.1, 1)
-    if preset == 'dividend':
-        v = values.get('dividendYield')
-        return finite(v) and v >= 0.02
-    return True
 
 
 def _snapshot(row):
@@ -70,9 +50,9 @@ def _snapshot(row):
     return data
 
 
-def listing(sector, region, preset, offset, *, compact=False):
-    # L’univers est volontairement petit : le filtrage reste intégralement local.
-    stored = [r for r in db.records(db.screener) if r['symbol'] in SYMBOLS]
+def listing(sector, region, preset, offset, *, compact=False, full=False):
+    eligible = set(SYMBOLS)
+    stored = [r for r in db.records(db.screener) if r['symbol'] in eligible]
     items = []
     loaded = fresh = failed = 0
     now = time.time()
@@ -96,15 +76,23 @@ def listing(sector, region, preset, offset, *, compact=False):
             'outdated': not current, 'refresh_error': row['error']})
     # La sélection ne conserve que des capitalisations USD, comparables entre elles.
     items.sort(key=lambda d: (-d['marketCap'], d['symbol']))
-    page = items[offset:offset + 50]
-    if compact:
+    page = items if full else items[offset:offset + 50]
+    extra = {}
+    if full:
+        # Un instantané léger pour l’interface, sans relire 600 fiches à chaque page.
+        extra['details'] = overview(items, now)
+        page = [{key: item.get(key) for key in ('symbol', 'name', 'marketCap', 'sector', 'country',
+                                                'updated_at', 'outdated', 'refresh_error')} for item in items]
+    elif compact:
         # Seules les règles du serveur évaluent les ratios. Les filtres suivants
         # peuvent ensuite se combiner localement sans transporter les indicateurs.
         for item in page:
             item['presets'] = [key for key in PRESETS if matches(item, key)]
             item.pop('indicators', None)
-    return {'fresh': fresh, 'items': page, 'total': len(items), 'next_offset': offset + 50 if offset + 50 < len(items) else None,
+    return {**extra, 'fresh': fresh, 'items': page, 'total': len(items),
+        'next_offset': offset + 50 if not full and offset + 50 < len(items) else None,
         'loaded': loaded, 'universe_size': len(SYMBOLS), 'failed': failed,
+        'av_daily_calls': db.usage_get('screener_av'), 'av_daily_budget': AV_BUDGET,
         'session': us_session.window(),
         'paused': sum(paused(row, now) for row in stored),
         'daily_calls': db.usage_get('screener'), 'daily_budget': DAILY_BUDGET,
@@ -112,13 +100,15 @@ def listing(sector, region, preset, offset, *, compact=False):
 
 
 def estimate_calls(symbols):
-    # Une lecture groupée suffit. La limite réelle reste vérifiée avant chaque requête.
+    # Lectures groupées. La limite réelle reste vérifiée avant chaque requête.
     parts = [('quote', service.TTL_QUOTE, 1), ('profile', service.TTL_PROFILE, 1),
              ('metrics', service.TTL_METRICS, 2)]
     keys = [f'{part}:{symbol}' for symbol in symbols for part, _, _ in parts]
     with db.engine.connect() as conn:
-        stamps = dict(conn.execute(select(db.cache.c.key, db.cache.c.fetched_at)
-                                  .where(db.cache.c.key.in_(keys))).all())
+        stamps = {}
+        for i in range(0, len(keys), 900):
+            stamps.update(conn.execute(select(db.cache.c.key, db.cache.c.fetched_at)
+                          .where(db.cache.c.key.in_(keys[i:i+900]))).all())
     now = time.time()
     return {symbol: sum(cost for part, ttl, cost in parts
                         if not 0 <= now - stamps.get(f'{part}:{symbol}', 0) < ttl)
@@ -153,10 +143,13 @@ def refresh(*, automatic=False, only_if_overdue=False):
         # Une place pour un titre déjà en partie chargé. Les deux dernières
         # restent à la rotation même avec des favoris et un cache bien rempli.
         warm = [s for s in rotation if cached_cost[s] < 4]
-        if warm:
-            cheap = min(warm, key=cached_cost.get)
-            rotation.remove(cheap)
-            rotation.insert(0, cheap)
+        # Sans cache utilisable, maintenir une fiche déjà classée plutôt que
+        # d'attendre l'examen de tout le catalogue pour la revoir.
+        priority = (min(warm, key=cached_cost.get) if warm else
+                    next((s for s in rotation if existing.get(s, {}).get('payload')), None))
+        if priority:
+            rotation.remove(priority)
+            rotation.insert(0, priority)
         candidates = first + rotation
         updated, warnings, consumed = 0, [], 0
         attempted = denied = stale_quotes = 0
@@ -231,16 +224,63 @@ def refresh(*, automatic=False, only_if_overdue=False):
         _lock.release()
 
 
+def refresh_quotes(symbols):
+    """Lot explicite de cours seuls. Ne décale jamais la rotation automatique des ratios."""
+    if len(set(symbols)) != len(symbols) or any(s not in catalog.ITEMS for s in symbols):
+        raise HTTPException(400, 'Choisis des titres distincts dans le catalogue.')
+    if not _lock.acquire(blocking=False):
+        return {'busy': True}
+    try:
+        if not us_session.is_open(us_session.now()):
+            return {'market_closed': True}
+        now = time.time()
+        with db.engine.connect() as conn:
+            table = db.screener.c
+            rows = conn.execute(select(table.symbol, table.error, table.attempted_at)
+                                .where(table.symbol.in_(symbols))).mappings()
+            denied = {r['symbol'] for r in rows if paused(r, now)}
+        calls = 0
+        statuses = {}
+        for symbol in symbols:
+            if not us_session.is_open(us_session.now()):
+                statuses[symbol] = 'closed'
+                continue
+            provider = market.primary(symbol).name
+            reserve, daily = (AV_RESERVE, AV_BUDGET) if provider == 'alphavantage' else (RESERVE, DAILY_BUDGET)
+            if symbol in denied:
+                statuses[symbol] = 'payant'
+                continue
+            with quota.search_budget(reserve, daily, 1, provider=provider) as budget:
+                try:
+                    quote, stale = service.get_quote(symbol)
+                    if not quote_details(quote, symbol):
+                        statuses[symbol] = 'undated'
+                    else:
+                        statuses[symbol] = 'old' if stale else 'ok'
+                except ProviderError as error:
+                    statuses[symbol] = 'undated' if error.kind == 'stale_quote' else error.kind
+            calls += budget['calls']
+        return dict(statuses=statuses, calls=calls)
+    finally:
+        _lock.release()
+
+
 def router(require_code):
     r = APIRouter(prefix='/api', dependencies=[Depends(require_code)])
 
     @r.get('/screener')
     def get_screener(sector: str = '', region: Literal['all', 'US', 'other'] = 'all',
                      preset: Literal['all', 'value', 'growth', 'dividend', 'margin'] = 'all', offset: int = Query(default=0, ge=0, le=10000),
-                     compact: bool = False):
+                     compact: bool = False, full: bool = False):
+        if full and (not compact or sector or region != 'all' or preset != 'all' or offset):
+            raise HTTPException(400, 'La vue complète nécessite le format compact sans filtre ni pagination.')
         if sector and sector not in SECTORS:
             raise HTTPException(400, 'Secteur inconnu.')
-        return listing(sector, region, preset, offset, compact=compact)
+        return listing(sector, region, preset, offset, compact=compact, full=full)
+
+    @r.post('/screener/quotes')
+    def load_quotes(symbols: list[str] = Body(embed=True, min_length=1, max_length=5)):
+        return refresh_quotes(symbols)
 
     @r.post('/screener/refresh')
     def refresh_screener():

@@ -437,6 +437,12 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .catalog-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-block: 12px; font-variant-numeric: tabular-nums; }
 .catalog-pages button:first-child svg { transform: rotate(180deg); }
 .catalog-pages select { font-size: var(--small); padding-inline: 12px; text-align: center; }
+.market-panel { font-size: var(--small); margin-bottom: 12px; }
+.market-panel summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+.market-panel summary::after { grid-area: 1 / 2 / 3; }
+.market-panel summary small { grid-column: 1; font-weight: 400; }
+.market-panel p { margin: 8px 0; }
+.market-panel .chip { font-variant-numeric: tabular-nums; }
 .search-results small { display: block; margin-top: 4px; }
 .search-results .row-sub { white-space: normal; }
 .search-results .row-end { max-width: 38%; font-size: var(--small); }

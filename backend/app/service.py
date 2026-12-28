@@ -16,6 +16,12 @@ def get_quote(symbol):
     def fetch():
         data, _ = market.load(symbol, "quote")
         expected = providers.guess_currency(symbol)
+        if quota.screening():
+            if not providers.suffix(symbol):
+                expected = 'USD'
+            if validation.freshness(data.get('market_time')) == 'unknown':
+                # Préserver le cours daté précédent, y compris pour un chargement groupé.
+                raise ProviderError('stale_quote', data['source'], 'Date du cours invérifiable.')
         if expected and data.get('currency') not in (None, expected):
             raise ProviderError('reseau', data['source'], 'Devise de cotation incohérente.')
         data['fetched_at'] = time.time()

@@ -60,7 +60,7 @@ export function relativePrices(histories, sessions) {
 
 // Les filtres financiers ne s’appliquent qu’aux données enregistrées. Les
 // autres recherches conservent aussi les ETF et les places internationales.
-export function combineListings(catalog, saved, screened) {
+export function combineListings(catalog, saved, screened, details = {}) {
   const local = new Map(catalog.map(item => [item.symbol, item]))
   const merged = new Map()
   for (const row of saved) {
@@ -75,17 +75,25 @@ export function combineListings(catalog, saved, screened) {
       if (!merged.has(item.symbol)) merged.set(item.symbol, item)
     }
   }
-  return [...merged.values()]
+  return [...merged.values()].map(item => ({ ...item, ...details[item.symbol] }))
 }
 
 // Le secteur local reste utilisable quand les chiffres ne sont pas disponibles.
 // Les critères financiers proviennent uniquement des règles calculées par l'API.
-export function filterListings(rows, { sector, region = 'all', preset = 'all', fresh = false }) {
+export function filterListings(rows, { sector, region = 'all', preset = 'all', fresh = false, price = 'all' }) {
   return rows.filter(row => {
     if (sector && (row.catalog_sector || row.sector) !== sector) return false
     if (region === 'US' && row.country !== 'US') return false
     if (region === 'other' && (!row.country || row.country === 'US')) return false
-    if (preset !== 'all' && !row.presets?.includes(preset)) return false
-    return !fresh || (row.outdated === false && !row.refresh_error)
+    if (preset === 'available' && !row.ratios) return false
+    if (preset !== 'all' && preset !== 'available' && !row.presets?.includes(preset)) return false
+    if (price !== 'all') {
+      if (!row.quote) return false
+      const change = row.quote.changePercent
+      if (price === 'up' && !(Number.isFinite(change) && change > 0)) return false
+      if (price === 'down' && !(Number.isFinite(change) && change < 0)) return false
+    }
+    const current = row.ratios_fresh ?? (row.outdated === false)
+    return !fresh || (current && !row.refresh_error)
   })
 }

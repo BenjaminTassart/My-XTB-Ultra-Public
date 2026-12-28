@@ -509,9 +509,13 @@ def test_screener_local_filter_sort_and_pagination(client):
     count = len(screener.SYMBOLS)
     assert len(r['items']) == 50 and r['total'] == count and r['next_offset'] == 50
     assert r['items'][0]['marketCap'] == 999 + count
-    last = client.get('/api/screener?offset=50', headers=H).json()
-    assert len(last['items']) == count - 50 and last['next_offset'] is None
-    assert not set(x['symbol'] for x in r['items']) & set(x['symbol'] for x in last['items'])
+    symbols = [item['symbol'] for item in r['items']]
+    while r['next_offset'] is not None:
+        r = client.get('/api/screener?offset=' + str(r['next_offset']), headers=H).json()
+        assert 0 < len(r['items']) <= 50
+        symbols.extend(item['symbol'] for item in r['items'])
+        assert len(symbols) <= count
+    assert symbols == screener.SYMBOLS[::-1]
     assert client.get('/api/screener?preset=dividend', headers=H).json()['items'] == []
     assert client.get('/api/screener?preset=growth', headers=H).json()['total'] == count
     assert client.get('/api/screener?region=other', headers=H).json()['items'] == []
