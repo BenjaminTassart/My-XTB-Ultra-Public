@@ -14,11 +14,11 @@ export function compactMoney(v, currency) {
   return new Intl.NumberFormat('fr-FR', { notation: 'compact', style: 'currency', currency, maximumFractionDigits: 2 }).format(v)
 }
 
-export function money(v, currency) {
+export function money(v, currency, maximumFractionDigits) {
   if (v == null) return '—'
   if (!currency) return num(v)
   try {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(v)
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits }).format(v)
   } catch {
     return num(v)
   }

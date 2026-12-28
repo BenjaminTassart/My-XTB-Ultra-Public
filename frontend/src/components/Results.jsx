@@ -7,16 +7,21 @@ import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 import StatementChart from './StatementChart.jsx'
 import { netMargin, marginChange } from '../statements.js'
 
+function displayDate(value, archive) {
+  if (!value) return '—'
+  return (archive?.month_precision ? value.slice(0, 7) : value).split('-').reverse().join('/')
+}
+
 function Publication({ row: r, delta, archive }) {
   const margin = netMargin(r)
   const fx = useRate(archive ? null : r.currency)
   const { rate, currency, note, stale } = archive ? { rate: 1, currency: r.currency } : fx
   return <div className="card pad portfolio-item">
-    <strong>{r.period === 'FY' ? 'Exercice' : r.period.replace(/^Q/, 'T')} · {r.date.split('-').reverse().join('/')} · {currency || 'devise non renseignée'}</strong>
+    <strong>{r.period === 'FY' ? 'Exercice' : r.period.replace(/^Q/, 'T')} · {displayDate(r.date, archive)} · {currency || 'devise non renseignée'}</strong>
     {note && <p className={stale ? 'warning' : 'muted'}>{note} · pour la lecture uniquement.</p>}
     {[['revenue', 'Chiffre d’affaires'], ['netIncome', 'Résultat net'], ['eps', 'Bénéfice par action dilué']].map(([key, label]) => <div className="setting" key={key}>
-      <span>{label}</span><span title={r[key] == null ? 'Non fourni' : money(r[key] * rate, currency)}>
-        {r[key] == null ? 'Non fourni' : key === 'eps' ? money(r[key] * rate, currency) : compactMoney(r[key] * rate, currency)}
+      <span>{label}</span><span title={r[key] == null ? 'Non fourni' : money(r[key] * rate, currency, key === 'eps' ? 4 : undefined)}>
+        {r[key] == null ? 'Non fourni' : key === 'eps' ? money(r[key] * rate, currency, 4) : compactMoney(r[key] * rate, currency)}
         {Number.isFinite(r[key + 'Growth']) && <small className={trend(r[key + 'Growth'])}>
           {r.period === 'FY' ? 'Sur un an' : 'Sur un trimestre'} · {signedPct(r[key + 'Growth'])}
         </small>}
@@ -43,8 +48,11 @@ function SummaryText({ text }) {
 }
 
 const labels = { beat: 'Au-dessus du consensus', miss: 'Sous le consensus', inline: 'Conforme au consensus' }
-export default function Results({ symbol, annualOnly = false }) {
-  const [period, setPeriod] = useState(annualOnly ? 'annual' : 'quarter')
+export default function Results({ symbol, annualOnly = false, hasArchive = false }) {
+  const [view, setView] = useState(annualOnly ? 'archive' : 'quarter')
+  const period = view === 'archive' ? 'annual' : view
+  const options = [['quarter', 'Trimestres'], ['annual', 'Années']]
+  if (hasArchive) options.push(['archive', 'Archives'])
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [summaryError, setSummaryError] = useState('')
@@ -53,14 +61,14 @@ export default function Results({ symbol, annualOnly = false }) {
   useEffect(() => {
     let alive = true
     setData(null); setError(''); setSummaryError('')
-    api.request(`/results/${encodeURIComponent(symbol)}?period=${period}`)
+    api.request(`/results/${encodeURIComponent(symbol)}?period=${period}${view === 'archive' ? '&archive=true' : ''}`)
       .then(d => alive && setData(d)).catch(e => alive && setError(e.message))
     return () => { alive = false }
-  }, [symbol, period, version])
+  }, [symbol, period, view, version])
   async function summarize(refresh = false) {
     setBusy(true); setSummaryError('')
     try {
-      const summary = await api.request(`/results/${encodeURIComponent(symbol)}/summary?period=${period}&refresh=${refresh}`, { method: 'POST' })
+      const summary = await api.request(`/results/${encodeURIComponent(symbol)}/summary?period=${period}&refresh=${refresh}${data.archive ? '&archive=true' : ''}`, { method: 'POST' })
       setData(d => ({ ...d, summary }))
     } catch (e) { setSummaryError(e.message) } finally { setBusy(false) }
   }
@@ -70,28 +78,30 @@ export default function Results({ symbol, annualOnly = false }) {
       {data && <InfoTip title="Source et calcul des variations">
         <p className="muted">Source · {data.source}. Montants abrégés en k, M et Md. Montant complet au survol. {data.archive ? 'Les montants conservent la devise des comptes.' : 'Conversion euro/dollar au taux indiqué si disponible, sinon devise publiée.'} Les variations restent calculées dans la devise publiée, par rapport {period === 'annual' ? 'à l’année précédente' : 'au trimestre précédent (saisonnalité possible)'}. Pour une base négative, le pourcentage utilise sa valeur absolue.</p>
         <p>La marge nette correspond au résultat net divisé par le chiffre d’affaires, exprimé en pourcentage. Sa variation est en points de pourcentage. Une base de chiffre d’affaires nulle ou négative empêche le calcul.</p>
+        {data.archive?.filed && <p>Le bénéfice par action est celui publié par la société. Il peut différer du montant par certificat de dépôt coté.</p>}
         <p>Choisis une barre pour consulter une période. Le graphique garde la devise publiée. Les montants des autres devises sont écartés.</p>
         {data.source === 'Alpha Vantage' && data.rows.length > 0 && <p className="muted">Le bénéfice par action n’est pas fourni dans ces comptes. Le chiffre d’affaires et le résultat net peuvent suffire au résumé.</p>}
       </InfoTip>}
     </div>
-    {!annualOnly && <SegmentedControl label="Période des résultats" value={period} disabled={busy} onChange={setPeriod}
-      options={[[ 'quarter', 'Trimestres' ], [ 'annual', 'Années' ]]} />}
+    {!annualOnly && <SegmentedControl label="Période des résultats" value={view} disabled={busy} onChange={setView}
+      options={options} />}
       {error && <div className="banner error" role="alert">{error}<button className="chip" disabled={busy} onClick={() => setVersion(v => v + 1)}>Réessayer</button></div>}
       {!data && !error && <Skeleton label="Chargement des résultats…" />}
       {data && <>
         {data.archive && <div className="archive-note">
           <strong>Comptes annuels · {data.rows.at(-1).date.slice(0, 4)}–{data.rows[0].date.slice(0, 4)}</strong>
-          <p>Archive mise à jour manuellement. Le résultat net et la marge correspondent à la part du groupe. {data.archive.note}</p>
+          {data.archive.fallback && <p>Les données du fournisseur sont indisponibles. Voici les comptes archivés.</p>}
+          <p>{data.archive.filed ? 'Dépôt SEC du ' + displayDate(data.archive.filed) + '. Clôtures indiquées au mois.' : 'Archive mise à jour manuellement.'} La marge utilise le résultat net {data.archive.income_basis || 'part du groupe'}. {data.archive.note}</p>
           <a className="link" href={data.archive.url} target="_blank" rel="noopener noreferrer">{data.source} ↗</a>
         </div>}
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
         {!data.rows.length && <div className="card pad">
           <p>Aucun compte {period === 'annual' ? 'annuel' : 'trimestriel'} disponible pour ce titre auprès des sources actuelles.</p>
-          {data.alternative_period && <button className="btn" onClick={() => setPeriod(data.alternative_period)}>
+          {data.alternative_period && <button className="btn" onClick={() => setView(data.alternative_period)}>
             Afficher les comptes {data.alternative_period === 'annual' ? 'annuels' : 'trimestriels'} disponibles
           </button>}
         </div>}
-        {data.rows.length > 1 && <StatementChart key={period + symbol} rows={data.rows} period={period} />}
+        {data.rows.length > 1 && <StatementChart key={period + symbol} rows={data.rows} period={period} monthPrecision={data.archive?.month_precision} />}
         {data.rows[0] && <>
           <h3>{data.archive ? 'Dernier exercice de l’archive' : 'Dernière publication'}</h3>
           <Publication key={period + data.rows[0].date} row={data.rows[0]} archive={data.archive} delta={marginChange(data.rows, 0, period)} />
@@ -114,7 +124,7 @@ export default function Results({ symbol, annualOnly = false }) {
         <h2>Lecture IA des résultats</h2>
         {summaryError && <p className="banner error" role="alert">{summaryError}</p>}
         {data.summary ? <div className="card pad">
-          <p className="muted">{data.summary.model} · publication du {data.summary.publication}, comparée à celle du {data.summary.previous}. Généré le {new Date(data.summary.generated_at * 1000).toLocaleString('fr-FR')}.</p>
+          <p className="muted">{data.summary.model} · périodes comparées · {displayDate(data.summary.publication, data.archive)} et {displayDate(data.summary.previous, data.archive)}. Généré le {new Date(data.summary.generated_at * 1000).toLocaleString('fr-FR')}.</p>
           {data.summary.data_changed && <p className="banner">Les chiffres ont été révisés depuis ce résumé. Le texte conservé n’a pas été régénéré.</p>}
           {data.summary.legacy_prompt && <p className="muted">Résumé créé avec les anciennes consignes. Tu peux le refaire avec une comparaison plus précise.</p>}
           <SummaryText text={data.summary.text} />

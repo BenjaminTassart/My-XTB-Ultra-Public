@@ -9,10 +9,10 @@ const labels = {
   eps: 'Bénéfice dilué par action',
 }
 
-const date = value => value.split('-').reverse().join('/')
 const shortDate = value => value.slice(5, 7) + '/' + value.slice(0, 4)
 
-export default function StatementChart({ rows, period }) {
+export default function StatementChart({ rows, period, monthPrecision = false }) {
+  const date = monthPrecision ? shortDate : value => value.split('-').reverse().join('/')
   const [key, choose] = useState('revenue')
   const [selected, select] = useState(null)
   const charts = Object.keys(labels).map(id => ({ id, ...series(rows, id) })).filter(c => c.points)
@@ -24,7 +24,8 @@ export default function StatementChart({ rows, period }) {
   const format = (v, full = false) => {
     if (v == null) return 'Non disponible'
     if (id === 'margin') return num(v) + ' %'
-    return id === 'eps' || full ? money(v, currency) : compactMoney(v, currency)
+    if (id === 'eps') return money(v, currency, 4)
+    return full ? money(v, currency) : compactMoney(v, currency)
   }
   function navigate(event, index) {
     const valid = points.map((p, i) => p.value == null ? null : i).filter(i => i != null)
@@ -44,7 +45,7 @@ export default function StatementChart({ rows, period }) {
     </select>
     <div className="statement-value" aria-live="polite" aria-atomic="true">
       <strong title={format(current.value, true)}>{format(current.value)}</strong>
-      <small className="muted">{period === 'annual' ? 'Exercice' : 'Trimestre'} clos le {date(current.date)}</small>
+      <small className="muted">{period === 'annual' ? 'Exercice' : 'Trimestre'} clos {monthPrecision ? 'en' : 'le'} {date(current.date)}</small>
     </div>
     <div className="statement-bars" role="group" aria-label={labels[id] + ' par période'}
       style={{ '--zero': zero + '%' }}>

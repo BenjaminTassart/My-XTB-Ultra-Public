@@ -98,11 +98,11 @@ def overview(ranked, now=None):
     now = time.time() if now is None else now
     details = {}
     for symbol, filing in annual_reports.FILINGS.items():
-        if symbol in catalog.ITEMS and annual_reports.available(symbol):
+        if catalog.ITEMS.get(symbol, {}).get('has_archive'):
             row = filing.rows()[0]
             if row['revenue'] > 0:
                 details[symbol] = dict(ratios={'netMargin': row['netIncome'] / row['revenue']},
-                                       fiscal_end=row['date'])
+                                       fiscal_end=row['date'], income_basis=filing.income_basis)
     for row in ranked:
         values = _values(row.get('indicators'))
         stamp = row.get('updated_at')
@@ -128,8 +128,9 @@ def overview(ranked, now=None):
             if values and (stamp >= previous.get('ratios_at', 0) or values == previous.get('ratios')):
                 details.setdefault(symbol, {}).update(ratios=values, ratios_at=stamp)
                 details[symbol].pop('fiscal_end', None)
+                details[symbol].pop('income_basis', None)
     for detail in details.values():
         if 'ratios' in detail:
             detail['presets'] = [key for key in PRESETS if matches_values(detail['ratios'], key)]
-            detail['ratios_fresh'] = now - detail.get('ratios_at', 0) < 86400
+            detail['ratios_fresh'] = 'ratios_at' in detail and now - detail['ratios_at'] < 86400
     return details

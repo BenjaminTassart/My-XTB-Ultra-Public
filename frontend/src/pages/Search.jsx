@@ -29,6 +29,19 @@ function Pagination({ count, page, onChange, bottom = false }) {
   </div>
 }
 
+function ArchivePage({ reports, onOpen }) {
+  const [page, setPage] = useState(0)
+  const current = Math.min(page, Math.ceil(reports.length / PAGE_SIZE) - 1)
+  const start = current * PAGE_SIZE
+  return <>
+    <Pagination count={reports.length} page={current} onChange={setPage} />
+    <div className="chips">{reports.slice(start, start + PAGE_SIZE).map(item =>
+      <button key={item.symbol} className="chip" onClick={() => onOpen(item)}>
+        {item.name} <small className="muted">{item.symbol}</small>
+      </button>)}</div>
+  </>
+}
+
 const PRICES = { all: 'Tous les titres', dated: 'Avec cotation datée', up: 'Dernière variation positive', down: 'Dernière variation négative' }
 const PRESETS = [ ['all', 'Tous'], ['available', 'Avec ratios'], ['value', 'Valorisation modérée'], ['growth', 'Profil croissance'], ['dividend', 'Dividendes'], ['margin', 'Marge nette'] ]
 const DESCRIPTIONS = {
@@ -36,11 +49,11 @@ const DESCRIPTIONS = {
   available: 'Au moins un des six ratios utilisés par les filtres est disponible.',
   value: 'PER entre 0 et 20, P/B entre 0 et 3. Les valeurs nulles ou négatives sont exclues.',
   growth: 'PEG entre 0 et 2 et ROE supérieur à 15 %, plafonné à 1 000 %. Ce profil ne mesure pas directement la croissance du chiffre d’affaires.',
-  margin: 'Marge nette supérieure à 10 % et inférieure ou égale à 100 %. Pour les comptes européens archivés, l’exercice annuel est indiqué.',
+  margin: 'Marge nette supérieure à 10 % et inférieure ou égale à 100 %. Pour les comptes archivés, l’exercice annuel est indiqué.',
   dividend: 'Rendement du dividende déclaré supérieur ou égal à 2 %. Les données manquantes sont exclues.',
 }
 
-const defaults = { kind: '', place: '', sector: '', region: 'all', price: 'all', preset: 'all', fresh: false }
+const defaults = { kind: '', place: '', sector: '', region: 'all', price: 'all', preset: 'all', fresh: false, archives: false }
 const sectorIcons = {
   Technology: 'chip', 'Communication Services': 'radio', 'Consumer Cyclical': 'bag',
   'Consumer Defensive': 'cart', Healthcare: 'health', 'Financial Services': 'bank',
@@ -77,12 +90,14 @@ function Filters({ filters, sectors, places, onApply, onClose }) {
         {PRESETS.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
       </select></label>
       <small className="muted">{DESCRIPTIONS[values.preset]}</small>
+      <label className="fresh-filter"><input type="checkbox" checked={values.archives}
+        onChange={e => set({ ...values, archives: e.target.checked })} />Avec comptes annuels archivés</label>
       <label className="fresh-filter"><input type="checkbox" checked={values.fresh}
         onChange={e => set({ ...values, fresh: e.target.checked })} />Actualisés depuis moins de 24 h</label>
       <small className="muted">Ce délai concerne les ratios ou le classement en dollars. Chaque cours a sa propre date.</small>
       {values.sector && values.kind === 'ETF' &&
         <small className="warning">Les ETF ne sont pas classés par secteur.</small>}
-      {(values.fresh || values.region !== 'all' || values.preset !== 'all') && values.kind === 'ETF' &&
+      {(values.archives || values.fresh || values.region !== 'all' || values.preset !== 'all') && values.kind === 'ETF' &&
         <small className="warning">Pour les ETF, utilise le filtre de cotation et retire les critères d’entreprise.</small>}
       {values.region !== 'all' && values.place && values.place !== 'États-Unis' &&
         <small className="warning">Le pays du siège est disponible uniquement pour les actions classées en dollars.</small>}
@@ -155,7 +170,7 @@ export default function Search({ onOpen, sheetOpen }) {
   const active = Object.keys(defaults).filter(key => filters[key] !== defaults[key])
   const labels = {
     sector: sectors.find(s => s.id === filters.sector)?.label || filters.sector,
-    fresh: 'Moins de 24 h', kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
+    archives: 'Comptes annuels archivés', fresh: 'Moins de 24 h', kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
     price: PRICES[filters.price],
     preset: PRESETS.find(([id]) => id === filters.preset)[1],
   }
@@ -166,7 +181,7 @@ export default function Search({ onOpen, sheetOpen }) {
   const currentPage = Math.min(page, Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1))
   const start = currentPage * PAGE_SIZE
   const visible = results.slice(start, start + PAGE_SIZE)
-  const reports = results.filter(r => r.annual_archive)
+  const reports = results.filter(r => r.has_archive || r.annual_archive)
   function showResults() {
     heading.current.focus({ preventScroll: true })
     heading.current.scrollIntoView()
@@ -250,10 +265,9 @@ export default function Search({ onOpen, sheetOpen }) {
         </div>
       </section>}
       {!comparing && !!reports.length && <details className="report-menu">
-        <summary>Comptes annuels européens <span className="muted">{reports.length}</span></summary>
-        <p className="muted">Ouvre une publication sans demander de cours.</p>
-        <div className="chips">{reports.map(item =>
-          <button key={item.symbol} className="chip" onClick={() => showArchive(item)}>{item.name}</button>)}</div>
+        <summary>Comptes annuels <span className="muted">{formatCount(reports.length)}</span></summary>
+        <p className="muted">Consulte les comptes sans charger de cours. Pour réduire la liste, utilise la recherche ou les filtres.</p>
+        <ArchivePage key={JSON.stringify([filters, query])} reports={reports} onOpen={showArchive} />
       </details>}
       <section>
         <div className="head-row"><h2 ref={heading} tabIndex={-1}>{query.trim() || active.length ? 'Résultats' : 'Tous les titres'}</h2>
@@ -261,7 +275,7 @@ export default function Search({ onOpen, sheetOpen }) {
           <InfoTip title="Recherche et données">
             <p>Recherche par nom, symbole ou ISIN disponible. Pour un titre absent de la liste, saisis son symbole complet sans filtre et ouvre sa fiche.</p>
             <p>Les capitalisations sont exprimées en dollars. Elles sont affichées par taille décroissante hors recherche par nom. Les titres sans capitalisation suivent.</p>
-            <p>Les ratios FMP portent sur douze mois glissants. Pour les publications européennes, la marge nette correspond au résultat net part du groupe divisé par le chiffre d’affaires de l’exercice indiqué. Le pays du siège provient du classement en dollars.</p>
+            <p>Les ratios FMP portent sur douze mois glissants. Pour les publications archivées, la marge nette correspond au résultat net divisé par le chiffre d’affaires de l’exercice indiqué. Vérifie la part du bénéfice retenue avant de comparer deux sociétés. Le pays du siège provient du classement en dollars.</p>
             <p>Pour Paris, Londres, XETRA et Toronto, le graphique quotidien peut nécessiter un chargement manuel. Les positions sur Londres sont désactivées tant que l’unité de cotation est incertaine.</p>
           </InfoTip>
         </div>
