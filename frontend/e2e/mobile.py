@@ -91,6 +91,47 @@ def api(route):
                         "total": 0, "loaded": 0, "universe_size": 55})
 
 
+def ranking(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 740}, service_workers="block")
+    page.set_default_timeout(5000)
+    calls = []
+    stock = dict(source="fmp", start=100, finish=103, change=.03)
+    index = dict(source="fmp", start=100, finish=101, change=.01)
+    result = dict(stock=stock, index=index, date="2026-12-24", relative=.02)
+    row = dict(symbol="DEMO", name="Société fictive", sector="Industrials", price=99,
+               date="2026-12-22", source="fmp", profiles={"trend": 72}, scores={"momentum": 75},
+               facts={"return21": .1}, results={"1": result})
+    batch = dict(day="2026-12-23", method="US-1", at=1798041600, items=[row], due=[1, 5])
+
+    def fixture(route):
+        if "/api/screener/ranking" in route.request.url:
+            calls.append(route.request.url)
+            return route.fulfill(json=dict(method="US-1", as_of="2027-01-04", universe=50, items=[row], past=[batch]))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator("nav").get_by_text("Recherche").click()
+    panel = page.locator(".ranking")
+    assert not calls
+    panel.get_by_text("Screener intelligent").press("Enter")
+    panel.get_by_text("Société fictive", exact=False).first.click()
+    panel.get_by_role("term").filter(has_text="Variation sur 21 séances").wait_for()
+    profile = panel.get_by_role("combobox")
+    profile.select_option("volume")
+    panel.get_by_text("0 sur 50", exact=False).wait_for()
+    profile.select_option("momentum")
+    panel.get_by_text("75,0/100").wait_for()
+    panel.get_by_text("2026-12-23 · US-1", exact=False).click()
+    for label in ("2,00 pts", "Données incomplètes", "En attente"):
+        panel.get_by_text(label, exact=False).last.wait_for()
+    assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), width
+    assert len(calls) == 1
+    page.close()
+
+
 def backtesting(browser, width):
     page = app_page(browser, viewport={"width": width, "height": 740}, service_workers="block")
     page.set_default_timeout(5000)
@@ -1571,6 +1612,7 @@ if __name__ == "__main__":
         accounts(browser)
         first_visit(browser)
         for width in (320, 390, 1280):
+            ranking(browser, width)
             backtesting(browser, width)
             large_catalog(browser, width)
             market_search(browser, width)

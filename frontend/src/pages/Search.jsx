@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import Logo from '../components/Logo.jsx'
 import Results from '../components/Results.jsx'
 import Comparison from '../components/Comparison.jsx'
+import Ranking from '../components/Ranking.jsx'
 import { combineListings, filterListings, resolve, search } from '../catalog.js'
 import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
 import Icon from '../components/Icon.jsx'
@@ -248,6 +249,7 @@ export default function Search({ onOpen, sheetOpen }) {
         {busy && <Skeleton />}
         {!!rows.length && <Comparison rows={rows} onOpen={onOpen} />}
       </div>}
+      {!comparing && !query.trim() && !active.length && <Ranking onOpen={onOpen} />}
       {hint && <p role="status">{hint}</p>}
       {error && <div className="banner" role="alert">Liste partielle. {error} <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button></div>}
       {!query.trim() && !active.length && !!sectors.length && <section>

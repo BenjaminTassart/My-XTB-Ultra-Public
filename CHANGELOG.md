@@ -1,6 +1,12 @@
 # Historique de My XTB Ultra
 
-## En développement — Backtesting
+## En développement — Screener intelligent
+
+- Cinq profils et six dimensions sur données disponibles, sélection quotidienne et comparaison à SPY à 1, 5 et 21 séances.
+
+## Backtesting — déployé le 28 décembre 2026
+
+[PR nº 58](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/58) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52402930831) · [Vérification Render de 0be7e8f](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52403193844) · 115 tests frontend réussis.
 
 - La fiche titre compare une règle de tendance, de momentum ou de RSI à Buy and Hold sur l’historique déjà chargé. Les simulations incluent frais fixes, courbes de capital et journal des ordres virtuels.
 
