@@ -124,3 +124,16 @@ test('ratios hors classement, marges annuelles et fraîcheur indépendante de la
   assert.deepEqual(codes({ fresh: true }), ['ASML'])
   assert.deepEqual(codes({ price: 'up', preset: 'available' }), [])
 })
+
+test('les archives peuvent être filtrées sans cours, ou cumulées avec les filtres financiers', () => {
+  const rows = [
+    { ...items[0], annual_archive: true, ratios: { netMargin: .14 }, ratios_fresh: false, presets: ['margin'] },
+    items[1],
+    { ...items[3], has_archive: true, ratios_fresh: true },
+  ]
+  const codes = filter => filterListings(rows, { ...filter, archives: true }).map(r => r.symbol)
+  assert.deepEqual(codes({}), ['OR.PA', 'ORCL'])
+  assert.deepEqual(codes({ fresh: true }), ['ORCL'])
+  assert.deepEqual(codes({ preset: 'margin' }), ['OR.PA'])
+  assert.deepEqual(codes({ price: 'dated' }), [])
+})

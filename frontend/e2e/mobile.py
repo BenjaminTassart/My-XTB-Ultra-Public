@@ -448,19 +448,26 @@ def accounts_without_quote(browser):
             return route.fulfill(json={"ok": True})
         if path == "/api/catalog":
             return route.fulfill(json={"items": [dict(symbol="TEST.PA", name="Exemple", kind="Action",
-                                  place="Paris", annual_archive=True)]})
-        if path == "/api/results/TEST.PA":
-            assert parse_qs(urlparse(route.request.url).query)["period"] == ["annual"]
+                                  place="Paris", annual_archive=True),
+                                  dict(symbol="DEMO", name="Démo", kind="Action", place="États-Unis",
+                                       annual_archive=False, has_archive=True)]})
+        if path == "/api/stock/DEMO":
+            return route.fulfill(status=403, json={"detail": dict(code="payant", message="Cours indisponible",
+                                                                 has_archive=True)})
+        if path in ("/api/results/TEST.PA", "/api/results/DEMO"):
+            assert parse_qs(urlparse(route.request.url).query) == {"period": ["annual"], "archive": ["true"]}
+            sec = path.endswith("/DEMO")
             return route.fulfill(json=dict(source="Rapport annuel", earnings=[],
-                archive=dict(url="https://example.org/report", note=""), rows=[
+                archive=dict(url="https://example.org/report", note="", month_precision=sec,
+                             filed="2026-02-13" if sec else None), rows=[
                     dict(date="2025-12-31", period="FY", currency="USD", revenue=20000000, netIncome=3000000, eps=1),
                     dict(date="2024-12-31", period="FY", currency="USD", revenue=10000000, netIncome=1000000, eps=.5)]))
         return api(route)
 
     page.route("**/api/**", fixture)
     page.goto(f"http://127.0.0.1:{server.server_port}/?tab=search")
-    page.locator("summary").filter(has_text="Comptes annuels européens").click()
-    trigger = page.get_by_role("button", name="Exemple", exact=True)
+    page.locator("summary").filter(has_text="Comptes annuels").click()
+    trigger = page.get_by_role("button", name="Exemple TEST.PA", exact=True)
     trigger.click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Mesure affichée").select_option("margin")
@@ -471,6 +478,16 @@ def accounts_without_quote(browser):
     assert not any(path.startswith(("/api/stock/", "/api/fx", "/api/history/")) for path in reads)
     page.keyboard.press("Escape")
     assert trigger.evaluate("el => document.activeElement === el")
+    page.get_by_role("searchbox").fill("DEMO")
+    assert page.locator(".report-menu").evaluate("el => el.open")
+    assert page.locator(".report-menu .chip").count() == 1
+    page.locator(".search-results .row").click()
+    dialog.get_by_role("button", name="Consulter les comptes annuels sans cours").click()
+    dialog.get_by_text("Dépôt SEC du 13/02/2026", exact=False).wait_for()
+    assert "clos en 12/2025" in dialog.locator(".statement-value").inner_text()
+    assert "31/12/2025" not in dialog.inner_text()
+    assert reads.count("/api/stock/DEMO") == reads.count("/api/results/DEMO") == 1
+    assert not any(path.startswith(("/api/fx", "/api/history/")) for path in reads)
     page.close()
 
 

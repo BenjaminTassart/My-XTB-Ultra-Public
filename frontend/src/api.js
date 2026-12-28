@@ -2,8 +2,9 @@
 localStorage.removeItem('xtb_access_code')
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, hasArchive = false) {
     super(message)
+    this.hasArchive = hasArchive
     this.status = status
     this.code = code
   }
@@ -30,7 +31,7 @@ async function request(path, { method = 'GET', body } = {}) {
     const message = validation || obj?.message || (typeof d === 'string' ? d : 'Erreur inattendue.')
     if (res.status === 401) window.dispatchEvent(new Event('xtb-unauthorized'))
     if (code === 'quota') window.dispatchEvent(new CustomEvent('xtb-quota', { detail: message }))
-    throw new ApiError(res.status, code, message)
+    throw new ApiError(res.status, code, message, obj?.has_archive === true)
   }
   return data
 }

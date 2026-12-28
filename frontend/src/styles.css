@@ -520,6 +520,8 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 
 .report-menu { border-block: 1px solid var(--border); }
 .report-menu .chips { margin: 8px 0 16px; }
+.report-menu .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.report-menu .chip small { flex: none; }
 .report-menu summary span { margin-left: auto; padding-inline: 8px; }
 .archive-note { margin-block: 14px; padding-left: 14px; border-left: 3px solid var(--line-2); }
 .archive-note p, .archive-note a { font-size: .9rem; }

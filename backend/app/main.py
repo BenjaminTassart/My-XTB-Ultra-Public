@@ -78,9 +78,14 @@ def error_body(code, message, provider=None):
 
 
 @app.exception_handler(ProviderError)
-async def provider_error_handler(_, e: ProviderError):
+async def provider_error_handler(request: Request, e: ProviderError):
     logger.warning("provider_failure status=%d", e.status)
-    return JSONResponse(status_code=e.status, content=error_body(e.kind, e.message, e.provider))
+    body = error_body(e.kind, e.message, e.provider)
+    if request.url.path.startswith('/api/stock/'):
+        symbol = request.path_params.get('symbol', '').strip().upper()
+        if catalog.ITEMS.get(symbol, {}).get('has_archive'):
+            body['detail']['has_archive'] = True
+    return JSONResponse(status_code=e.status, content=body)
 
 
 def clean_symbol(raw: str) -> str:

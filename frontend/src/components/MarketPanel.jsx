@@ -38,7 +38,7 @@ export function MarketDetails({ item, preset }) {
     {keys?.length > 0 && <small>
       {keys.map(k => indicators[k][0] + ' ' + indicators[k][1](ratios[k])).join(' · ')}
       <span className={item.fiscal_end || item.ratios_fresh ? 'muted' : 'warning'}>
-        {item.fiscal_end ? ' · Exercice ' + item.fiscal_end.slice(0, 4)
+        {item.fiscal_end ? ' · Exercice ' + item.fiscal_end.slice(0, 4) + (item.income_basis ? ' · ' + item.income_basis : '')
           : ' · FMP ' + day(item.ratios_at) + (item.ratios_fresh ? '' : ' · Ratios anciens')}
       </span>
     </small>}

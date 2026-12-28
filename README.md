@@ -151,7 +151,7 @@ Le catalogue contient 900 actions et 100 ETF. Les 600 actions cotées aux États
 
 **Recherche → Filtrer** combine les critères de secteur, place, type, variation et ratios. Les cinq places utilisent les dernières cotations datées enregistrées. Une hausse ou une baisse correspond à la variation communiquée pour la séance affichée, qui peut différer d’un titre à l’autre. Les cours anciens sont signalés. À Londres, seule la variation est affichée dans la liste.
 
-Les ratios FMP des fiches consultées rejoignent les filtres même si la capitalisation manque. Un seul jeu de ratios est retenu par titre. Les six publications européennes archivées fournissent une marge nette annuelle identifiée par exercice. Le filtre de moins de 24 h porte sur les ratios, ou sur le classement en leur absence, et exclut les exercices archivés. Les ETF restent hors des critères d’entreprise.
+Les ratios FMP des fiches consultées rejoignent les filtres même si la capitalisation manque. Un seul jeu de ratios est retenu par titre. En l’absence de ratios du fournisseur, les archives fournissent une marge nette identifiée par exercice et par type de résultat. Le filtre de moins de 24 h porte sur les ratios, ou sur le classement en leur absence, et exclut les exercices archivés. Les ETF restent hors des critères d’entreprise.
 
 La consultation de `GET /api/screener?compact=true&full=true` réunit le classement et les chiffres enregistrés du catalogue. Les autres requêtes de classement restent paginées par lots de 50. La consultation, les filtres et la pagination de la liste ne consomment aucun appel de marché.
 
@@ -461,11 +461,25 @@ L’option « Rattraper les contrôles à l’ouverture » est désactivée par 
 
 Ce rattrapage vérifie le dernier cours admissible. Il ne reconstitue pas les franchissements passés entre deux relevés et ne remplace pas l’heure du dernier passage GitHub. Fermer l’application arrête les demandes de cet appareil.
 
-## Comptes annuels européens
+## Comptes annuels sans cotation
 
-Dans Recherche → Comptes annuels européens, ouvrir Air Liquide, LVMH, Orange, Rubis, SAP ou TotalEnergies. Les liens vers les documents des émetteurs et les dates figurent dans chaque vue. On peut aussi passer par Résultats sur la fiche. Ces archives sont consultables sans cours, conversion ni requête au fournisseur de marché.
+Dans **Recherche → Comptes annuels**, saisir un nom, un symbole ou un ISIN dans la recherche, puis choisir le titre dans la liste des archives. **Filtrer → Avec comptes annuels archivés** se combine avec le secteur et la place de cotation. La lecture directe ne demande ni cotation, ni conversion, ni appel à un fournisseur de marché. Si la cotation échoue, la fiche propose aussi un accès direct aux comptes disponibles.
 
-La sélection contient 15 exercices jusqu’au 31 décembre 2025, intégrés manuellement dans `backend/app/annual_reports.py`. Elle ne suit pas les annonces en temps réel. Les montants utilisent la devise publiée, le résultat net part du groupe et le bénéfice dilué par action. Les trimestres et les consensus absents ne sont pas estimés. Le résumé facultatif reste déclenché sur demande. Si la couverture mondiale FMP est activée, le parcours habituel du fournisseur est conservé.
+L’archive contient 1 708 exercices pour 574 titres du catalogue, dont 550 cotés aux États-Unis, 11 à Paris, 9 à Londres et 4 sur XETRA. Plusieurs classes d’actions peuvent partager les comptes du même émetteur. Chaque fiche présente deux ou trois exercices, la source et un lien vers la publication. La date de clôture des données SEC est affichée au mois, car les fichiers trimestriels normalisent les dates. Il peut exister des publications plus récentes.
+
+Les montants conservent la devise publiée. Pour comparer des marges, vérifier le résultat retenu sur chaque fiche (part du groupe, part des actionnaires ordinaires ou résultat consolidé incluant les minoritaires). Le bénéfice dilué par action peut être absent ou se rapporter à une action ordinaire de l’émetteur plutôt qu’au certificat coté. Les trimestres, bénéfices manquants et consensus ne sont jamais extrapolés.
+
+L’onglet **Résultats** conserve les sources habituelles pour les marchés couverts. Une demande annuelle peut basculer sur l’archive si les fournisseurs sont indisponibles. L’option **Archives** utilise directement les données locales. L’API protégée accepte `?period=annual&archive=true` pour la consultation et le résumé. La génération du résumé est facultative et conserve la source affichée. Les archives ne servent ni aux cours, ni aux alertes, ni à la valorisation du portefeuille.
+
+### Actualiser les archives
+
+Onze dossiers européens sont saisis dans `backend/app/annual_reports.py` à partir des rapports liés sur chaque fiche. Les autres proviennent des [jeux de données financières de la SEC](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets). Pour reproduire cette sélection, utiliser Python 3.11 ou plus récent, le [répertoire de cotations SEC](https://www.sec.gov/files/company_tickers_exchange.json) et les quatre ZIP du dernier trimestre 2025 au troisième trimestre 2026. Depuis la racine du dépôt, lancer la commande suivante.
+
+```sh
+python scripts/build_sec_archive.py company_tickers_exchange.json 2025q4.zip 2026q1.zip 2026q2.zip 2026q3.zip > annual.csv
+```
+
+Le script travaille hors ligne. Il rapproche le symbole complet de l’identifiant SEC (CIK), conserve l’ISIN du catalogue et vérifie séparément les correspondances européennes. Il sélectionne les données annuelles non segmentées d’un même compte de résultat et d’une même devise. Avant de remplacer `backend/app/sec_annual.csv`, contrôler les changements d’émetteur, les rubriques de revenus et de bénéfice, les unités et les dates dans les publications. Les données structurées sont déclarées par les émetteurs et peuvent comporter des erreurs. Relancer les tests après chaque mise à jour.
 
 ## Secours Supabase des contrôles d’alertes
 

@@ -80,8 +80,9 @@ export function combineListings(catalog, saved, screened, details = {}) {
 
 // Le secteur local reste utilisable quand les chiffres ne sont pas disponibles.
 // Les critères financiers proviennent uniquement des règles calculées par l'API.
-export function filterListings(rows, { sector, region = 'all', preset = 'all', fresh = false, price = 'all' }) {
+export function filterListings(rows, { sector, region = 'all', preset = 'all', fresh = false, price = 'all', archives = false }) {
   return rows.filter(row => {
+    if (archives && !row.has_archive && !row.annual_archive) return false
     if (sector && (row.catalog_sector || row.sector) !== sector) return false
     if (region === 'US' && row.country !== 'US') return false
     if (region === 'other' && (!row.country || row.country === 'US')) return false

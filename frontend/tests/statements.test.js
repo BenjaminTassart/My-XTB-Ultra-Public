@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { money } from '../src/format.js'
 import { netMargin, marginChange, series } from '../src/statements.js'
 
 const row = { currency: 'EUR', date: '2026-09-30', revenue: 200, netIncome: 25, period: 'Q3' }
@@ -49,4 +50,11 @@ test('aucun rapprochement de montants dans des devises différentes ni appel si 
   const prior = { ...row, date: '2025-09-30' }
   assert.deepEqual(series([row, usd, prior], 'revenue').points.map(r => r.value), [200, null, 200])
   assert.deepEqual(series([row, usd], 'margin').points.map(r => r.value), [-5, 12.5])
+})
+
+
+test('le bénéfice par action conserve les décimales publiées et le prix garde son format', () => {
+  assert.match(money(-0.0165, 'EUR', 4), /-0,0165/)
+  assert.match(money(1.388, 'GBP', 4), /1,388/)
+  assert.match(money(1.388, 'GBP'), /1,39/)
 })

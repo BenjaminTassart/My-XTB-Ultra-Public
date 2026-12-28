@@ -14,16 +14,20 @@ def _load_items(extra):
             symbol = row['symbol']
             if symbol in items:
                 raise ValueError(f'Symbole en double dans le catalogue : {symbol}')
+            filing = annual_reports.FILINGS.get(symbol)
+            if filing and (row['kind'] != 'Action' or (filing.isin and filing.isin != row['isin'])):
+                raise ValueError(f'Archive et titre du catalogue incompatibles pour {symbol}')
             items[symbol] = {
                 **row, 'catalog_sector': row['catalog_sector'] or None,
                 'place': _PLACES[symbol.partition('.')[2]],
+                'has_archive': filing is not None,
                 'annual_archive': annual_reports.available(symbol),
             }
     # Les ajouts US configurés localement ne remplacent jamais une fiche du catalogue.
     for symbol in extra:
         if symbol not in items:
             items[symbol] = dict(symbol=symbol, name=symbol, isin=None, catalog_sector=None,
-                                 kind='Action', place=_PLACES[''], annual_archive=annual_reports.available(symbol))
+                                 kind='Action', place=_PLACES[''], has_archive=False, annual_archive=False)
     return items
 
 

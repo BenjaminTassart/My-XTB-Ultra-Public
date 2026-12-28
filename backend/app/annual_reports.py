@@ -1,5 +1,8 @@
-"""Comptes annuels historiques saisis à partir des états consolidés des émetteurs."""
+"""Comptes annuels historiques des émetteurs et des dépôts publics de la SEC."""
+import csv
 from dataclasses import dataclass
+from itertools import groupby
+from pathlib import Path
 
 from . import config
 
@@ -12,6 +15,9 @@ class Filing:
     # Année, chiffre d’affaires et résultat net part du groupe en millions, BPA dilué.
     years: tuple[tuple[int, float, float, float], ...]
     note: str = ''
+    filed: str | None = None
+    isin: str | None = None
+    income_basis: str = 'part du groupe'
 
     def rows(self):
         return [dict(date=f'{year}-12-31', period='FY', currency=self.currency,
@@ -20,6 +26,31 @@ class Filing:
 
 
 FILINGS = {
+    'ADS.DE': Filing(
+        'adidas · Rapport annuel 2025, compte de résultat consolidé',
+        'https://www.report.adidas-group.com/2025/en/consolidated-financial-statements/'
+        'consolidated-income-statement.html',
+        'EUR', ((2025, 24811, 1340, 7.51), (2024, 23683, 764, 4.28)),
+        'Les chiffres incluent le résultat des activités abandonnées.'),
+    'BAS.DE': Filing(
+        'BASF · Rapport annuel 2025, compte de résultat consolidé',
+        'https://report.basf.com/2025/en/financial-statements/statement-of-income.html',
+        'EUR', ((2025, 59657, 1619, 1.81), (2024, 61444, 1298, 1.45)),
+        'Le comparatif tient compte du reclassement des activités abandonnées.'),
+    'BN.PA': Filing(
+        'Danone · Résultats annuels 2025, p. 15',
+        'https://www.danone.com/content/dam/corp/global/danonecom/investors/en-all-publications/'
+        '2026/pressreleases/danonepr200226.pdf#page=15',
+        'EUR', ((2025, 27283, 1825, 2.82), (2024, 27376, 2021, 3.13)),
+        'Compte de résultat non audité dans le communiqué annuel.'),
+    'OR.PA': Filing(
+        'L’Oréal · Résultats annuels 2025, annexe 2',
+        'https://www.loreal-finance.com/sites/default/files/2026-02/CPFY25ENv12.02%2017.00.pdf#page=14',
+        'EUR', ((2025, 44052.0, 6127.2, 11.44), (2024, 43486.8, 6408.7, 11.95), (2023, 41182.5, 6184.0, 11.52))),
+    'SU.PA': Filing(
+        'Schneider Electric · Comptes consolidés 2025, p. 4',
+        'https://www.se.com/ww/en/assets/564/document/528238/accounts-fy-results-2025.pdf#page=4',
+        'EUR', ((2025, 40152, 4163, 7.33), (2024, 38153, 4269, 7.53))),
     'AI.PA': Filing(
         'Air Liquide · Document d’enregistrement universel 2025',
         'https://www.airliquide.com/sites/airliquide.com/files/2026-04/'
@@ -53,6 +84,55 @@ FILINGS = {
 }
 
 
+@dataclass(frozen=True)
+class SecFiling:
+    source: str
+    url: str
+    currency: str
+    isin: str
+    filed: str
+    income_basis: str
+    note: str
+    # Fin de mois normalisée par la SEC, montants en unités de la devise publiée.
+    years: tuple[tuple[str, int, int, float | None], ...]
+
+    def rows(self):
+        return [dict(date=end, period='FY', currency=self.currency,
+                     revenue=revenue, netIncome=net, eps=eps)
+                for end, revenue, net, eps in self.years]
+
+
+def _load_sec():
+    basis = {
+        'NetIncomeLoss': 'part du groupe',
+        'ProfitLossAttributableToOwnersOfParent': 'part du groupe',
+        'ProfitLoss': 'consolidé, intérêts minoritaires inclus',
+        'NetIncomeLossAvailableToCommonStockholdersBasic': 'part des actionnaires ordinaires',
+        'ProfitLossAttributableToOrdinaryEquityHoldersOfParentEntity': 'part des actionnaires ordinaires',
+    }
+    notes = {'DGE.L': 'Les ventes sont nettes des droits d’accise.',
+             'SAN.PA': 'Le chiffre d’affaires correspond aux ventes nettes, hors autres produits.'}
+    with Path(__file__).with_name('sec_annual.csv').open(encoding='utf-8', newline='') as source:
+        for symbol, group in groupby(csv.DictReader(source, delimiter=';'), key=lambda r: r['symbol']):
+            rows = list(group)
+            first = rows[0]
+            if symbol in FILINGS or any(len({r[key] for r in rows}) != 1 for key in
+                                        ('cik', 'isin', 'accession', 'currency', 'filed', 'form', 'revenue_tag', 'income_tag')):
+                raise ValueError(f'Archive annuelle incohérente pour {symbol}')
+            accession = first['accession']
+            folder = accession.replace('-', '')
+            FILINGS[symbol] = SecFiling(
+                source=f"{first['issuer']} · SEC {first['form']}",
+                url=f"https://www.sec.gov/Archives/edgar/data/{first['cik']}/{folder}/{accession}-index.html",
+                income_basis=basis[first['income_tag']],
+                currency=first['currency'], isin=first['isin'], filed=first['filed'], note=notes.get(symbol, ''),
+                years=tuple((r['period'], int(r['revenue']), int(r['net_income']),
+                             float(r['eps']) if r['eps'] else None) for r in rows))
+
+
+_load_sec()
+
+
 def available(symbol):
-    # Préserver les données du fournisseur si la couverture mondiale est activée.
-    return symbol in FILINGS and not config.FMP_COVERS_WORLD
+    # Le mode annuel exclusif concerne les places hors US non couvertes par FMP.
+    return symbol in FILINGS and '.' in symbol and not config.FMP_COVERS_WORLD

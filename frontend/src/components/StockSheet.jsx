@@ -67,6 +67,9 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
     {error && <div role="alert" className="banner">{error.message}
       {!data && <button className="link" onClick={() => retry(v => v + 1)}>Réessayer</button>}
     </div>}
+    {!data && error?.hasArchive && (requested
+      ? <Results symbol={symbol} annualOnly />
+      : <button className="btn" onClick={() => requestResults(true)}>Consulter les comptes annuels sans cours</button>)}
     {data && <>
       <div className="price-row">
         <div>
@@ -129,7 +132,7 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
         </details>}
       </div>
       <div hidden={tab !== 'results'}>
-        {requested && (etf ? <p>Les résultats d’entreprise ne s’appliquent pas à cet ETF.</p> : <Results symbol={symbol} annualOnly={data.instrument?.annual_archive} />)}
+        {requested && (etf ? <p>Les résultats d’entreprise ne s’appliquent pas à cet ETF.</p> : <Results symbol={symbol} annualOnly={data.instrument?.annual_archive} hasArchive={data.instrument?.has_archive} />)}
       </div>
       {tab === 'indicators' && (etf ? <p>Les ratios d’entreprise ne s’appliquent pas à cet ETF.</p> :
         <><Indicators data={data} capital={data.marketCap == null ? null : compact(cv(data.marketCap)) + (shown ? ' ' + shown : '')} />
