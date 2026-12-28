@@ -10,7 +10,7 @@ import math
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import insert, update, delete, select
 
@@ -473,6 +473,8 @@ def router(require_code, clean_symbol):
     def allocate_cash(ident: uuid.UUID, body: cash.Allocation):
         return cash.allocate(str(ident), body)
 
+    from . import valuations
+
     @r.get('/valuations')
     def history(currency: Literal['EUR', 'USD'] = 'EUR', portfolio_name: ledger.PortfolioName | None = None):
         with ledger.lock, db.engine.begin() as c:
@@ -490,10 +492,13 @@ def router(require_code, clean_symbol):
                 prefix = f'journal:{currency}:'
                 stored = {key[len(prefix):]: payload for key, payload in c.execute(
                     select(db.cache.c.key, db.cache.c.payload).where(db.cache.c.key.like(prefix + '%')))}
-            days = [r['day'] for r in rows] if portfolio_name is not None else amounts
+            origins = valuations.sources(c, currency, portfolio_name)
+            days = [r['day'] for r in rows if portfolio_name is not None or r['day'] in amounts or r['day'] in origins]
             checks = journal_checks(c, days, portfolio_name) if days else {}
         for row in rows:
             day = row['day']
+            if day in origins:
+                row['source'] = origins[day]
             if day in checks:
                 previous = stored.get(day)
                 row['verified'] = previous == checks[day] if previous else None
@@ -501,6 +506,11 @@ def router(require_code, clean_symbol):
                 row['cash'] = amounts[day]
                 row['net_value'] = row['value'] + row['cash']
         return {'items': sorted(rows, key=lambda v: v['day'], reverse=True)}
+
+    @r.post('/valuations/rebuild')
+    def rebuild_history(currency: Literal['EUR', 'USD'] = 'EUR', portfolio_name: ledger.PortfolioName | None = None,
+                        days: int = Query(1826, ge=1, le=1827), end: date | None = None):
+        return valuations.rebuild(currency, portfolio_name, days, end)
 
     @r.post('/valuations')
     def snapshot(currency: Literal['EUR', 'USD'] = 'EUR', portfolio_name: ledger.PortfolioName | None = None):
@@ -750,6 +760,7 @@ def usable(data):
 
 
 def save_snapshot(currency, automatic=False, portfolio_name=None):
+    from . import valuations
     with ledger.lock:
         day = db.today()
         data = portfolio(currency, portfolio_name)
@@ -766,12 +777,14 @@ def save_snapshot(currency, automatic=False, portfolio_name=None):
                 if not usable(account):
                     continue
                 name = account['portfolio_name']
+                valuations.clear_source(c, currency, name, day)
                 values = dict(value=account['total'], cash=account['cash_total'] if account['balances'] else None,
                               journal=fingerprints(events.get(name, []), [day])[day])
                 stmt = db.upsert(db.portfolio_values).values(**key, portfolio_name=name, **values)
                 c.execute(stmt.on_conflict_do_update(index_elements=['portfolio_name', 'currency', 'day'],
                                                      set_=values))
             if portfolio_name is None and valid:
+                valuations.clear_source(c, currency, None, day)
                 marker = f'journal:{currency}:{day}'
                 values = dict(payload=fingerprints(events[None], [day])[day], fetched_at=time.time())
                 stmt = db.upsert(db.cache).values(key=marker, **values)

@@ -295,3 +295,26 @@ def fx_rate(frm, to, day=None):
                                     "date": d.get("date")}, frm, to)
     except (ValueError, KeyError, TypeError) as e:
         raise ProviderError("inconnu", "fx", "Devise non prise en charge.") from e
+
+
+def fx_series(frm, to, start, end):
+    """Un appel Frankfurter par paire, sans montant ni détail du journal."""
+    url = FX_URL.rsplit('/', 1)[0] + f'/{start}..{end}'
+    try:
+        r = runtime.request('fx', network.get, url, params={'base': frm, 'symbols': to}, timeout=TIMEOUT)
+        if r.status_code != 200:
+            raise ValueError
+        data = r.json()
+        if data['base'] != frm or not isinstance(data['rates'], dict):
+            raise ValueError
+        rates = {}
+        for label, row in data['rates'].items():
+            day = validation.day(label)
+            rate = validation.number(row.get(to)) if isinstance(row, dict) else None
+            if day and start <= day <= end and rate and rate > 0:
+                rates[day.isoformat()] = rate
+        if not rates:
+            raise ValueError
+        return rates
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        raise ProviderError('reseau', 'fx', 'Série de taux historiques indisponible.') from exc

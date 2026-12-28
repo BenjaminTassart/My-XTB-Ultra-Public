@@ -98,7 +98,7 @@ function Observations({ result, currency, rates }) {
   const { stats } = risk
   if (!stats) return <p className="warning">Impossible de vérifier les valeurs de cette période.</p>
   return <>
-    <p className="muted">{date(result.start)} – {date(result.end)} · {result.curve.length} relevés</p>
+    <p className="muted">{date(result.start)} – {date(result.end)} · {result.curve.length} relevés{result.rebuilt > 0 && ' · dont ' + result.rebuilt + (result.rebuilt === 1 ? ' reconstitué' : ' reconstitués')}</p>
     <HistoryGap result={result} />
     <ReviewChart key={result.start} result={result} stats={stats} />
     <dl className="review-metrics">
@@ -153,7 +153,7 @@ function HistoryReview({ items, data, capture, onCash, onPositions }) {
   </>
 }
 
-export default function Assessment({ data, items, capture, status, onCash, onPositions }) {
+export default function Assessment({ reconstruction, data, items, capture, status, onCash, onPositions }) {
   const empty = !data.items.length && !data.cash.length
   return <>
     <Section className="review" title="Rendement et risque" actions={<InfoTip title="Comprendre le bilan">
@@ -166,6 +166,7 @@ export default function Assessment({ data, items, capture, status, onCash, onPos
         <div className="chips"><button className="btn" onClick={onPositions}>Ajouter ou importer des titres</button>
           <button className="btn" onClick={onCash}>Saisir le solde initial</button></div>
       </> : items ? <HistoryReview items={items} data={data} capture={capture} onCash={onCash} onPositions={onPositions} /> : status}
+      {reconstruction}
     </Section>
     <HoldingResults data={data} />
     <Concentration data={data} standalone />

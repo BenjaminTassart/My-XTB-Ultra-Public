@@ -60,6 +60,7 @@ export function Performance({ items, data }) {
   return <section>
     <h3>Performance du {result.start} au {result.end}</h3>
     <HistoryGap result={result} />
+    {result.rebuilt > 0 && <p className="muted">{result.rebuilt === 1 ? 'Un relevé reconstitué' : result.rebuilt + ' relevés reconstitués'} sur cette période.</p>}
     <p>Gain hors apports nets · <strong>{money(result.gain, data.currency)}</strong></p>
     <p>Rendement cumulé (TWR) · <strong>{pct(result.twr)}</strong></p>
     <p>Rendement annualisé (XIRR) · <strong>{pct(result.xirr)}</strong></p>

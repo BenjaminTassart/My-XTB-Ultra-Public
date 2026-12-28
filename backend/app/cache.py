@@ -23,14 +23,16 @@ def key_lock(key):
         return lock
 
 
-def cached(key, ttl_seconds, fetch, accept=None):
+def cached(key, ttl_seconds, fetch, accept=None, *, fetched_after=None):
     with key_lock(key):
-        return _cached(key, ttl_seconds, fetch, accept)
+        return _cached(key, ttl_seconds, fetch, accept, fetched_after)
 
 
-def _cached(key, ttl_seconds, fetch, accept):
+def _cached(key, ttl_seconds, fetch, accept, fetched_after):
     """Renvoie (donnees, perimees). Si l'API echoue (quota/reseau), on ressert l'ancien cache."""
     row = db.cache_get(key)
+    if row and fetched_after is not None and row[1] < fetched_after:
+        row = None
     if row:
         try:
             previous = json.loads(row[0])

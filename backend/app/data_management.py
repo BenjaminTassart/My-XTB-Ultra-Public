@@ -22,6 +22,12 @@ def router(require_code):
         with db.engine.begin() as c:
             data = {name: [dict(row) for row in c.execute(select(table)).mappings()]
                     for name, table in [('favorites', db.favorites), ('positions', db.positions), ('ledger', db.ledger), ('cash', db.cash), ('cash_values', db.cash_values), ('portfolio_values', db.portfolio_values), ('valuations', db.valuations), ('alerts', db.alerts), ('alert_events', db.alert_events)]}
+            origins = dict(c.execute(select(db.cache.c.key, db.cache.c.payload).where(
+                db.cache.c.key.like('journal:sources:%'))).all())
+            if origins:
+                data['valuation_sources'] = [
+                    dict(currency=key.split(':', 3)[2], portfolio_name=key.split(':', 3)[3] or None,
+                         days=json.loads(payload)) for key, payload in origins.items()]
             summaries = c.execute(select(db.cache.c.key, db.cache.c.payload, db.cache.c.fetched_at)
                                   .where(db.cache.c.key.like('summary:%'))).mappings()
             data['summaries'] = [{'key': row['key'], 'value': json.loads(row['payload']),

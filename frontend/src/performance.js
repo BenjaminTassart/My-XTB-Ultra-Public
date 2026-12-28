@@ -138,6 +138,7 @@ export function performance(items, data, rates = {}, days = 0) {
   if (![gain, deposits, withdrawals].every(Number.isFinite))
     return { reason: 'Les mouvements dépassent la plage de calcul.' }
   return { curve, start: first.day, end: last.day, gain, deposits, withdrawals,
+    rebuilt: rows.filter(r => r.source === 'reconstructed').length,
     startValue: first.net_value, endValue: last.net_value,
     gap: first.day === history.rows[0].day ? history.gap : undefined,
     corrected: history.corrected, twr: factor - 1, xirr: annualReturn(flows) }

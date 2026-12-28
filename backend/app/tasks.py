@@ -7,7 +7,7 @@ import time
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
-from . import config, db, portfolio, screener
+from . import config, db, portfolio, screener, valuations
 
 HOST = "my-xtb-ultra.onrender.com"
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -17,13 +17,13 @@ WORKFLOW = f"{REPO}/.github/workflows/tasks.yml@{REF}"
 KEYS = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks", timeout=5)
 
 
-def github_task(token: str, path: str) -> bool:
+def github_event(token: str, path: str) -> str | None:
     # Une copie de l'application sur un autre service ne doit pas faire confiance à ce dépôt.
     revision = os.getenv("RENDER_GIT_COMMIT", "")
     if os.getenv("RENDER_EXTERNAL_HOSTNAME") != HOST or not re.fullmatch("[a-f0-9]{40}", revision):
-        return False
+        return None
     if not token or len(token) > 8192:
-        return False
+        return None
     try:
         # Seul le jeu de clés de GitHub est utilisé, avec le cache et le délai de rotation de PyJWT.
         key = KEYS.get_signing_key_from_jwt(token)
@@ -32,8 +32,8 @@ def github_task(token: str, path: str) -> bool:
             options={"require": ["exp", "nbf", "iat", "sub"], "strict_aud": True},
         )
     except (jwt.PyJWTError, ValueError, TypeError, RecursionError):
-        return False
-    return (
+        return None
+    if (
         claims.get("repository_id") == "1440292021"
         and claims.get("repository_owner_id") == "189707154"
         and claims.get("repository") == REPO
@@ -42,7 +42,9 @@ def github_task(token: str, path: str) -> bool:
         and claims.get("workflow_ref") == WORKFLOW
         and claims.get("job_workflow_ref", WORKFLOW) == WORKFLOW
         and claims.get("event_name") in ("schedule", "workflow_dispatch", "push")
-    )
+    ):
+        return claims["event_name"]
+    return None
 
 
 def require_task(request: Request, x_cron_secret: str | None = Header(default=None)):
@@ -51,8 +53,11 @@ def require_task(request: Request, x_cron_secret: str | None = Header(default=No
     ):
         return
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    if scheme.lower() == "bearer" and github_task(token, request.url.path):
-        return
+    if scheme.lower() == "bearer":
+        event = github_event(token, request.url.path)
+        if event:
+            request.state.scheduled = event == "schedule"
+            return
     raise HTTPException(403, "Accès au traitement refusé.")
 
 
@@ -60,7 +65,9 @@ router = APIRouter(prefix="/api/tasks", dependencies=[Depends(require_task)])
 
 
 @router.post("/valuation")
-def cron_snapshot():
+def cron_snapshot(request: Request):
+    if getattr(request.state, "scheduled", False):
+        return valuations.scheduled("github")
     return portfolio.daily_snapshot(automatic=True)
 
 

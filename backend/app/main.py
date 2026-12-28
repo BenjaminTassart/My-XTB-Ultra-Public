@@ -21,7 +21,7 @@ from .alert_fallback import router as fallback_router
 
 
 logger = logging.getLogger("uvicorn.error.xtb")
-TASKS = {"/api/tasks/fallback-alerts": "fallback-alerts", "/api/tasks/valuation": "valuation", "/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
+TASKS = {"/api/tasks/fallback-valuation": "fallback-valuation", "/api/tasks/fallback-alerts": "fallback-alerts", "/api/tasks/valuation": "valuation", "/api/tasks/check-alerts": "alerts", "/api/tasks/refresh-screener": "screener"}
 
 
 @asynccontextmanager

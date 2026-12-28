@@ -1386,6 +1386,44 @@ def benchmark(browser, width):
     page.close()
 
 
+def reconstruction(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 850}, service_workers="block")
+    page.set_default_timeout(5000)
+    errors, writes = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    name = "Compte & ETF"
+
+    def fixture(route):
+        url = urlparse(route.request.url)
+        if url.path == "/api/auth/check":
+            return route.fulfill(json={"ok": True})
+        if url.path == "/api/portfolio":
+            return route.fulfill(json=dict(items=[], total=0, currency="EUR", complete=True,
+                cash=[dict(day="2026-01-01", amount="100", kind="OPEN", currency="EUR", portfolio_name=name)],
+                accounts=[dict(portfolio_name=name, balances={"EUR": 100}, cash_total=100, net_value=100)],
+                balances={"EUR": 100}, cash_total=100, net_value=100, today="2026-01-04"))
+        if url.path == "/api/valuations":
+            return route.fulfill(json={"items": [dict(currency="EUR", value=0, cash=100, net_value=100,
+                day="2026-01-0" + str(i), source="reconstructed", verified=True) for i in (3, 1)] if writes else []})
+        if url.path == "/api/valuations/rebuild":
+            writes.append((route.request.method, parse_qs(url.query)))
+            return route.fulfill(json=dict(added=2, revised=0, preserved=0, skipped={"cours": 1}))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}/?tab=portfolio&view=bilan")
+    page.get_by_text("Reconstruire l’historique", exact=True).click()
+    page.get_by_role("button", name="90 jours", exact=True).click()
+    assert not writes
+    page.get_by_role("button", name="Compléter 3 jours", exact=True).click()
+    page.get_by_text("1 jour exclu · clôture absente", exact=True).wait_for()
+    page.get_by_text("dont 2 reconstitués", exact=False).wait_for()
+    assert writes == [("POST", {"days": ["90"], "currency": ["EUR"], "end": ["2026-01-03"]})]
+    assert not errors, errors
+    visual(page, "reconstruction", "dark")
+    page.close()
+
+
 if __name__ == "__main__":
     dist = Path(__file__).resolve().parents[1] / "dist"
     handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
@@ -1402,6 +1440,7 @@ if __name__ == "__main__":
             initial_balance(browser, width)
             notification_test(browser, width)
             assessment(browser, width)
+            reconstruction(browser, width)
             holding_results(browser, width)
             benchmark(browser, width)
             check(browser, width)

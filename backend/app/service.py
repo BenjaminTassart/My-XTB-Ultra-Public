@@ -53,7 +53,7 @@ def get_metrics(symbol):
         raise
 
 
-def get_history(symbol):
+def get_history(symbol, *, closed_after=None, expected=None):
     source = market.primary(symbol)
     key = f"history:{symbol}" if source.name == "fmp" else f"history:{source.name}:{symbol}"
 
@@ -61,7 +61,13 @@ def get_history(symbol):
         points, provider = market.load(symbol, "history")
         return {"points": points, "source": provider}
 
-    data, stale = cached(key, TTL_HISTORY, fetch)
+    def covers_end(data):
+        points = data if isinstance(data, list) else data.get('points') if isinstance(data, dict) else None
+        return bool(points and isinstance(points, list) and isinstance(points[-1], list)
+                    and points[-1] and isinstance(points[-1][0], str) and points[-1][0] >= expected)
+
+    data, stale = cached(key, TTL_HISTORY, fetch, accept=covers_end if expected else None,
+                         fetched_after=closed_after)
     # Les caches déjà enregistrés avant le secours contiennent directement la liste FMP.
     if isinstance(data, list):
         data = {'points': data, 'source': 'fmp'}
