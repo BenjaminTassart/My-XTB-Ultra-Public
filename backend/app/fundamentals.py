@@ -1,7 +1,8 @@
 """Lecture des comptes publiés. Aucun appel de marché, conversion ou estimation."""
+from collections import defaultdict
 from statistics import median
 
-from . import annual_reports, catalog, universe
+from . import annual_reports, catalog, fundamental_score, universe
 
 # Compléments des quatre rapports relus manuellement, en millions dans la devise
 # publiée. Les postes de flux sont signés, les achats corporels sont des décaissements.
@@ -42,7 +43,7 @@ _LINKS = {
     'BAS.DE': {'Bilan': _BASF + 'balance-sheet.html', 'Flux': _BASF + 'statement-of-cash-flows.html'},
 }
 MIN_PEERS = 3
-RATIOS = ('netMargin', 'roe', 'operatingRate', 'liabilitiesRate', 'longDebtRate', 'freeCashRate')
+RATIOS = ('netMargin', 'revenueGrowth', 'roe', 'operatingRate', 'liabilitiesRate', 'longDebtRate', 'freeCashRate')
 
 
 def _amounts(symbol, filing, rows):
@@ -99,8 +100,12 @@ def periods(symbol, filing):
     rows = filing.rows()
     values = _amounts(symbol, filing, rows)
     ifrs = filing.provider != 'sec' or filing.income_tag.startswith('ProfitLossAttributable')
-    return [_period(r, values[i], values[i+1] if i+1 < len(values) else {}, filing.income_basis, ifrs)
-            for i, r in enumerate(rows)]
+    history = [_period(r, values[i], values[i+1] if i+1 < len(values) else {}, filing.income_basis, ifrs)
+               for i, r in enumerate(rows)]
+    # Une même publication contient des exercices consécutifs dans la même devise.
+    for period, row, prior in zip(history, rows, rows[1:]):
+        period['ratios']['revenueGrowth'] = (row['revenue'] - prior['revenue']) / prior['revenue']
+    return history
 
 
 def issuer(symbol):
@@ -108,28 +113,51 @@ def issuer(symbol):
     return (source.provider, source.entity) if source else ('issuer', symbol)
 
 
+def _comparisons(filings, target=None):
+    """Indexer chaque exercice une fois pour la recherche ou le secteur demandé."""
+    histories, groups = {}, defaultdict(dict)
+    for symbol, filing in filings.items():
+        item = catalog.ITEMS.get(symbol)
+        if not item or (target and item['catalog_sector'] != catalog.ITEMS[target]['catalog_sector']):
+            continue
+        history = histories[symbol] = periods(symbol, filing)
+        sector = item['catalog_sector']
+        if sector:
+            for period in history:
+                group = groups[sector, period['date'][:4]]
+                group.setdefault(issuer(symbol), (symbol, period, fundamental_score.points(period['ratios'])))
+
+    for symbol in [target] if target else histories:
+        history = histories[symbol]
+        latest = history[0]
+        sector = catalog.ITEMS[symbol]['catalog_sector']
+        own = issuer(symbol)
+        peers, samples = [], []
+        for identity, (ticker, period, points) in groups[sector, latest['date'][:4]].items():
+            if identity == own:
+                continue
+            ratios = period['ratios']
+            if filings[ticker].income_basis != filings[symbol].income_basis:
+                points = {k: v for k, v in points.items() if k != 'netMargin'}
+                ratios = {k: v for k, v in ratios.items() if k not in ('netMargin', 'roe')}
+            samples.append(points)
+            if target and ratios:
+                peers.append(dict(symbol=ticker, name=catalog.ITEMS[ticker]['name'],
+                                  date=period['date'][:7], ratios=ratios))
+        rating = fundamental_score.grade(fundamental_score.points(latest['ratios']), samples)
+        yield symbol, history, peers, rating
+
+
+def summaries(filings):
+    for symbol, history, _, rating in _comparisons(filings):
+        latest = history[0]
+        yield symbol, latest, dict(year=latest['date'][:4], total=rating['total'], coverage=rating['coverage'])
+
+
 def compare(symbol, filings):
     filing = filings[symbol]
-    history = periods(symbol, filing)
-    year = history[0]['date'][:4]
     sector = catalog.ITEMS[symbol]['catalog_sector']
-    seen, peers = {issuer(symbol)}, []
-    for ticker, other in filings.items():
-        identity = issuer(ticker)
-        item = catalog.ITEMS.get(ticker)
-        if not sector or not item or item['catalog_sector'] != sector or identity in seen:
-            continue
-        period = next((p for p in periods(ticker, other) if p['date'][:4] == year), None)
-        if not period:
-            continue
-        ratios = period['ratios']
-        if other.income_basis != filing.income_basis:
-            ratios.pop('netMargin', None)
-            ratios.pop('roe', None)
-        if not ratios:
-            continue
-        seen.add(identity)
-        peers.append(dict(symbol=ticker, name=item['name'], date=period['date'][:7], ratios=ratios))
+    _, history, peers, rating = next(_comparisons(filings, symbol))
     medians, counts = {}, {}
     for key in RATIOS:
         sample = [p['ratios'][key] for p in peers if key in p['ratios']]
@@ -141,4 +169,4 @@ def compare(symbol, filings):
         links = {'Rapport AMF': annual_reports.SOURCES[symbol].url}
     return dict(periods=history, sector=universe.SECTORS[sector][0] if sector in universe.SECTORS else sector,
                 peers=sorted(peers, key=lambda p: p['name'].casefold()), counts=counts, medians=medians,
-                minPeers=MIN_PEERS, links=links)
+                minPeers=MIN_PEERS, links=links, rating=rating)

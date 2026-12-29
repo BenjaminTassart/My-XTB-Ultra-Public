@@ -96,12 +96,13 @@ def _cached():
 def overview(ranked, now=None):
     """Une seule source et une seule date par jeu de ratios, sans compléter les trous."""
     now = time.time() if now is None else now
-    details = {}
-    for symbol, filing in annual_updates.current().items():
-        if catalog.ITEMS.get(symbol, {}).get('has_archive'):
-            row = fundamentals.periods(symbol, filing)[0]
+    details, ratings = {}, {}
+    filings = annual_updates.current()
+    for symbol, row, rating in fundamentals.summaries(filings):
+        if catalog.ITEMS[symbol].get('has_archive'):
             ratios = {key: value for key, value in row['ratios'].items() if key in RATIOS}
-            details[symbol] = dict(ratios=ratios, fiscal_end=row['date'], income_basis=filing.income_basis)
+            details[symbol] = dict(ratios=ratios, fiscal_end=row['date'], income_basis=filings[symbol].income_basis)
+            ratings[symbol] = rating
     for row in ranked:
         values = _values(row.get('indicators'))
         stamp = row.get('updated_at')
@@ -128,6 +129,9 @@ def overview(ranked, now=None):
                 details.setdefault(symbol, {}).update(ratios=values, ratios_at=stamp)
                 details[symbol].pop('fiscal_end', None)
                 details[symbol].pop('income_basis', None)
+    # Les ratios glissants peuvent remplacer les ratios affichés, jamais la note annuelle.
+    for symbol, rating in ratings.items():
+        details[symbol]['annual_rating'] = rating
     for detail in details.values():
         if 'ratios' in detail:
             detail['presets'] = [key for key in PRESETS if matches_values(detail['ratios'], key)]

@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
 import { compact, money, pct } from '../format.js'
 import { InfoTip, SegmentedControl } from './UI.jsx'
+import FundamentalRating from './FundamentalRating.jsx'
 
 const ratios = [
-  ['roe', 'ROE'], ['netMargin', 'Marge nette'], ['longDebtRate', 'Emprunts à long terme / actif'],
+  ['roe', 'ROE'], ['netMargin', 'Marge nette'], ['revenueGrowth', 'Croissance du CA'],
+  ['longDebtRate', 'Emprunts à long terme / actif'],
   ['liabilitiesRate', 'Passifs / actif'], ['operatingRate', 'Flux d’exploitation / CA'],
   ['freeCashRate', 'Flux disponible / CA'],
 ]
@@ -119,6 +121,7 @@ export default function Fundamentals({ data, symbol, currency }) {
     <div className="head-row">
       <h2>Analyse fondamentale</h2><Method minPeers={data.minPeers} />
     </div>
+    {data.rating && <FundamentalRating data={data} />}
     <SegmentedControl label="Analyse des comptes" value={view} onChange={setView}
       options={[['sector', 'Secteur'], ['balance', 'Bilan'], ['flows', 'Flux']]} />
     {view === 'sector'
