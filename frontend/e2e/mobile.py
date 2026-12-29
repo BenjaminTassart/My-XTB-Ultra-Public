@@ -1610,6 +1610,14 @@ def notification_test(browser, width):
             return route.fulfill(json={'subscribed': True})
         if path == '/api/push/test':
             return pending.append(route)
+        if path == '/api/channels':
+            return route.fulfill(json={'discord': {'configured': True, 'enabled': False},
+                                       'ntfy': {'configured': False, 'enabled': False}})
+        if path == '/api/channels/discord' and route.request.method == 'PUT':
+            return route.fulfill(json={'configured': True, 'details': False, **route.request.post_data_json})
+        if path == '/api/channels/discord/test' and route.request.method == 'POST':
+            return route.fulfill(json={'configured': True, 'enabled': True, 'details': True,
+                                       'last': {'test': True, 'at': 1800000000, 'ok': True, 'status': 'Accepté'}})
         if route.request.method != 'GET':
             other.append(path)
         return api(route)
@@ -1657,6 +1665,17 @@ def notification_test(browser, width):
     page.evaluate('receive', new_id)
     page.get_by_text('Réception confirmée', exact=False).wait_for()
     assert not pending and not other and not errors
+    page.locator('summary').filter(has_text='Avancé').click()
+    page.locator('summary').filter(has_text='Discord et ntfy').click()
+    page.get_by_text('NTFY_TOPIC', exact=False).wait_for()
+    page.get_by_role('button', name='Activer Discord', exact=True).click()
+    page.get_by_label('Inclure le symbole et le cours sur Discord').click()
+    page.locator('label', has_text='Inclure le symbole et le cours sur Discord').locator('input:checked').wait_for()
+    page.get_by_role('button', name='Tester Discord').click()
+    page.get_by_text('Accepté', exact=False).filter(has_text='Test ·').wait_for()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.get_by_role('button', name='Désactiver Discord').click()
+    page.get_by_role('button', name='Activer Discord', exact=True).wait_for()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.close()
 

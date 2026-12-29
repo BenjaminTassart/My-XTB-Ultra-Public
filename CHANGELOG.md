@@ -1,6 +1,12 @@
 # Historique de My XTB Ultra
 
-## En développement — Analyse IA multi-rôles
+## En développement — Notifications Discord et ntfy
+
+- Activation, test, confidentialité et suivi par canal dans les paramètres. Les secrets restent sur le serveur. Les deux canaux sont désactivés par défaut.
+
+## Analyse IA multi-rôles — déployée le 29 décembre 2026
+
+[PR nº 66](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/66) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52507311567) · [Vérification Render de 8c6d456](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52507658830) · 505 tests backend et 135 tests frontend réussis sur GitHub avec Gemini simulé.
 
 - Dossier par titre avec sources consultables sans IA. Génération facultative en un appel Gemini, avec contrôle du budget, validation des rubriques et réutilisation des analyses enregistrées.
 

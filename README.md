@@ -302,6 +302,19 @@ des tables. Aucune politique de lecture ou d’écriture directe n’est créée
 clients Supabase. Les tables déjà présentes conservent leurs règles. Vérifier séparément
 leur protection dans Supabase avant la mise en service. SQLite reste inchangé.
 
+## Ajouter Discord ou ntfy aux alertes
+
+Les deux canaux sont facultatifs et désactivés par défaut. Dans les variables secrètes du serveur Render, ajouter uniquement les destinations souhaitées.
+
+- Pour [Discord](https://docs.discord.com/developers/resources/webhook), enregistrer l’URL complète du webhook dans `DISCORD_WEBHOOK_URL`. Seul le format HTTPS de discord.com sans paramètres est accepté.
+- Pour [ntfy](https://docs.ntfy.sh/publish/), renseigner `NTFY_TOPIC` avec le nom du sujet sur ntfy.sh (1 à 64 lettres ASCII, chiffres, tirets ou traits de soulignement). Ajouter `NTFY_TOKEN` si nécessaire. Choisir un sujet à accès contrôlé ou un nom aléatoire difficile à deviner. Un jeton de publication ne garantit pas la confidentialité des lectures.
+
+Après redémarrage, ouvrir **Paramètres → Avancé → Discord et ntfy**, activer le canal puis choisir **Tester** pour envoyer un message générique. « Accepté » confirme la réponse du service. Vérifier la réception sur l’appareil. Les réglages sont communs à toute l’installation. Un changement de destination nécessite une nouvelle activation. La suppression des données personnelles efface les préférences, les secrets restent à gérer sur Render.
+
+Par défaut le message signale un seuil atteint. L’option de détail ajoute le symbole et le cours avec sa devise. Les positions, quantités et soldes restent privés. Désactiver un canal abandonne ses envois en attente. L’activation ne rejoue pas l’historique.
+
+Les vérifications traitent au plus 20 événements par canal et par lot, dans la limite de l’historique conservé. Chaque canal mémorise la date et l’identifiant du dernier événement traité. Une tentative toutes les 30 secondes au maximum, tests inclus. Délai réseau de 3 secondes par opération, sans redirection. Après une réponse 429 ou 5xx, les alertes ont droit à un seul nouvel essai lors d’un prochain contrôle après au moins une minute. Les tests et les livraisons incertaines après une erreur réseau ne sont pas répétés automatiquement.
+
 ## Vérifier les notifications sur un appareil
 
 Dans **Paramètres → Notifications**, activer les notifications sur l’appareil, puis choisir **Tester les notifications**. Laisser la page ouverte pendant l’essai. Le serveur contacte uniquement l’inscription correspondante et ne transmet aucune donnée du portefeuille. Une tentative par minute est autorisée par appareil sur le processus en cours. Les contrôles de prix, l’historique des alertes et les quotas de marché restent inchangés.
