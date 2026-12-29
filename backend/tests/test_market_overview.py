@@ -72,11 +72,13 @@ def test_annual_margins_are_identified_and_never_fresh(client):
     details = client.get(FULL, headers=H).json()['details']
     assert set(details) == {s for s, item in catalog.ITEMS.items() if item['has_archive']}
     assert all(not d['ratios_fresh'] and d['income_basis'] for d in details.values())
-    assert details['AAPL']['ratios'] == {'netMargin': pytest.approx(112010 / 416161)}
+    assert details['AAPL']['ratios'] == {'netMargin': pytest.approx(112010 / 416161),
+                                         'roe': pytest.approx(112010 * 2 / (73733 + 56950))}
     assert details['CAT']['income_basis'] == 'part des actionnaires ordinaires'
     assert details['MA']['income_basis'] == 'consolidé, intérêts minoritaires inclus'
     assert details['MC.PA']['fiscal_end'] == '2025-12-31'
-    assert details['MC.PA']['ratios'] == {'netMargin': pytest.approx(10878 / 80807)}
+    assert details['MC.PA']['ratios']['netMargin'] == pytest.approx(10878 / 80807)
+    assert details['MC.PA']['ratios']['roe'] == pytest.approx(.1612, abs=.0001)
     assert details['MC.PA']['presets'] == ['margin'] and not details['MC.PA']['ratios_fresh']
     assert not details['ORA.PA']['presets'] and not calls
 

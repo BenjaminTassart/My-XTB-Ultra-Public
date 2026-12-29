@@ -721,6 +721,14 @@ def accounts_without_quote(browser):
             assert parse_qs(urlparse(route.request.url).query) == {"period": ["annual"], "archive": ["true"]}
             sec = path.endswith("/DEMO")
             return route.fulfill(json=dict(source="Rapport annuel", earnings=[],
+                fundamentals=dict(sector="Technologie", minPeers=3, links={}, counts={"roe": 4},
+                    medians={"roe": .1825},
+                    periods=[dict(date="2025-12-31", ratios={"roe": .21, "netMargin": .15},
+                                  amounts={"assets": 80000000, "operating": 5000000, "investing": -2000000,
+                                           "financing": -1000000, "freeCash": 4000000}),
+                             dict(date="2024-12-31", ratios={}, amounts={"assets": 73000000, "operating": 0})],
+                    peers=[dict(symbol="PEER", name="Société comparable au nom long", date="2025-09",
+                                ratios={"roe": -.0525, "netMargin": .1})]),
                 archive=dict(url="https://example.org/report.zip", note="", month_precision=sec,
                              provider="sec" if sec else "amf", automatic=True, checked="2026-07-14",
                              filed="2026-02-13" if sec else "2026-03-26"), rows=[
@@ -742,6 +750,23 @@ def accounts_without_quote(browser):
     assert "Dernier contrôle le 14/07/2026" in dialog.inner_text()
     assert "31/12/2025" in dialog.inner_text()
     assert not dialog.get_by_text("Trimestres", exact=True).count()
+    panel = dialog.get_by_role("region", name="Analyse fondamentale")
+    assert "18,25 %" in panel.inner_text() and "4 sociétés" in panel.inner_text()
+    panel.get_by_label("Comparer avec").select_option("PEER")
+    assert "-5,25 %" in panel.inner_text() and "09/2025" in panel.inner_text()
+    for tab in ("Bilan", "Flux", "Secteur"):
+        panel.get_by_role("button", name=tab, exact=True).click()
+        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth")
+        if tab == "Bilan":
+            assert "Total de l’actif" in panel.inner_text() and "Emprunts nets" in panel.inner_text()
+        if tab == "Flux":
+            assert "Flux disponible simplifié" in panel.inner_text()
+            assert panel.locator(".flow-scale").count() == 4
+    assert "-5,25 %" in panel.inner_text()
+    panel.get_by_role("button", name="Calcul des ratios et des flux").click()
+    page.get_by_text("Rentabilité", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    assert reads.count("/api/results/TEST.PA") == 1
     assert dialog.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
     assert not any(path.startswith(("/api/stock/", "/api/fx", "/api/history/")) for path in reads)
     page.keyboard.press("Escape")

@@ -268,7 +268,7 @@ export default function Search({ onOpen, sheetOpen }) {
       </section>}
       {!comparing && !!reports.length && <details className="report-menu">
         <summary>Comptes annuels <span className="muted">{formatCount(reports.length)}</span></summary>
-        <p className="muted">Consulte les comptes sans charger de cours. Pour réduire la liste, utilise la recherche ou les filtres.</p>
+        <p className="muted">Ouvre un bilan, consulte les flux de trésorerie et compare le titre à son secteur sans charger de cours.</p>
         <ArchivePage key={JSON.stringify([filters, query])} reports={reports} onOpen={showArchive} />
       </details>}
       <section>
@@ -277,7 +277,7 @@ export default function Search({ onOpen, sheetOpen }) {
           <InfoTip title="Recherche et données">
             <p>Recherche par nom, symbole ou ISIN disponible. Pour un titre absent de la liste, saisis son symbole complet sans filtre et ouvre sa fiche.</p>
             <p>Les capitalisations sont exprimées en dollars. Elles sont affichées par taille décroissante hors recherche par nom. Les titres sans capitalisation suivent.</p>
-            <p>Les ratios FMP portent sur douze mois glissants. Pour les publications archivées, la marge nette correspond au résultat net divisé par le chiffre d’affaires de l’exercice indiqué. Vérifie la part du bénéfice retenue avant de comparer deux sociétés. Le pays du siège provient du classement en dollars.</p>
+            <p>Les ratios FMP portent sur douze mois glissants. Pour les archives, la marge nette rapporte le résultat au chiffre d’affaires de l’exercice. Le ROE le rapporte aux capitaux propres moyens de même périmètre. Le pays du siège provient du classement en dollars.</p>
             <p>Pour Paris, Londres, XETRA et Toronto, le graphique quotidien peut nécessiter un chargement manuel. Les positions sur Londres sont désactivées tant que l’unité de cotation est incertaine.</p>
           </InfoTip>
         </div>

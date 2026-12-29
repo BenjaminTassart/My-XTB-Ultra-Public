@@ -597,3 +597,29 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .quantitative .head-row p { min-width: 0; margin: 8px 0; }
 .quantitative .stat-value { overflow-wrap: anywhere; }
 .quantitative > p { font-size: var(--small); }
+
+/* Comptes annuels et comparaisons sectorielles */
+.fundamentals { margin: 20px 0 24px; }
+.fundamentals .head-row { margin-bottom: 12px; }
+.fundamentals h2 { margin: 0; font-size: 1.125rem; }
+.fundamentals .seg { width: 100%; }
+.fundamentals .seg button { flex: 1 1 0; min-height: 40px; }
+.fundamentals .input { margin-block: 8px 0; text-overflow: ellipsis; max-width: 100%; }
+.fund-peer { display: block; font-size: var(--small); font-weight: 600; }
+.fundamentals table { border-collapse: collapse; table-layout: fixed; width: 100%; margin-top: 12px; font-size: .875rem; }
+.fundamentals th, .fundamentals td { padding: 11px 0 11px 4px; text-align: right; line-height: 1.3; }
+.fundamentals th:first-child { padding-left: 0; text-align: left; width: 39%; }
+.fundamentals th[scope="row"] { font-weight: 500; }
+.fundamentals tr > :nth-child(2) { color: var(--line-2); font-weight: 600; }
+.fundamentals tr > :nth-child(3) { color: var(--line-1); }
+.fundamentals tbody tr { border-top: 1px solid var(--border); }
+.fundamentals small { display: block; margin-top: 3px; font-weight: 400; color: var(--muted); font-size: .75rem; }
+.flow-scale { display: block; position: relative; height: 6px; background: var(--surface-2); margin: 7px 2px 2px; }
+.flow-scale::before { content: ''; position: absolute; left: 50%; inset-block: -2px; border-left: 1px solid var(--muted); }
+.flow-scale i { position: absolute; height: 100%; background: currentColor; border-radius: 2px; }
+.fund-sources { display: flex; gap: 16px; flex-wrap: wrap; font-size: .875rem; text-decoration: underline; }
+@media (max-width: 380px) {
+  .fundamentals table { font-size: .8125rem; }
+  .fundamentals th:first-child { width: 36%; }
+  .fundamentals .input { padding-inline: 8px; }
+}

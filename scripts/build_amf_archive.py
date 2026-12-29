@@ -1,11 +1,18 @@
 """Extraction hors ligne des résultats consolidés IFRS des rapports ESEF de la DILA."""
 from collections import defaultdict
+import csv
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 import re
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
+from app import annual_facts as af
+
+EXTRA = af.columns(True)
 INSTANCE = '{http://www.xbrl.org/2003/instance}'
 IX = '{http://www.xbrl.org/2013/inlineXBRL}'
 SALES = ('Revenue', 'RevenueFromContractsWithCustomers')
@@ -58,6 +65,9 @@ def period(node, lei):
         return None
     if node.findtext(f'{INSTANCE}entity/{INSTANCE}identifier', '').strip() != lei:
         return None
+    instant = node.findtext(f'{INSTANCE}period/{INSTANCE}instant', '').strip()
+    if instant:
+        return '', date.fromisoformat(instant).isoformat()
     start, end = [node.findtext(f'{INSTANCE}period/{INSTANCE}{k}', '').strip() for k in ('startDate', 'endDate')]
     if start and end and 345 <= (date.fromisoformat(end) - date.fromisoformat(start)).days <= 385:
         return start, end
@@ -85,7 +95,7 @@ class Reader:
         if self.builder is None:
             if tag not in (INSTANCE + 'context', INSTANCE + 'unit', IX + 'nonFraction'):
                 return
-            if tag == IX + 'nonFraction' and attrs.get('name', '').partition(':')[2] not in (*SALES, *INCOME, EPS):
+            if tag == IX + 'nonFraction' and attrs.get('name', '').partition(':')[2] not in (*SALES, *INCOME, EPS, *EXTRA):
                 return
             self.builder = ET.TreeBuilder()
         self.depth += 1
@@ -146,10 +156,11 @@ def statements(facts, meta):
     def unique(key):
         candidates = values.get(key, set())
         return next(iter(candidates)) if len(candidates) == 1 else None
-    if not facts:
+    ends = [e for tag, start, e, _, _ in facts if start and tag in (*SALES, *INCOME, EPS)]
+    if not ends:
         return []
-    anchor = max(f[2] for f in facts)
-    dates = sorted({(s, e, c) for t, s, e, c, _ in facts if t in SALES and e == anchor})
+    anchor = max(ends)
+    dates = sorted({(s, e, c) for t, s, e, c, _ in facts if t in SALES and s and e == anchor})
     if len(dates) != 1 or not 0 <= (date.fromisoformat(meta['filed']) - date.fromisoformat(anchor)).days <= 365:
         return []
     start, end, currency = dates[0]
@@ -165,9 +176,39 @@ def statements(facts, meta):
             break
         rows.append(dict(**meta, currency=currency, revenue_tag=sales, income_tag=income, period=end,
                          revenue=int(revenue), net_income=int(net), eps=float(eps) if eps is not None else ''))
+        # Les colonnes exclusivement américaines restent vides dans un dépôt IFRS.
+        rows[-1].update(dict.fromkeys(af.FIELDS, ''))
+        for tag, key in EXTRA.items():
+            value = unique((tag, '' if key in af.BALANCE else start, end, currency))
+            rows[-1][key] = af.amount(key, value)
         prior = [(s, e) for t, s, e, c in values if t == sales and c == currency
                  and (date.fromisoformat(start) - date.fromisoformat(e)).days == 1]
         if len(prior) != 1:
             break
         start, end = prior[0]
     return rows if len(rows) >= 2 else []
+
+
+def build(index, folder):
+    """Relire les documents téléchargés, sans deviner le LEI ni la référence du dépôt."""
+    meta_fields = ('symbol', 'isin', 'lei', 'filed', 'path')
+    columns = meta_fields + ('currency', 'revenue_tag', 'income_tag', 'period', 'revenue', 'net_income', 'eps')
+    writer = csv.DictWriter(sys.stdout, columns + af.FIELDS, delimiter=';', lineterminator='\n')
+    writer.writeheader()
+    documents = {}
+    with Path(index).open(encoding='utf-8', newline='') as source:
+        for record in csv.DictReader(source, delimiter=';'):
+            meta = {key: record[key] for key in meta_fields}
+            symbol = meta['symbol']
+            if not re.fullmatch(r'[A-Z0-9-]+[.]PA', symbol) or documents.setdefault(symbol, meta) != meta:
+                raise ValueError(f'Identité AMF ambiguë pour {symbol}')
+    for symbol, meta in sorted(documents.items()):
+        facts = extract(Path(folder) / (symbol + '.zip'), meta['lei'])
+        rows = statements(facts, meta)
+        if not rows:
+            raise ValueError(f'Exercices AMF absents ou ambigus pour {symbol}')
+        writer.writerows(rows)
+
+
+if __name__ == '__main__':
+    build(sys.argv[1], sys.argv[2])

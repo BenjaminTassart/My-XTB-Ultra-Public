@@ -5,7 +5,7 @@ import time
 
 from sqlalchemy import select
 
-from . import annual_updates, catalog, db, providers, validation
+from . import annual_updates, catalog, db, fundamentals, providers, validation
 from .errors import ProviderError
 
 RATIOS = ('per', 'pb', 'peg', 'roe', 'netMargin', 'dividendYield')
@@ -99,10 +99,9 @@ def overview(ranked, now=None):
     details = {}
     for symbol, filing in annual_updates.current().items():
         if catalog.ITEMS.get(symbol, {}).get('has_archive'):
-            row = filing.rows()[0]
-            if row['revenue'] > 0:
-                details[symbol] = dict(ratios={'netMargin': row['netIncome'] / row['revenue']},
-                                       fiscal_end=row['date'], income_basis=filing.income_basis)
+            row = fundamentals.periods(symbol, filing)[0]
+            ratios = {key: value for key, value in row['ratios'].items() if key in RATIOS}
+            details[symbol] = dict(ratios=ratios, fiscal_end=row['date'], income_basis=filing.income_basis)
     for row in ranked:
         values = _values(row.get('indicators'))
         stamp = row.get('updated_at')
