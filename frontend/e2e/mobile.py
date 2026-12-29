@@ -1,6 +1,6 @@
 """Après npm run build, exécuter avec Playwright Python et Chromium."""
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -206,7 +206,11 @@ def personal_iex(browser):
         path = urlparse(route.request.url).path
         if path == "/api/stock/AAPL":
             return route.fulfill(json=dict(symbol="AAPL", currency="USD", price=102, name="Exemple",
-                                           indicators=[], iex_available=True))
+                                           indicators=[], iex_available=True, comparison_available=True,
+                                           quote_source="fmp", market_time=datetime.now(timezone.utc).isoformat()))
+        if path == "/api/stock/AAPL/peer":
+            return route.fulfill(json=dict(status="ok", symbol="AAPL", price=104, currency="USD",
+                                           source="twelvedata", market_time=datetime.now(timezone.utc).isoformat()))
         if path == "/api/history/AAPL":
             return route.fulfill(json=dict(symbol="AAPL", source="fmp", points=[
                 ["2026-01-02", 98, 99, 97, 98, 10], ["2026-01-03", 101, 103, 100, 102, 10]]))
@@ -225,6 +229,7 @@ def personal_iex(browser):
     page.get_by_role("button", name="Voir", exact=True).click()
     start = page.get_by_role("button", name="Suivre sur IEX pendant 5 min")
     start.wait_for()
+    page.locator("summary").filter(has_text="Twelve Data / FMP").filter(has_text="Écart à vérifier").wait_for()
     assert page.evaluate("!window.feed")
     start.click()
     page.wait_for_function("window.feed?.url === '/api/iex/AAPL'")
@@ -232,6 +237,7 @@ def personal_iex(browser):
     panel = page.locator('section[aria-label="Alpaca IEX"]')
     panel.locator("strong").wait_for()
     assert "123" in panel.inner_text()
+    panel.locator("summary").filter(has_text="Alpaca IEX / FMP").wait_for()
     page.get_by_role("button", name="Arrêter le suivi IEX").click()
     page.wait_for_function("window.feed.closed")
     assert not panel.locator("strong").count()

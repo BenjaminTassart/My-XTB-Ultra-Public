@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import analysis, catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
-from . import channels, iex
+from . import channels, crosscheck, iex
 from .errors import ProviderError
 from .tasks import router as tasks_router
 from .alert_fallback import router as fallback_router
@@ -163,9 +163,16 @@ def delete_favorite(symbol: str):
 def get_stock(symbol: str):
     symbol = clean_symbol(symbol)
     result = service.stock(symbol, use_sec=True)
+    if crosscheck.eligible(symbol, result):
+        result = {**result, 'comparison_available': True}
     if iex.available(symbol) and result.get("currency") == "USD":
         return {**result, "iex_available": True}
     return result
+
+
+@app.get("/api/stock/{symbol}/peer", dependencies=[Depends(require_code)])
+def get_peer(symbol: str):
+    return crosscheck.peer(clean_symbol(symbol))
 
 
 @app.get("/api/history/{symbol}", dependencies=[Depends(require_code)])

@@ -16,7 +16,7 @@ from .errors import ProviderError
 _lock = threading.Lock()
 
 
-def _get(path, symbol, **params):
+def _get(path, symbol, *, comparison=False, **params):
     provider = 'twelvedata'
     if not config.TWELVEDATA_API_KEY:
         raise ProviderError('config', provider, 'Clé Twelve Data absente du serveur.')
@@ -29,13 +29,20 @@ def _get(path, symbol, **params):
         if len(recent) >= 8:
             raise ProviderError('quota', provider,
                                 'Twelve Data : limite locale de 8 appels par minute. Réessaie dans une minute.')
+        if comparison:
+            limit = config.LIMITS[provider]
+            # Sous le même verrou que le secours. Réserver quatre places par minute
+            # et la dernière tranche de 10 % du budget journalier aux usages normaux.
+            if (len(recent) >= 4 or db.usage_get(provider) >= limit * 9 // 10
+                    or not db.increment('crosscheck', limit=limit // 10)):
+                raise ProviderError('quota', provider, 'Budget de comparaison atteint.')
         quota.hit(provider)
         db.cache_set('twelvedata:recent-calls', json.dumps(recent + [now]))
     try:
         response = runtime.request(provider, network.get, 'https://api.twelvedata.com/' + path, metered=True, params={
             **params,
             'symbol': symbol, 'country': 'United States', 'apikey': config.TWELVEDATA_API_KEY,
-        }, timeout=15)
+        }, timeout=5 if comparison else 15)
     except requests.RequestException as e:
         raise ProviderError('reseau', provider, 'Twelve Data ne répond pas.') from e
     try:
@@ -75,9 +82,9 @@ def num(value):
         return None
 
 
-def quote(symbol):
+def quote(symbol, *, comparison=False):
     provider = 'twelvedata'
-    data = _get('quote', symbol)
+    data = _get('quote', symbol, comparison=comparison)
 
     price = num(data.get('close'))
     if data.get('symbol') != symbol or data.get('currency') != 'USD' or price is None or price <= 0:
