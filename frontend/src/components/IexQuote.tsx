@@ -1,3 +1,5 @@
+import { Difference } from './QuoteComparison.tsx'
+import type { Stock } from '../contracts.ts'
 import { useEffect, useState } from 'react'
 import { money } from '../format.ts'
 
@@ -9,7 +11,8 @@ const messages = {
   unavailable: 'Flux indisponible. Le cours habituel reste affiché.',
 }
 
-export default function IexQuote({ symbol }: { symbol: string }) {
+export default function IexQuote({ stock }: { stock: Stock }) {
+  const { symbol } = stock
   const [active, setActive] = useState(false)
   const [message, setMessage] = useState('')
   const [tick, setTick] = useState<{ price: number, time: number } | null>(null)
@@ -87,6 +90,7 @@ export default function IexQuote({ symbol }: { symbol: string }) {
     }}>{active ? 'Arrêter le suivi IEX' : 'Suivre sur IEX pendant 5 min'}</button>
     {tick ? <div>Alpaca IEX · <strong>{money(tick.price, 'USD', 4)}</strong> · {new Date(tick.time).toLocaleTimeString('fr-FR')}</div>
       : message && <small role="status">{message}</small>}
+    {tick && <Difference stock={stock} peer={{ symbol, source: "iex", currency: "USD", price: tick.price, market_time: new Date(tick.time).toISOString() }} />}
     {active && <small className="muted">Transactions IEX uniquement, en USD. Sans effet sur les alertes et le portefeuille.</small>}
   </section>
 }

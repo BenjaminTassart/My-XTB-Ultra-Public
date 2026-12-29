@@ -828,3 +828,13 @@ Dans les variables serveur de Render, saisir les clés **Paper Trading** dans `A
 Se connecter normalement et ouvrir Recherche → AAPL → Aperçu → Suivre sur IEX pendant 5 min. Une connexion WebSocket côté serveur est réservée au titre choisi. Le navigateur reçoit les transactions via un flux SSE authentifié, au maximum une fois par seconde. La configuration cible utilise un seul processus Uvicorn. Éviter de lancer le lecteur local en parallèle avec les mêmes identifiants.
 
 Le bouton concerne les symboles américains simples du catalogue en USD. Le prix séparé provient d’IEX uniquement. Il disparaît après 30 secondes sans transaction récente. Hors séance ou sur un titre peu échangé, le flux peut rester en attente. Le serveur ne passe aucun ordre et ne modifie ni les calculs, ni les alertes, ni les valorisations. Le suivi s'arrête après cinq minutes ou à la fermeture de la fiche. En cas de coupure, le navigateur tente jusqu'à trois reconnexions successives. Après un refus explicite, vérifier les identifiants et les droits avant de relancer.
+
+### Comparaison automatique des cours américains
+
+À l’ouverture d’une fiche américaine du catalogue avec cours FMP récent en USD et clé Twelve Data configurée, l’interface demande une seconde observation via `GET /api/stock/{symbol}/peer`. Cette route protégée relit le cours principal en cache sans relancer FMP. La fiche reste utilisable pendant la vérification. Les recherches groupées, les alertes et les tâches de valorisation ne font aucun appel de comparaison.
+
+Le détail de l’écart présente les deux prix natifs en USD et leurs heures locales pour le lecteur. L’écart signé vaut `100 × (second cours − cours principal) / cours principal`. Un écart absolu d’au moins 1 % invite à vérifier les horaires et les marchés. Les deux observations doivent porter sur le même titre et la même date à New York, dater de 30 minutes maximum et être espacées de cinq minutes au plus. Une date sans heure ou un décalage excessif empêche le calcul. Un écart ne désigne pas le fournisseur fautif.
+
+La comparaison dispose d’un cache séparé de 15 minutes lié à l’horodatage FMP, refus compris. Son plafond quotidien vaut 10 % du plafond local Twelve Data arrondi à l’entier inférieur, soit 80 appels pour 800 crédits. Elle s’arrête aussi dès que 90 % du quota global est utilisé ou que quatre appels Twelve Data ont déjà eu lieu dans la dernière minute. Le secours conserve ses limites habituelles.
+
+Si le suivi personnel Alpaca IEX est activé par l’utilisateur, chaque transaction reçue est également comparée au cours principal FMP ou Twelve Data selon les mêmes critères. Aucune connexion IEX automatique, aucune substitution du prix et aucun effet sur les alertes ou le portefeuille.

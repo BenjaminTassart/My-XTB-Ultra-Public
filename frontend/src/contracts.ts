@@ -18,7 +18,7 @@ export type Stock = {
   symbol: string, name: string, price: number, currency: string | null, change: number | null,
   changePercent: number | null, quote_source: string, quote_stale?: boolean, market_time?: string,
   dayLow: number | null, dayHigh: number | null, yearLow: number | null, yearHigh: number | null,
-  marketCap?: number, marketCapLabel?: string, volume?: number, favorite: boolean, iex_available?: boolean,
+  marketCap?: number, marketCapLabel?: string, volume?: number, favorite: boolean, iex_available?: boolean, comparison_available?: boolean,
   country?: string, description?: string, exchange?: string, industry?: string, sector?: string,
   instrument?: {name: string, kind: string, isin?: string, annual_archive?: boolean, has_archive?: boolean},
   indicators: Indicator[], indicators_note?: string, indicators_source?: string, indicators_stale?: boolean,

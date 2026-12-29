@@ -1,3 +1,4 @@
+import QuoteComparison from './QuoteComparison.tsx'
 import type { Stock, Holding, Indicator } from '../contracts.ts'
 import type { Kind } from '../navigation.ts'
 import type { PriceHistory } from '../marketTypes.ts'
@@ -103,7 +104,8 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
           {shown !== data.currency && <p>La courbe est convertie à taux constant. Sa variation exclut l’effet du change historique.</p>}
         </InfoTip>
       </div>
-      {data.iex_available && data.symbol === symbol && tab === "overview" && <IexQuote key={symbol} symbol={symbol} />}
+      {data.comparison_available && data.symbol === symbol && <QuoteComparison key={symbol} stock={data} />}
+      {data.iex_available && data.symbol === symbol && tab === "overview" && <IexQuote key={symbol} stock={data} />}
       <SegmentedControl label="Rubriques de la fiche" className="tabs" value={tab} onChange={changeTab}
         options={[['overview', 'Aperçu'], ['results', 'Résultats'], ['indicators', 'Indicateurs']]} />
       <div hidden={tab !== 'overview'}>
