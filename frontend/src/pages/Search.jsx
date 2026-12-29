@@ -4,7 +4,7 @@ import Logo from '../components/Logo.jsx'
 import Results from '../components/Results.jsx'
 import Comparison from '../components/Comparison.jsx'
 import Ranking from '../components/Ranking.jsx'
-import { combineListings, filterListings, resolve, search } from '../catalog.js'
+import { combineListings, filterListings, groupArchives, resolve, search } from '../catalog.js'
 import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
 import Icon from '../components/Icon.jsx'
 import MarketPanel, { MarketValue, MarketDetails } from '../components/MarketPanel.jsx'
@@ -32,14 +32,34 @@ function Pagination({ count, page, onChange, bottom = false }) {
 
 function ArchivePage({ reports, onOpen }) {
   const [page, setPage] = useState(0)
-  const current = Math.min(page, Math.ceil(reports.length / PAGE_SIZE) - 1)
+  const [mode, setMode] = useState('all')
+  const groups = useMemo(() => groupArchives(reports), [reports])
+  const selected = groups[mode].length ? mode : 'all'
+  const ordered = groups[selected]
+  const rated = groups.rated.length
+  const partial = groups.partial.length
+  const current = Math.min(page, Math.ceil(ordered.length / PAGE_SIZE) - 1)
   const start = current * PAGE_SIZE
   return <>
-    <Pagination count={reports.length} page={current} onChange={setPage} />
-    <div className="chips">{reports.slice(start, start + PAGE_SIZE).map(item =>
-      <button key={item.symbol} className="chip" onClick={() => onOpen(item)}>
-        {item.name} <small className="muted">{item.symbol}</small>
-      </button>)}</div>
+    {!!(rated + partial) && <label>Notes fondamentales
+      <select value={selected} onChange={e => { setMode(e.target.value); setPage(0) }}>
+        <option value="all">Ordre de la recherche</option>
+        <option value="rated" disabled={!rated}>Notes décroissantes ({formatCount(rated)})</option>
+        <option value="partial" disabled={!partial}>Notes incomplètes ({formatCount(partial)})</option>
+      </select>
+    </label>}
+    {selected === 'rated' && <p className="muted">Chaque note situe le titre dans son propre secteur pour l’année indiquée. Utilise le filtre de secteur pour comparer des activités proches.</p>}
+    <Pagination count={ordered.length} page={current} onChange={setPage} />
+    <div className="chips">{ordered.slice(start, start + PAGE_SIZE).map(item => {
+      const rating = item.annual_rating
+      return <button key={item.symbol} className="chip" onClick={() => onOpen(item)}>
+        <span>{item.name} <small className="muted">{item.symbol}</small></span>
+        {rating && <span className="archive-rating">
+          <strong>{rating.total == null ? rating.coverage + '/4 critères' : rating.total + '/100'}</strong>
+          <small className="muted">{rating.year}</small>
+        </span>}
+      </button>
+    })}</div>
   </>
 }
 
@@ -182,7 +202,7 @@ export default function Search({ onOpen, sheetOpen }) {
   const currentPage = Math.min(page, Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1))
   const start = currentPage * PAGE_SIZE
   const visible = results.slice(start, start + PAGE_SIZE)
-  const reports = results.filter(r => r.has_archive || r.annual_archive)
+  const reports = useMemo(() => results.filter(r => r.has_archive || r.annual_archive), [results])
   function showResults() {
     heading.current.focus({ preventScroll: true })
     heading.current.scrollIntoView()
@@ -268,7 +288,7 @@ export default function Search({ onOpen, sheetOpen }) {
       </section>}
       {!comparing && !!reports.length && <details className="report-menu">
         <summary>Comptes annuels <span className="muted">{formatCount(reports.length)}</span></summary>
-        <p className="muted">Ouvre un bilan, consulte les flux de trésorerie et compare le titre à son secteur sans charger de cours.</p>
+        <p className="muted">Consulte la note fondamentale, le bilan et les flux de trésorerie sans charger de cours.</p>
         <ArchivePage key={JSON.stringify([filters, query])} reports={reports} onOpen={showArchive} />
       </details>}
       <section>

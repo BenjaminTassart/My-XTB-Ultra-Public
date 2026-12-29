@@ -655,6 +655,25 @@ Dans **Recherche → Comptes annuels**, ouvrir un titre puis choisir **Secteur**
 
 Un tiret indique une valeur absente, ambiguë ou non comparable. Sur les 677 titres de l’archive initiale, 566 disposent d’un ROE, 656 d’un flux d’exploitation, 402 d’un flux disponible simplifié et 100 de tous les postes nécessaires au calcul des emprunts nets. Les chiffres de bilan et de flux sont propres à chaque dépôt. Une publication ultérieure incomplète ne reprend aucun montant de la précédente.
 
+### Comprendre la note fondamentale sur 100
+
+Dans **Recherche → Comptes annuels**, choisir **Notes décroissantes** pour trier les notes complètes ou **Notes incomplètes** pour voir les critères disponibles. Ouvrir un titre puis déplier chaque critère pour voir le ratio, le sens de comparaison, la médiane lorsqu’elle est disponible et le nombre de sociétés comparables. Les filtres de recherche et le choix d’un autre titre dans le tableau ne changent pas le groupe de référence.
+
+La méthode F1 utilise le dernier exercice archivé du titre. Chaque critère pèse 25 %.
+
+| Critère | Calcul | Sens favorable dans la note |
+| --- | --- | --- |
+| Rentabilité | Résultat net / chiffre d’affaires, à périmètre de résultat identique | Plus élevé |
+| Croissance | Variation du chiffre d’affaires entre deux exercices consécutifs de la même publication | Plus élevée |
+| Endettement au sens large | Total des passifs / actif, y compris les dettes fournisseurs et les provisions | Plus faible |
+| Trésorerie | Flux de trésorerie d’exploitation / chiffre d’affaires | Plus élevé |
+
+Pour chaque critère, la comparaison exige au moins cinq autres émetteurs du même secteur, avec une valeur comparable et une clôture dans la même année civile. Chaque société compte une fois, même si plusieurs classes d’actions sont cotées. L’émetteur évalué est exclu. Les pourcentages sont arrondis au centième de point avant comparaison.
+
+La note d’un critère vaut `100 × (nombre de ratios moins favorables + 0,5 × nombre d’égalités) / nombre de sociétés comparables`. Une marge supérieure à celle de sept sociétés et égale à celle de deux autres sur dix donne 80/100. Les notes sont arrondies à l’entier le plus proche, les demis vers le haut. La note globale est la moyenne arrondie des quatre notes affichées. Si un seul calcul est impossible, le total reste vide. Un vrai zéro est conservé.
+
+Dans l’archive livrée, 493 titres sur 677 ont une note complète, 181 ont un à trois critères et 3 n’en ont aucun. Ces nombres évoluent avec les publications. Les notes sont recalculées à partir des comptes disponibles, indépendamment des cours et des ratios glissants. Ce classement relatif décrit les comptes passés. Les calendriers, les normes et les modèles économiques peuvent varier au sein d’un secteur. Même une marge négative peut obtenir une note élevée. La note ne mesure ni la valorisation boursière ni le potentiel de rendement.
+
 ### Actualiser les archives
 
 Le workflow **Comptes annuels** vérifie les nouveaux exercices les 10 et 24 de chaque mois à 6 h 43 UTC. On peut aussi le lancer depuis Actions sur `main`. Il s’exécute après une modification de ses scripts de collecte, de sa configuration ou des archives CSV sur `main`. La variable `XTB_TASKS_ENABLED` à `false` le suspend avec les autres tâches GitHub.
