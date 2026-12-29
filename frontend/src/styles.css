@@ -701,3 +701,4 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
 .demo-page .card { margin-top: 16px; }
 .demo-page .row[aria-pressed=true] { box-shadow: inset 3px 0 var(--line-2); padding-left: 10px; }
 .demo-page .row { width: 100%; text-align: left; }
+a.btn[href="#demo"], .demo-page a.btn { min-height: 48px; }
