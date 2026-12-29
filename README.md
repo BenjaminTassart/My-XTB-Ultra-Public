@@ -674,6 +674,27 @@ La note d’un critère vaut `100 × (nombre de ratios moins favorables + 0,5 ×
 
 Dans l’archive livrée, 493 titres sur 677 ont une note complète, 181 ont un à trois critères et 3 n’en ont aucun. Ces nombres évoluent avec les publications. Les notes sont recalculées à partir des comptes disponibles, indépendamment des cours et des ratios glissants. Ce classement relatif décrit les comptes passés. Les calendriers, les normes et les modèles économiques peuvent varier au sein d’un secteur. Même une marge négative peut obtenir une note élevée. La note ne mesure ni la valorisation boursière ni le potentiel de rendement.
 
+### Estimer la juste valeur d’une action
+
+Ouvrir **Recherche → Comptes annuels**, choisir une action et descendre sous la note fondamentale. La même estimation figure dans **Résultats → Archives** de la fiche titre. **Modifier les hypothèses** permet de saisir trois PER croissants, une marge de sécurité et, si nécessaire, un prix simulé dans la devise des comptes. Le bouton de réinitialisation remet les hypothèses de départ et efface le prix simulé. Ces saisies restent dans la fiche ouverte. Elles ne déclenchent aucun ordre ni aucune alerte.
+
+| Mesure | Calcul | Exemple avec un BPA de 5 €, un PER de 20 et un prix de 80 € |
+| --- | --- | --- |
+| Valeur estimée | Bénéfice dilué par action (BPA) du dernier exercice archivé × PER retenu | 100 € |
+| Marge au prix comparé | (Valeur estimée − prix) / valeur estimée | +20 % |
+| Seuil pour une marge souhaitée de 25 % | Valeur estimée × (1 − 0,25) | 75 € |
+
+Une marge négative signifie que le prix dépasse l’estimation. Le prix déplace le repère sur les barres et modifie la marge observée. La marge souhaitée, fixée à 20 % au départ, modifie uniquement le seuil. Les valeurs sont arrondies à l’affichage.
+
+- **Prudent, central, optimiste.** Les PER proposés correspondent au premier quartile, à la médiane et au troisième quartile des PER annuels disponibles. L’échantillon exige au moins cinq autres sociétés du même secteur, de la même place du catalogue, de la même année de clôture et de la même devise de comptes. Chaque PER utilise un cours récent dans la devise du BPA. La fiche d’aide détaille les titres et les dates. Les quartiles utilisent l’interpolation inclusive, puis un arrondi à deux décimales.
+- **PER d’exemple.** Si l’échantillon est trop petit ou si les trois quartiles ne sont pas strictement croissants entre 0 exclu et 1 000 inclus, les multiples modifiables de 10, 15 et 20 illustrent le calcul. Ces hypothèses ne proviennent ni du secteur ni d’un consensus. Les sociétés en cache peuvent représenter une partie seulement du secteur.
+- **Données nécessaires.** Le résultat net et le BPA du dernier exercice doivent être positifs. Une clôture de plus de 550 jours, une date incohérente, plusieurs classes du même émetteur dans l’archive, une cotation londonienne à l’unité incertaine ou un titre américain sans formulaire 10-K ou 10-K/A empêchent l’estimation. Seuls les comptes en EUR et USD sont pris en charge. La note fondamentale ne participe pas au calcul.
+- **Prix de comparaison.** L’archive lit les caches en une requête groupée, sans appel de marché. Le cours doit avoir été chargé depuis moins de 15 minutes et correspondre à un horodatage de moins de 30 minutes ou à la journée UTC en cours pour une cotation quotidienne. Si la devise du titre diffère, le serveur utilise un taux Frankfurter valide en cache depuis moins de 6 heures, direct ou inverse. Le prix est alors converti dans la devise des comptes. À défaut de cours ou de change utilisable, les marges observées sont masquées. Un prix saisi est toujours identifié comme simulé.
+
+Cette simulation de valorisation relative dépend du bénéfice d’un seul exercice. Les éléments exceptionnels, les différences de croissance, les divisions et les attributions d’actions ultérieures peuvent fausser les résultats. Vérifier la publication avant toute interprétation. La simulation ne prédit pas le cours et ne constitue pas un conseil d’investissement.
+
+Pour approfondir, consulter la [valorisation par multiples du CFA Institute](https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/market-based-valuation-price-enterprise-value-multiples) et la [définition du rapport cours sur juste valeur de Morningstar](https://www.morningstar.com/investing-definitions/price-fair-value-ratio).
+
 ### Actualiser les archives
 
 Le workflow **Comptes annuels** vérifie les nouveaux exercices les 10 et 24 de chaque mois à 6 h 43 UTC. On peut aussi le lancer depuis Actions sur `main`. Il s’exécute après une modification de ses scripts de collecte, de sa configuration ou des archives CSV sur `main`. La variable `XTB_TASKS_ENABLED` à `false` le suspend avec les autres tâches GitHub.

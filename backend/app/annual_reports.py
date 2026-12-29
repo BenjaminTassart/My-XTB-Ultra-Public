@@ -104,6 +104,7 @@ class PublicFiling:
     # Fin de mois normalisée pour la SEC, date de clôture pour l’AMF.
     years: tuple[tuple[str, int, int, float | None], ...]
     facts: tuple[dict[str, int], ...]
+    form: str | None = None
 
     def rows(self):
         return [dict(date=end, period='FY', currency=self.currency,
@@ -178,7 +179,7 @@ def decode(symbol, rows):
     return PublicFiling(source, url, first['currency'], first['isin'], first['filed'],
                         BASIS[first['income_tag']], NOTES.get(symbol, ''), 'amf' if amf else 'sec',
                         entity, first['revenue_tag'], first['income_tag'], tuple(years),
-                        tuple(annual_facts.validate(r) for r in rows))
+                        tuple(annual_facts.validate(r) for r in rows), first.get('form'))
 
 
 def _load(filename):

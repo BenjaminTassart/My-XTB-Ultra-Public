@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { compact, money, pct } from '../format.js'
 import { InfoTip, SegmentedControl } from './UI.jsx'
 import FundamentalRating from './FundamentalRating.jsx'
+import FairValue from './FairValue.jsx'
 
 const ratios = [
   ['roe', 'ROE'], ['netMargin', 'Marge nette'], ['revenueGrowth', 'Croissance du CA'],
@@ -113,7 +114,7 @@ function Statements({ periods, currency, mode, start, onChange }) {
   </>
 }
 
-export default function Fundamentals({ data, symbol, currency }) {
+export default function Fundamentals({ data, symbol, latest, valuation }) {
   const [view, setView] = useState('sector')
   const [peer, choose] = useState('')
   const [start, change] = useState(0)
@@ -122,11 +123,12 @@ export default function Fundamentals({ data, symbol, currency }) {
       <h2>Analyse fondamentale</h2><Method minPeers={data.minPeers} />
     </div>
     {data.rating && <FundamentalRating data={data} />}
+    {valuation && <FairValue model={valuation} row={latest} sector={data.sector} />}
     <SegmentedControl label="Analyse des comptes" value={view} onChange={setView}
       options={[['sector', 'Secteur'], ['balance', 'Bilan'], ['flows', 'Flux']]} />
     {view === 'sector'
       ? <Sector data={data} symbol={symbol} peer={peer} onChoose={choose} />
-      : <Statements periods={data.periods} currency={currency} mode={view} start={start} onChange={change} />}
+      : <Statements periods={data.periods} currency={latest.currency} mode={view} start={start} onChange={change} />}
     {Object.keys(data.links).length > 0 && <div className="fund-sources">
       {Object.entries(data.links).map(([title, url]) => <a key={title} className="link" href={url}
         target="_blank" rel="noopener noreferrer">{title} ↗</a>)}

@@ -12,7 +12,7 @@ import requests
 
 from . import runtime
 from fastapi import APIRouter, Depends
-from . import annual_reports, annual_updates, catalog, config, db, fundamentals, providers, quota
+from . import annual_reports, annual_updates, catalog, config, db, fair_value, fundamentals, providers, quota
 from .cache import cached, key_lock
 from .errors import ProviderError
 
@@ -152,6 +152,7 @@ def archived_report(symbol, *, fallback=False):
                 earnings=[], consensus_stale=False, consensus_warning=None,
                 alternative_period=None, stale=False, warnings=[], source=filing.source,
                 fundamentals=fundamentals.compare(symbol, filings),
+                valuation=fair_value.assumptions(symbol, filings),
                 archive={'url': filing.url, 'note': filing.note, 'filed': filing.filed,
                          'income_basis': filing.income_basis,
                          'month_precision': filing.provider == 'sec', 'fallback': fallback,

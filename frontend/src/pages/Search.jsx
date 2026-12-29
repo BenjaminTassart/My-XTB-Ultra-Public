@@ -288,7 +288,7 @@ export default function Search({ onOpen, sheetOpen }) {
       </section>}
       {!comparing && !!reports.length && <details className="report-menu">
         <summary>Comptes annuels <span className="muted">{formatCount(reports.length)}</span></summary>
-        <p className="muted">Consulte la note fondamentale, le bilan et les flux de trésorerie sans charger de cours.</p>
+        <p className="muted">Consulte la note, les scénarios de juste valeur, le bilan et les flux sans charger de nouveaux cours.</p>
         <ArchivePage key={JSON.stringify([filters, query])} reports={reports} onOpen={showArchive} />
       </details>}
       <section>
