@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
+from . import analysis, catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
 from .errors import ProviderError
 from .tasks import router as tasks_router
@@ -188,6 +188,7 @@ app.include_router(portfolio.router(require_code, clean_symbol))
 
 
 app.include_router(results.router(require_code, clean_symbol))
+app.include_router(analysis.router(require_code, clean_symbol))
 
 app.include_router(screener.router(require_code))
 

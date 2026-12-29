@@ -186,6 +186,51 @@ uniquement le nouveau prix. Elle ne modifie ni l’historique ni la dernière
 observation. Les contrôles programmés et les notifications restent indépendants.
 Avant de partager un PNG, masquer les lignes et désactiver le journal si nécessaire.
 
+## Analyse IA multi-rôles
+
+Dans **Recherche → Aperçu**, ouvrir **Analyse IA multi-rôles**. Cette lecture
+authentifiée consulte le cache du serveur et les archives locales. Elle peut
+afficher une analyse déjà enregistrée, même sans clé active. **Relire les sources**
+ne contacte ni Gemini ni les fournisseurs de marché.
+
+- **Technique** reprend les mesures du moteur quantitatif du navigateur. Le
+  serveur vérifie la provenance, la dernière date, la clôture et la longueur
+  de la série en cache. Il ne recalcule pas les indicateurs. Un historique
+  périmé, incomplet ou dont la dernière séance dépasse sept jours est écarté.
+- **Fondamentaux** utilise au maximum deux exercices des archives disponibles
+  ou des comptes annuels FMP ou Alpha Vantage déjà chargés et les ratios FMP
+  collectés depuis moins de 24 heures. Les dates de collecte sont distinctes
+  de celles des exercices. Les comptes archivés peuvent être anciens.
+- **Actualités** s’appuie sur quatre titres au maximum issus de la recherche
+  Google Actualités du symbole en cache sur sept jours. Le dossier indique
+  les éditeurs, dates et liens. Seuls des thèmes issus d’un vocabulaire fermé
+  et les dates entrent dans la génération. Une mention ne prouve pas qu’un
+  événement concerne l’émetteur. Le contenu des articles n’est pas lu.
+- **Contradiction et synthèse** confrontent les éléments disponibles et
+  séparent les observations, les hypothèses et les incertitudes. Les numéros
+  indiquent les sources mises à disposition de chaque rôle. Les commentaires
+  peuvent être erronés et doivent être vérifiés.
+
+**Générer avec Gemini** utilise au plus un appel pour tous les rôles. Le quota
+quotidien est partagé avec les résumés existants. La requête contient uniquement
+des mesures publiques, devises, dates, catégories et thèmes. Aucun texte de
+document, titre brut, nom de portefeuille, position ou alerte n’est transmis.
+La réponse JSON est bornée à 2 048 jetons et 350 caractères par rubrique.
+Le serveur rejette les rubriques manquantes ou inattendues, les chiffres et
+diverses formulations de conseil. Ces filtres ne garantissent pas la justesse
+du texte. Aucun ordre ni contrôle d’alerte n’est associé à cette fonctionnalité.
+
+L’empreinte porte sur les sources, le symbole, la version de méthode et le
+modèle. Une modification des sources entre lecture et génération impose une
+nouvelle lecture. Les résultats valides sont inclus dans les résumés de
+l’export et de la suppression des données personnelles. Il n’y a ni relance
+automatique ni appel par rôle. Les tests utilisent des réponses simulées.
+
+**Option locale étudiée** — Ollama n’est pas activé. Le serveur Render n’a pas
+accès au service local du poste. Une future intégration nécessiterait un
+backend local et la vérification des ressources et du modèle installé.
+Aucun port du poste n’a besoin d’être ouvert pour la version actuelle.
+
 ## Démarrer en local
 
 Utiliser Python 3.12 et Node 24. Depuis la racine du dépôt, ouvrir deux terminaux.
@@ -237,7 +282,7 @@ Sans clé, les fonctions correspondantes restent indisponibles. Ne jamais publie
 | `TWELVEDATA_API_KEY`, `TWELVEDATA_DAILY_LIMIT` | Secours américain, 800 crédits et 8 appels par minute au maximum localement |
 | `FMP_COVERS_WORLD` | Garder false sauf si le contrat couvre les marchés concernés |
 | `SEC_USER_AGENT` | Nom de l’application et adresse de contact pour les comptes SEC |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_LIMIT` | Résumés à la demande, 10 appels par défaut. Choisir un modèle accessible au compte |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_LIMIT` | Résumés et analyses multi-rôles à la demande, 10 appels partagés par défaut. Choisir un modèle compatible avec les [sorties structurées Gemini](https://ai.google.dev/gemini-api/docs/structured-output) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Paire de clés Web Push et contact de type mailto |
 | `CRON_SECRET` | Facultatif pour GitHub OIDC. Pour les autres planificateurs, secret aléatoire distinct du code d’accès, identique sur Render et le planificateur |
 | `SCREENER_EXTRA_SYMBOLS` | Symboles américains supplémentaires séparés par des virgules, par exemple AMD,INTC |

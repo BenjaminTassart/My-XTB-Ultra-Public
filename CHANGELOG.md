@@ -1,10 +1,16 @@
 # Historique de My XTB Ultra
 
+## En développement — Analyse IA multi-rôles
+
+- Dossier par titre avec sources consultables sans IA. Génération facultative en un appel Gemini, avec contrôle du budget, validation des rubriques et réutilisation des analyses enregistrées.
+
 ## 29 décembre 2026 — Juste valeur des actions
 
 - Les comptes annuels proposent trois scénarios fondés sur le bénéfice dilué par action. Les PER du secteur et les hypothèses d’exemple sont distingués. Le prix simulé et la marge de sécurité sont modifiables sans appel aux fournisseurs.
 
-## En développement — Alertes interactives
+## Alertes interactives — déployées le 29 décembre 2026 (heure de Paris)
+
+[PR nº 62](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/62) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52410450335) · [Vérification Render de 1eb79ad](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52410762172) · 445 tests backend et 127 tests frontend réussis localement.
 
 - Affichage des seuils sur les deux graphiques. Création et déplacement dans la vue interactive avec prévisualisation, validation explicite et contrôle de l’état côté serveur.
 

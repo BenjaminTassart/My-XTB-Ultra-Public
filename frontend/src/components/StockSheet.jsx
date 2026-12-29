@@ -6,6 +6,7 @@ import { compact, indicatorValue, money, num, signedPct, trend, quantity } from 
 import Icon from './Icon.jsx'
 import Results from './Results.jsx'
 import PriceChart from './PriceChart.jsx'
+import Analysis from './Analysis.jsx'
 import CurrencyToggle from './CurrencyToggle.jsx'
 import { InfoTip, SegmentedControl, Sheet, Skeleton } from './UI.jsx'
 import { alertCondition } from '../percentageAlert.js'
@@ -16,11 +17,12 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [historyRequested, setHistoryRequested] = useState(null)
+  const [history, setHistory] = useState(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let alive = true
-    setData(null); setError(null)
+    setData(null); setError(null); setHistory(null)
     api.stock(symbol).then((d) => alive && setData(d)).catch((e) => alive && setError(e))
     return () => { alive = false }
   }, [symbol, attempt])
@@ -101,10 +103,11 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
           <div className="empty">
             <button className="btn" onClick={() => setHistoryRequested(symbol)}><Icon name="chart" />Charger le graphique</button>
             <p className="muted">Jusqu’à 100 séances. Un appel Alpha Vantage si nécessaire.</p>
-          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} currency={data.currency}
+          </div> : <PriceChart key={symbol} symbol={symbol} factor={rate} currency={data.currency} onHistory={setHistory}
             shownCurrency={shown} markers={holding?.symbol === symbol ? holding.markers : undefined}
             alerts={holding?.symbol === symbol ? holding.alerts : undefined}
             allowAlerts={canTrack && !(fx.stale && shown !== data.currency)} />}
+        <Analysis symbol={symbol} history={history?.symbol === symbol ? history : null} />
         <Holding symbol={symbol} holding={holding} retry={retryHolding} />
         {canTrack && <div className="quick">
           <button className="btn primary" onClick={() => onStart('alerts', data.currency)}>Créer une alerte</button>

@@ -281,6 +281,49 @@ def saved_summary(data):
             'legacy_prompt': saved.get('prompt_version', 1) < PROMPT_VERSION}
 
 
+def check_gemini():
+    if not config.GEMINI_API_KEY:
+        raise ProviderError('config', 'gemini', 'Gemini non configuré.')
+    if not re.fullmatch(r'gemini-[a-zA-Z0-9.\-]+', config.GEMINI_MODEL):
+        raise ProviderError('config', 'gemini', 'Nom du modèle Gemini invalide.')
+    quota.check('gemini')
+    cooldown = db.cache_get('gemini-cooldown')
+    if cooldown and time.time() < float(cooldown[0]):
+        raise ProviderError('quota', 'gemini', 'Limite Gemini temporaire : réessayer dans quelques minutes.')
+
+
+def gemini_text(prompt, *, sections=None):
+    options = {'temperature': 0.2, 'maxOutputTokens': 2048}
+    if sections:
+        options.update(responseMimeType='application/json', responseSchema={
+            'type': 'OBJECT', 'properties': {key: {'type': 'STRING'} for key in sections}, 'required': sections})
+    if config.GEMINI_MODEL == 'gemini-2.5-flash':
+        options['thinkingConfig'] = {'thinkingBudget': 0}
+    quota.hit('gemini')
+    try:
+        response = runtime.request('gemini', requests.post, 'https://generativelanguage.googleapis.com/v1beta/models/' + config.GEMINI_MODEL + ':generateContent',
+            headers={'x-goog-api-key': config.GEMINI_API_KEY},
+            json={'contents': [{'parts': [{'text': prompt}]}],
+                  'generationConfig': options}, timeout=60)
+    except requests.RequestException as e:
+        raise ProviderError('reseau', 'gemini', 'Gemini ne répond pas. Aucun résumé enregistré.') from e
+    if response.status_code == 429:
+        db.cache_set('gemini-cooldown', str(time.time() + 300))
+        raise ProviderError('quota', 'gemini', 'Quota Gemini atteint (minute, tokens ou journée). Réessayer plus tard ; vérifier les limites dans AI Studio.')
+    if response.status_code in (400, 401, 403, 404):
+        raise ProviderError('config', 'gemini', 'Clé, modèle ou accès Gemini refusé. Vérifier la configuration dans AI Studio.')
+    if response.status_code >= 400:
+        raise ProviderError('reseau', 'gemini', 'Gemini est momentanément indisponible.')
+    try:
+        candidate = response.json()['candidates'][0]
+        text = '\n'.join(p['text'] for p in candidate['content']['parts'] if 'text' in p and not p.get('thought')).strip()
+        if candidate.get('finishReason') != 'STOP' or not text or len(text) > 15000:
+            raise ValueError('incomplete')
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
+        raise ProviderError('reseau', 'gemini', 'Résumé vide, bloqué ou incomplet ; aucun résultat enregistré.') from e
+    return text
+
+
 def generate(symbol, period, refresh=False, archive=False):
     with summary_lock:
         generation = summary_generation
@@ -293,12 +336,7 @@ def generate(symbol, period, refresh=False, archive=False):
         blocker = summary_blocker(data)
         if blocker:
             raise ProviderError(*blocker)
-        if not re.fullmatch(r'gemini-[a-zA-Z0-9.\-]+', config.GEMINI_MODEL):
-            raise ProviderError('config', 'gemini', 'Nom du modèle Gemini invalide.')
-        quota.check('gemini')
-        cooldown = db.cache_get('gemini-cooldown')
-        if cooldown and time.time() < float(cooldown[0]):
-            raise ProviderError('quota', 'gemini', 'Limite Gemini temporaire : réessayer dans quelques minutes.')
+        check_gemini()
         public_rows = [{k: row[k] for k in ('date', 'period', 'currency', 'revenue', 'netIncome', 'eps')}
                        for row in data['rows'][:2]]
         if data.get('archive', {}).get('month_precision'):
@@ -323,28 +361,7 @@ def generate(symbol, period, refresh=False, archive=False):
                 'variation_derniere_vs_precedente_pourcent': comparison,
                 'trimestre_comparable': data['rows'][0].get('yearAgoDate'),
                 'variation_sur_un_an_pourcent': annual if period == 'quarter' else None}, ensure_ascii=False))
-        quota.hit('gemini')
-        try:
-            response = runtime.request('gemini', requests.post, 'https://generativelanguage.googleapis.com/v1beta/models/' + config.GEMINI_MODEL + ':generateContent',
-                headers={'x-goog-api-key': config.GEMINI_API_KEY},
-                json={'contents': [{'parts': [{'text': prompt}]}],
-                      'generationConfig': {'temperature': 0.2, 'maxOutputTokens': 2048, **({'thinkingConfig': {'thinkingBudget': 0}} if config.GEMINI_MODEL == 'gemini-2.5-flash' else {})}}, timeout=60)
-        except requests.RequestException as e:
-            raise ProviderError('reseau', 'gemini', 'Gemini ne répond pas. Aucun résumé enregistré.') from e
-        if response.status_code == 429:
-            db.cache_set('gemini-cooldown', str(time.time() + 300))
-            raise ProviderError('quota', 'gemini', 'Quota Gemini atteint (minute, tokens ou journée). Réessayer plus tard ; vérifier les limites dans AI Studio.')
-        if response.status_code in (400, 401, 403, 404):
-            raise ProviderError('config', 'gemini', 'Clé, modèle ou accès Gemini refusé. Vérifier la configuration dans AI Studio.')
-        if response.status_code >= 400:
-            raise ProviderError('reseau', 'gemini', 'Gemini est momentanément indisponible.')
-        try:
-            candidate = response.json()['candidates'][0]
-            text = '\n'.join(p['text'] for p in candidate['content']['parts'] if 'text' in p and not p.get('thought')).strip()
-            if candidate.get('finishReason') != 'STOP' or not text or len(text) > 15000:
-                raise ValueError('incomplete')
-        except (ValueError, KeyError, IndexError, TypeError) as e:
-            raise ProviderError('reseau', 'gemini', 'Résumé vide, bloqué ou incomplet ; aucun résultat enregistré.') from e
+        text = gemini_text(prompt)
         saved = {'text': text, 'model': config.GEMINI_MODEL, 'generated_at': time.time(),
                  'publication': data['rows'][0]['date'], 'previous': data['rows'][1]['date'],
                  'fingerprint': fingerprint(data), 'prompt_version': PROMPT_VERSION}
