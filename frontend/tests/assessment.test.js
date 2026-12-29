@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assessmentPeriods, performance } from '../src/performance.js'
-import { concentration, historicalRisk, simulateDrop } from '../src/risk.js'
+import { concentration, historicalRisk, simulateDrop } from '../src/risk.ts'
 import { portfolioView } from '../src/dashboard.js'
 
 const near = (a, b) => assert.ok(Number.isFinite(a) && Math.abs(a - b) < 1e-9, a + ' ≠ ' + b)

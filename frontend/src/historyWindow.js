@@ -1,4 +1,4 @@
-import { rsi, sma } from './indicators.js'
+import { rsi, sma } from './indicators.ts'
 
 const periods = [['1M', 1], ['3M', 3], ['6M', 6], ['1A', 12], ['5A', 60]]
 

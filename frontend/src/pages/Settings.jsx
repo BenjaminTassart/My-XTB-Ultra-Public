@@ -114,6 +114,7 @@ export default function Settings({ onLogout, onDataChanged }) {
 
   return <>
     <h1>Paramètres</h1>
+    <a className="btn" href="#demo">Essayer la démo</a>
     <div className="settings stack">
       <Section title="Thème de cet appareil">
         <SegmentedControl label="Thème de cet appareil" value={theme} className="tabs"

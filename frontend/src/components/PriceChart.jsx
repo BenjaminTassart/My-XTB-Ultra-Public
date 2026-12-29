@@ -9,7 +9,7 @@ import Backtest from './Backtest.jsx'
 import ProbabilityCone from './ProbabilityCone.jsx'
 import InteractiveChart from './InteractiveChart.jsx'
 import { path } from '../chartPath.js'
-import { alertState, priceAlerts } from '../chartAlerts.js'
+import { alertState, priceAlerts } from '../chartAlerts.ts'
 
 const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 const W = 360, PH = 160, RH = 64, L = 6, T = 10, B = 22

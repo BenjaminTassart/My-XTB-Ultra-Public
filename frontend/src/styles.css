@@ -696,3 +696,8 @@ dialog.backdrop::backdrop { background: rgb(0 0 0 / 64%); }
   .value-inputs { gap: 6px; }
   .value-meta { font-size: .75rem; }
 }
+
+.demo-page { max-width: 720px; margin: auto; padding: 20px 14px 60px; overflow-wrap: anywhere; }
+.demo-page .card { margin-top: 16px; }
+.demo-page .row[aria-pressed=true] { box-shadow: inset 3px 0 var(--line-2); padding-left: 10px; }
+.demo-page .row { width: 100%; text-align: left; }

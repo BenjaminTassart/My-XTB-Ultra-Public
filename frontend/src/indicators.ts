@@ -1,7 +1,7 @@
 // Indicateurs techniques calcules dans le navigateur : aucun appel d'API supplementaire.
 
-export function sma(values, n) {
-  const out = new Array(values.length).fill(null)
+export function sma(values: number[], n: number) {
+  const out = new Array<number | null>(values.length).fill(null)
   let sum = 0
   for (let i = 0; i < values.length; i++) {
     sum += values[i]
@@ -12,8 +12,8 @@ export function sma(values, n) {
 }
 
 // RSI de Wilder (14 periodes par defaut)
-export function rsi(values, n = 14) {
-  const out = new Array(values.length).fill(null)
+export function rsi(values: number[], n = 14) {
+  const out = new Array<number | null>(values.length).fill(null)
   if (values.length <= n) return out
   let gain = 0
   let loss = 0

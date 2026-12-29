@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { alertState, nativeThreshold, priceAlerts, thresholdRequest } from '../src/chartAlerts.js'
+import { alertState, nativeThreshold, priceAlerts, thresholdRequest } from '../src/chartAlerts.ts'
 
 const alert = { id: 'a', threshold: 100, currency: 'USD', direction: 'above', recurring: true, daily: false }
 const draft = { original: alert, value: '125.25', direction: 'above', recurring: true }

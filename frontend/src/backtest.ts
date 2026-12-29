@@ -1,5 +1,8 @@
-import { validSeries, hasGap } from './quantitative.js'
-import { rsi, sma } from './indicators.js'
+import type { ClosePoint } from './marketTypes.ts'
+type Strategy = keyof typeof strategies
+type Options = { strategy?: Strategy, sessions?: number, capital?: number, fee?: number }
+import { validSeries, hasGap } from './quantitative.ts'
+import { rsi, sma } from './indicators.ts'
 
 export const strategies = {
   trend: { label: 'Tendance · MM50', warmup: 50, enter: 'Cours > MM50', exit: 'Cours ≤ MM50' },
@@ -8,18 +11,18 @@ export const strategies = {
   hold: { label: 'Buy and Hold', warmup: 1, enter: 'Achat initial', exit: 'Conservation jusqu’à la fin' },
 }
 
-function signals(prices, strategy) {
+function signals(prices: number[], strategy: Strategy): (i: number, invested: boolean) => boolean {
   if (strategy === 'hold') return () => true
   if (strategy === 'momentum') return i => prices[i] > prices[i - 21]
   if (strategy === 'trend') {
     const average = sma(prices, 50)
-    return i => prices[i] > average[i] * (1 + 1e-12) // tolérance aux arrondis sur série plate
+    return i => prices[i] > average[i]! * (1 + 1e-12) // tolérance aux arrondis sur série plate
   }
   const values = rsi(prices)
-  return (i, invested) => invested ? values[i] < 70 : values[i] <= 30
+  return (i, invested) => invested ? values[i]! < 70 : values[i]! <= 30
 }
 
-function simulate(points, start, strategy, capital, fee) {
+function simulate(points: ClosePoint[], start: number, strategy: Strategy, capital: number, fee: number) {
   const target = signals(points.map(p => p[4]), strategy)
   const curve = [{ date: points[start - 1][0], value: capital }]
   const trades = [], returns = []
@@ -51,11 +54,11 @@ function simulate(points, start, strategy, capital, fee) {
     if (!Number.isFinite(value) || value <= 0) return null
     peak = Math.max(peak, value)
     drawdown = Math.min(drawdown, value / peak - 1)
-    returns.push(value / curve.at(-1).value - 1)
+    returns.push(value / curve.at(-1)!.value - 1)
     curve.push({ date, value })
   }
-  const final = curve.at(-1).value
-  const days = (Date.parse(curve.at(-1).date) - Date.parse(curve[0].date)) / 86400000
+  const final = curve.at(-1)!.value
+  const days = (Date.parse(curve.at(-1)!.date) - Date.parse(curve[0].date)) / 86400000
   const n = returns.length
   const mean = returns.reduce((a, b) => a + b, 0) / n
   const variance = returns.reduce((sum, r) => sum + (r - mean) ** 2, 0) / (n - 1)
@@ -67,7 +70,7 @@ function simulate(points, start, strategy, capital, fee) {
   return { curve, trades, stats }
 }
 
-export function backtest(points, { strategy = 'trend', sessions, capital = 10000, fee = 0 } = {}) {
+export function backtest(points: unknown, { strategy = 'trend', sessions, capital = 10000, fee = 0 }: Options = {}) {
   if (!validSeries(points)) return { error: 'Dates ou clôtures invalides.' }
   if (!Object.hasOwn(strategies, strategy)) return { error: 'Stratégie inconnue.' }
   if (!Number.isFinite(capital) || !Number.isFinite(fee) || fee < 0 || capital <= fee)

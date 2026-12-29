@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rsi } from '../src/indicators.js'
+import { rsi } from '../src/indicators.ts'
 
 test('RSI neutre après 14 variations nulles', () => {
   const values = rsi(Array(20).fill(10))

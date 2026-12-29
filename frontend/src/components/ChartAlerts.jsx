@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api.js'
-import { alertState, nativeThreshold, priceAlerts, thresholdRequest } from '../chartAlerts.js'
+import { alertState, nativeThreshold, priceAlerts, thresholdRequest } from '../chartAlerts.ts'
 import { alertCondition, alertPrice } from '../percentageAlert.js'
 import { Confirmation } from './UI.jsx'
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { concentration, historicalRisk, MIN_DAYS, simulateDrop } from '../risk.js'
+import { concentration, historicalRisk, MIN_DAYS, simulateDrop } from '../risk.ts'
 import { money, num, pct } from '../format.js'
 import { Section } from './UI.jsx'
 import Logo from './Logo.jsx'

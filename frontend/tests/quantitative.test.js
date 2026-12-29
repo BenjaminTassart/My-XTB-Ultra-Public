@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeQuantitative } from '../src/quantitative.js'
+import { analyzeQuantitative } from '../src/quantitative.ts'
 
 const series = closes => closes.map((c, i) => [
   new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10), c, c, c, c, 100,
