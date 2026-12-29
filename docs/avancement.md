@@ -10,7 +10,7 @@
 | 6. Alertes graphiques | Déplacement confirmé des seuils actifs | #62 |
 | 7. Analyse multi-rôles | Facultative, données publiques en cache | #66 |
 | 8. Discord et ntfy | Canaux facultatifs à configurer | #67 |
-| 9. WebSocket | [Étude](etude-websocket.md) terminée, flux réel suspendu en attendant la confirmation des droits | #68 |
+| 9. WebSocket | [Étude](etude-websocket.md) terminée, flux IEX facultatif sur instance strictement personnelle, à valider avec le compte Paper | #68 |
 | 10. Démonstration | Marché et portefeuille locaux | Cette version |
 | 11. TypeScript | Migration progressive en cours | Cette version |
 
@@ -26,7 +26,7 @@ La démo ne contacte ni API, ni compte de courtage, ni service de notification.
 ## Migration progressive
 
 Utiliser Node 24, npm ci, npm test et npm run build dans frontend. La compilation lance npm run typecheck.
-Les modules TypeScript stricts couvrent les indicateurs, les séries de clôture, le risque, les alertes graphiques, le backtesting et la démonstration.
+Les modules TypeScript stricts couvrent les quatre pages principales, le change, le suivi IEX, les indicateurs, les séries de clôture, le risque, les alertes graphiques, le backtesting et la démonstration.
 Les entrées de séries restent contrôlées à l'exécution. Les fichiers JavaScript et JSX restants ne sont pas vérifiés par tsc.
-Poursuivre avec les flux de devises, les réponses API, les opérations et les écrans du portefeuille.
+Poursuivre avec les réponses API et les composants secondaires des opérations.
 Aucune nouvelle bibliothèque de cache ou d'état n'est nécessaire pour cette tranche.

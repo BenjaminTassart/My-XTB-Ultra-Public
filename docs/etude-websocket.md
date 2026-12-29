@@ -1,5 +1,7 @@
 # Suivi des cours par WebSocket
 
+**Mise à jour** — Un suivi personnel facultatif est disponible sur la fiche des titres américains. Voir les [conditions et le mode d’emploi](../README.md#transactions-alpaca-iex-sur-une-instance-personnelle). Il est désactivé par défaut. Les essais suivants documentent la décision initiale.
+
 ## Décision du 29 décembre 2026
 
 Conserver le cache REST, les vérifications planifiées, le secours Supabase et la valorisation existante. Aucune souscription automatique, aucune clé supplémentaire et aucun trafic fournisseur lié à cette étude. La fiche du titre continue d’afficher la source et la date disponibles. Une date de séance ou un cours récent ne prouve pas une diffusion en temps réel.

@@ -46,3 +46,7 @@ def production():
     return bool(STATIC_DIR or _env("RENDER").lower() == "true")
 
 SCREENER_EXTRA_SYMBOLS = _env("SCREENER_EXTRA_SYMBOLS")
+
+APCA_API_KEY_ID = _env("APCA_API_KEY_ID")
+APCA_API_SECRET_KEY = _env("APCA_API_SECRET_KEY")
+ALPACA_PERSONAL_ONLY = _env("ALPACA_PERSONAL_ONLY").lower() == "true"
