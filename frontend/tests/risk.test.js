@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { concentration, historicalRisk } from '../src/risk.ts'
-import { performance } from '../src/performance.js'
+import { performance } from '../src/performance.ts'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, String(a) + ' ≠ ' + b)
 const date = i => new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10)

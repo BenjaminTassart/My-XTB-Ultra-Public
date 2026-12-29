@@ -104,7 +104,7 @@ def history(symbol):
     if (not isinstance(meta, dict) or meta.get('symbol') != symbol or meta.get('currency') != 'USD'
             or meta.get('interval') != '1day' or not isinstance(values, list)):
         raise ProviderError('reseau', 'twelvedata', 'Historique Twelve Data invalide pour ce symbole.')
-    points = {}
+    points = []
     for row in values:
         if not isinstance(row, dict):
             continue
@@ -114,12 +114,5 @@ def history(symbol):
             continue
         if not start <= day <= today:
             continue
-        o, h, l, c = [num(row.get(k)) for k in ('open', 'high', 'low', 'close')]
-        if any(v is None or v <= 0 for v in (o, h, l, c)) or not l <= min(o, c) <= max(o, c) <= h:
-            continue
-        volume = num(row.get('volume'))
-        points[day.isoformat()] = [day.isoformat(), o, h, l, c,
-                                  volume if volume is not None and volume >= 0 else None]
-    if not points:
-        raise ProviderError('reseau', 'twelvedata', 'Aucun point historique valide fourni par Twelve Data.')
-    return [points[day] for day in sorted(points)]
+        points.append([day.isoformat(), *(row.get(k) for k in ('open', 'high', 'low', 'close', 'volume'))])
+    return validation.history(points, 'twelvedata')

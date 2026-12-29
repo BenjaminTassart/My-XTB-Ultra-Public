@@ -19,7 +19,8 @@ def number(value):
 
 def day(value):
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
+        return parsed if parsed.isoformat() == value else None
     except (TypeError, ValueError):
         return None
 
@@ -73,6 +74,10 @@ def check_quote(data, symbol):
             continue
         if value < 0 or (value == 0 and key != 'volume'):
             data[key] = None
+    if data['changePercent'] is not None and data['changePercent'] <= -100:
+        data['changePercent'] = None
+    if data['change'] is not None and data['change'] >= price:
+        data['change'] = None
     for prefix in ('day', 'year'):
         low, high = prefix + 'Low', prefix + 'High'
         if data[low] and data[high] and data[low] > data[high]:
@@ -81,6 +86,8 @@ def check_quote(data, symbol):
 
 
 def check_fx(data, frm, to):
+    if not isinstance(data, dict):
+        raise ProviderError('reseau', 'fx', 'Réponse de change invalide.')
     rate = number(data.get('rate'))
     d = day(data.get('date'))
     if (rate is None or rate <= 0 or not d or d > today()
@@ -98,6 +105,8 @@ def fx_expired(data):
 
 
 def history(points, provider):
+    if not isinstance(points, (list, tuple)):
+        raise ProviderError('reseau', provider, 'Historique invalide.')
     valid = {}
     for row in points:
         if not isinstance(row, (tuple, list)) or len(row) != 6:
@@ -107,7 +116,13 @@ def history(points, provider):
         if (not d or d > today() or None in (o, h, l, c)
                 or not 0 < l <= min(o, c) <= max(o, c) <= h):
             continue
-        valid[d] = [d.isoformat(), o, h, l, c, volume if volume is not None and volume >= 0 else None]
+        point = [d.isoformat(), o, h, l, c, volume if volume is not None and volume >= 0 else None]
+        if d in valid:
+            if valid[d][:5] != point[:5]:
+                raise ProviderError('reseau', provider, 'Cours contradictoires pour une même séance.')
+            if valid[d][5] != point[5]:
+                point[5] = None
+        valid[d] = point
     if not valid:
         raise ProviderError('reseau', provider, 'Aucune séance valide dans cet historique.')
     return [valid[d] for d in sorted(valid)]

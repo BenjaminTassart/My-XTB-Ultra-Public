@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dividendForecast } from '../src/dividendForecast.js'
+import { dividendForecast } from '../src/dividendForecast.ts'
 
 const today = '2026-12-23'
 const paid = (day, price = 12, fees = 2) => ({ kind: 'DIVIDEND', day, price, fees })

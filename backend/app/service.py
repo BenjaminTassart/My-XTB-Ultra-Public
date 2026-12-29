@@ -12,23 +12,40 @@ TTL_HISTORY = 12 * 3600
 TTL_FX = 6 * 3600
 
 
+_SOURCES = {'fmp', 'alphavantage', 'twelvedata'}
+
+
+def _acceptable(check):
+    """Un cache invalide ne doit pas servir de secours en cas de panne."""
+    def accept(data):
+        try:
+            check(data)
+        except ProviderError:
+            return False
+        return True
+    return accept
+
+
 def get_quote(symbol):
-    def fetch():
-        data, _ = market.load(symbol, "quote")
+    def checked(data):
+        data = validation.check_quote(data, symbol)
+        if not isinstance(data.get('source'), str) or data['source'] not in _SOURCES:
+            raise ProviderError('reseau', None, 'Source de cotation inconnue.')
         expected = providers.guess_currency(symbol)
-        if quota.screening():
-            if not providers.suffix(symbol):
-                expected = 'USD'
-            if validation.freshness(data.get('market_time')) == 'unknown':
-                # Préserver le cours daté précédent, y compris pour un chargement groupé.
-                raise ProviderError('stale_quote', data['source'], 'Date du cours invérifiable.')
+        if quota.screening() and not providers.suffix(symbol):
+            expected = 'USD'
         if expected and data.get('currency') not in (None, expected):
             raise ProviderError('reseau', data['source'], 'Devise de cotation incohérente.')
-        data['fetched_at'] = time.time()
         return data
 
-    data, stale = cached(f"quote:{symbol}", TTL_QUOTE, fetch, accept=lambda q: isinstance(q, dict) and q.get('symbol') == symbol)
-    q = validation.check_quote(data, symbol)
+    def fetch():
+        data, _ = market.load(symbol, "quote")
+        data = checked(data)
+        if quota.screening() and validation.freshness(data.get('market_time')) == 'unknown':
+            raise ProviderError('stale_quote', data['source'], 'Date du cours invérifiable.')
+        return {**data, 'fetched_at': time.time()}
+
+    q, stale = cached(f"quote:{symbol}", TTL_QUOTE, fetch, accept=_acceptable(checked))
     return q, stale or validation.freshness(q.get('market_time')) in ('unknown', 'old')
 
 
@@ -63,22 +80,27 @@ def get_history(symbol, *, closed_after=None, expected=None):
     source = market.primary(symbol)
     key = f"history:{symbol}" if source.name == "fmp" else f"history:{source.name}:{symbol}"
 
+    def checked(data):
+        # Ancien format du cache FMP.
+        if isinstance(data, list):
+            data = {'points': data, 'source': 'fmp'}
+        if (not isinstance(data, dict) or data.get('symbol', symbol) != symbol
+                or not isinstance(data.get('source'), str) or data['source'] not in _SOURCES):
+            raise ProviderError('reseau', None, 'Historique incompatible.')
+        return {'points': validation.history(data.get('points'), data['source']), 'source': data['source']}
+
     def fetch():
         points, provider = market.load(symbol, "history")
-        return {"points": points, "source": provider}
+        return checked({"points": points, "source": provider})
 
-    def covers_end(data):
-        points = data if isinstance(data, list) else data.get('points') if isinstance(data, dict) else None
-        return bool(points and isinstance(points, list) and isinstance(points[-1], list)
-                    and points[-1] and isinstance(points[-1][0], str) and points[-1][0] >= expected)
+    def check_cache(data):
+        result = checked(data)
+        if expected and result['points'][-1][0] < expected:
+            raise ProviderError('reseau', result['source'], 'Dernière séance manquante.')
 
-    data, stale = cached(key, TTL_HISTORY, fetch, accept=covers_end if expected else None,
+    data, stale = cached(key, TTL_HISTORY, fetch, accept=_acceptable(check_cache),
                          fetched_after=closed_after)
-    # Les caches déjà enregistrés avant le secours contiennent directement la liste FMP.
-    if isinstance(data, list):
-        data = {'points': data, 'source': 'fmp'}
-    points = validation.history(data['points'], data['source'])
-    return {"symbol": symbol, **data, "points": points, "stale": stale}
+    return {"symbol": symbol, **checked(data), "stale": stale}
 
 
 def historical_fx(frm, to, day):
@@ -93,15 +115,19 @@ def historical_fx(frm, to, day):
 
     key = f'fx:history:{frm}:{to}:{day.isoformat()}'
     ttl = TTL_FX if day == validation.today() else 30 * 86400
-    data, stale = cached(key, ttl, lambda: checked(providers.fx_rate(frm, to, day)))
+    data, stale = cached(key, ttl, lambda: checked(providers.fx_rate(frm, to, day)), accept=_acceptable(checked))
     return {**checked(data), 'stale': stale}
 
 
 def get_fx(frm, to):
     if frm == to:
         return {"from": frm, "to": to, "rate": 1.0, "date": None}
-    data, stale = cached(f"fx:{frm}:{to}", TTL_FX, lambda: providers.fx_rate(frm, to))
-    data = validation.check_fx(data, frm, to)
+    def checked(data):
+        return validation.check_fx(data, frm, to)
+
+    data, stale = cached(f"fx:{frm}:{to}", TTL_FX, lambda: checked(providers.fx_rate(frm, to)),
+                         accept=_acceptable(checked))
+    data = checked(data)
     return {**data, 'stale': stale or validation.fx_expired(data)}
 
 

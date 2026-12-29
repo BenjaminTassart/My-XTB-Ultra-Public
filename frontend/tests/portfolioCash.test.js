@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { portfolioView, portfolioNames, missingBalances } from '../src/dashboard.js'
-import { performance } from '../src/performance.js'
-import { assignCash, cashUnits, remainingText } from '../src/cash.js'
+import { portfolioView, portfolioNames, missingBalances } from '../src/dashboard.ts'
+import { performance } from '../src/performance.ts'
+import { assignCash, cashUnits, remainingText } from '../src/cash.ts'
 
 const day = '2025-01-03'
 const lot = { portfolio_name: 'PEA', currency: 'EUR', purchase_date: day, value: 500 }

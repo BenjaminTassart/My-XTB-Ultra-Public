@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allocation, dividends, timeline } from '../src/dashboard.js'
+import { allocation, dividends, timeline } from '../src/dashboard.ts'
 
 test('répartition par titre hors lots clôturés, sans poids sur un total partiel', () => {
   const data = { total: 100, complete: true, items: [

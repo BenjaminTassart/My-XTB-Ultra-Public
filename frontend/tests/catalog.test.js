@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { search, resolve, relativePrices, combineListings, filterListings, groupArchives } from '../src/catalog.js'
+import { search, resolve, relativePrices, combineListings, filterListings, groupArchives } from '../src/catalog.ts'
 
 const items = [
   { symbol: 'OR.PA', name: 'L’Oréal', kind: 'Action', place: 'Paris' },

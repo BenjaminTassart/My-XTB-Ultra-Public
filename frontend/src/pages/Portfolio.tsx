@@ -1,26 +1,19 @@
-import type { QuoteMetadata } from '../components/QuoteInfo.tsx'
+import type { Checks } from '../components/AlertChecks.tsx'
+import type { Lot, Holdings } from '../marketTypes.ts'
 import type { Kind, Intent } from '../navigation.ts'
 
-type Lot = QuoteMetadata & {
-  id: number, symbol: string, name?: string, currency: string, quantity: number,
-  initial_quantity: number, entry_price: number, purchase_date?: string, value: number | null,
-  unrealized: number | null, gain_pct: number | null, error?: string, movements?: unknown[],
-  fx_date?: string, fx_stale?: boolean
-}
+
 type Alert = {
-  id: number, symbol: string, currency: string, recurring: boolean, daily: boolean,
+  direction: string, threshold: number,
+  id: string, symbol: string, currency: string, recurring: boolean, daily: boolean,
   triggered_at: number | null, daily_change: number | null, price: number | null
 }
-type Trigger = Pick<Alert, 'id' | 'symbol' | 'currency' | 'daily' | 'daily_change'> & {
+type Trigger = Pick<Alert, 'id' | 'symbol' | 'currency' | 'daily' | 'daily_change' | 'direction' | 'threshold'> & {
   market_time: string, triggered_at: number, price: number
 }
-type Holdings = {
-  items: Lot[], currency: string, complete: boolean, stale: boolean, today?: string,
-  cash: { portfolio_name?: string, kind: string, currency: string }[],
-  total: number | null, subtotal?: number, cash_total: number | null, net_value: number | null, cash_stale: boolean
-}
-type AlertList = { items: Alert[], adaptive: boolean, checks: unknown }
-type Form = { kind: Kind, id?: number, symbol: string, currency: string }
+
+type AlertList = { items: Alert[], adaptive: boolean, checks: Checks }
+type Form = import('../components/TradeForm.tsx').TradeInput
 type Draft = Lot | Alert | { symbol: string, currency: string, basis: number, percent: string, direction: string }
 type Panel = { destination?: string } & (
   | { type: 'edit', form: Form }
@@ -29,31 +22,31 @@ type Panel = { destination?: string } & (
 )
 type Work = () => Promise<void>
 type Prompt = { title: string, detail: React.ReactNode, label?: string, danger?: boolean, work: Work }
-type Assign = (id: number, name: string) => void
+type Assign = (id: string, name: string) => void
 type Change = (name: string) => void
 type Callback = () => void
 
-import { alertCondition, alertPrice } from '../percentageAlert.js'
-import DividendForecast from '../components/DividendForecast.jsx'
-import XtbImport from '../components/XtbImport.jsx'
-import { Exchange } from '../components/Performance.jsx'
-import Cash from '../components/Cash.jsx'
-import { Allocation, Calendar } from '../components/Overview.jsx'
-import { Ledger, Valuations, ImportPurchases } from '../components/Ledger.jsx'
+import { alertCondition, alertPrice } from '../percentageAlert.ts'
+import DividendForecast from '../components/DividendForecast.tsx'
+import XtbImport from '../components/XtbImport.tsx'
+import { Exchange } from '../components/Performance.tsx'
+import Cash from '../components/Cash.tsx'
+import { Allocation, Calendar } from '../components/Overview.tsx'
+import { Ledger, Valuations, ImportPurchases } from '../components/Ledger.tsx'
 import QuoteInfo from '../components/QuoteInfo.tsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api.js'
+import { api } from '../api.ts'
 import { useDisplayCurrency } from '../currency.ts'
 import CurrencyToggle from '../components/CurrencyToggle.tsx'
-import Icon from '../components/Icon.jsx'
-import Logo from '../components/Logo.jsx'
+import Icon from '../components/Icon.tsx'
+import Logo from '../components/Logo.tsx'
 import { Confirmation, Section, SegmentedControl, Sheet, InfoTip, Empty, Skeleton, ListRow } from '../components/UI.tsx'
-import { money, quantity, signedPct, trend } from '../format.js'
+import { money, quantity, signedPct, trend } from '../format.ts'
 
-import TradeForm, { empty } from '../components/TradeForm.jsx'
+import TradeForm, { empty } from '../components/TradeForm.tsx'
 
-import AlertChecks from '../components/AlertChecks.jsx'
-import { accountOf, missingBalances, portfolioNames, portfolioView } from '../dashboard.js'
+import AlertChecks from '../components/AlertChecks.tsx'
+import { accountOf, missingBalances, portfolioNames, portfolioView } from '../dashboard.ts'
 
 function Destination({ names, value, onChange, disabled }: { names: string[], value: string, onChange: Change, disabled: boolean }) {
   const [creating, setCreating] = useState(false)
@@ -98,7 +91,7 @@ function LotPortfolio({ lot, busy, onAssign }: { lot: Lot, busy: boolean, onAssi
   </details>
 }
 
-function TriggerHistory({ id }: { id: number }) {
+function TriggerHistory({ id }: { id: string }) {
   const [rows, setRows] = useState<Trigger[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -118,7 +111,7 @@ function TriggerHistory({ id }: { id: number }) {
     {rows?.length === 0 && <p>Aucun déclenchement enregistré depuis la mise en place de l’historique.</p>}
     {rows?.map(row => <p key={row.id}>
       <strong>{row.symbol} {alertCondition(row)}</strong>
-      {row.daily && <><br />Variation observée {alertPrice(row.daily_change, '%')}</>}
+      {row.daily && row.daily_change != null && <><br />Variation observée {alertPrice(row.daily_change, '%')}</>}
       <br />Cours observé {alertPrice(row.price, row.currency)}
       <br /><small>Déclenchée le {new Date(row.triggered_at * 1000).toLocaleString('fr-FR')}</small>
       <br /><small className="muted">Cotation du {row.market_time.length === 10
@@ -195,7 +188,7 @@ function Positions({ data, onOpen, onAdd, onImport, onCash }: { data: Holdings, 
   </>
 }
 
-function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemove }: { alerts: Alert[], adaptive: boolean, checks: unknown, busy: boolean, onCheck: Callback, onAdd: Callback, onEdit: (a: Alert) => void, onRemove: (a: Alert) => void }) {
+function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemove }: { alerts: Alert[], adaptive: boolean, checks: Checks, busy: boolean, onCheck: Callback, onAdd: Callback, onEdit: (a: Alert) => void, onRemove: (a: Alert) => void }) {
   return <>
     <AlertChecks checks={checks} active={alerts.some(a => a.triggered_at == null || a.recurring)} />
     <div className="head-row">
@@ -299,7 +292,7 @@ export default function Portfolio({ intent }: { intent: Intent }) {
     setBusy(true); setError(''); setMessage('')
     try { await work() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  function assign(id: number, name: string) {
+  function assign(id: string, name: string) {
     const work = async () => {
       const result = await api.request('/positions/' + id + '/portfolio', { method: 'PUT', body: { name } })
       setFilter(result.portfolio_name)
@@ -405,7 +398,7 @@ export default function Portfolio({ intent }: { intent: Intent }) {
         setMessage(conversion || 'Enregistrement effectué.')
         reload()
       }} />}
-      {panel.type === 'cash' && <Cash {...props} data={data} destination={target} names={names}
+      {panel.type === 'cash' && data && <Cash {...props} data={data} destination={target} names={names}
         onSaved={() => { setFilter(target); reload() }} />}
       {panel.type === 'csv' && <ImportPurchases {...props} destination={target} reload={afterImport} notify={setMessage} />}
       {panel.type === 'xtb' && <XtbImport {...props} destination={target} reload={afterImport} notify={setMessage} />}

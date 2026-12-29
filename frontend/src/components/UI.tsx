@@ -3,15 +3,15 @@ type Frame = { title?: Content, actions?: Content, className?: string, children:
 type Row = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
   title: Content, icon?: Content, subtitle?: Content, end?: Content
 }
-type SwitchProps = {
-  label: string, options: [string, Content][], value: string, onChange: (value: string) => void,
+type SwitchProps<T extends number | string> = {
+  label: string, options: [T, Content][], value: T, onChange: (value: T) => void,
   className?: string, disabled?: boolean
 }
 type Dialog = Frame & { label?: string, descriptionId?: string, onClose: () => void, busy?: boolean }
 
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import Icon from './Icon.jsx'
+import Icon from './Icon.tsx'
 
 export function Section({ title, actions, className = '', children, plain = false }: Frame & { plain?: boolean }) {
   return <section className={plain ? className : 'card pad ' + className}>
@@ -32,7 +32,7 @@ export function ListRow({ icon, title, subtitle, children, end, ...button }: Row
   </button>
 }
 
-export function SegmentedControl({ label, options, value, onChange, className = '', disabled = false }: SwitchProps) {
+export function SegmentedControl<T extends number | string>({ label, options, value, onChange, className = '', disabled = false }: SwitchProps<T>) {
   return <div className={'seg ' + className} role="group" aria-label={label}>
     {options.map(([id, name]) => <button key={id} type="button" disabled={disabled}
       aria-pressed={id === value} onClick={() => onChange(id)}>{name}</button>)}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { coverage, previousDay } from '../src/reconstruction.js'
-import { performance } from '../src/performance.js'
+import { coverage, previousDay } from '../src/reconstruction.ts'
+import { performance } from '../src/performance.ts'
 
 const data = { items: [], currency: 'EUR', cash: [{ kind: 'OPEN', currency: 'EUR', day: '2024-02-28' }] }
 const rows = [

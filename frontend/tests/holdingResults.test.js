@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdingResults } from '../src/holdingResults.js'
-import { portfolioView } from '../src/dashboard.js'
+import { holdingResults } from '../src/holdingResults.ts'
+import { portfolioView } from '../src/dashboard.ts'
 
 const lot = { portfolio_name: 'PEA', symbol: 'AAA', currency: 'EUR', quantity: 3, value: 250,
   unrealized: 7, realized: 3, dividends: 2 }

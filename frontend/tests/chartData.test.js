@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { candleData, groupEvents, lineData, zoomRange } from '../src/chartData.js'
-import { dailyIndicators, priceWindow } from '../src/historyWindow.js'
+import { candleData, groupEvents, lineData, zoomRange } from '../src/chartData.ts'
+import { dailyIndicators, priceWindow } from '../src/historyWindow.ts'
 
 const points = [
   ['2026-01-05', 9, 12, 8, 10, 0],

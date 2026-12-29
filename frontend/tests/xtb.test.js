@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { preview } from '../src/xtb.js'
+import { preview } from '../src/xtb.ts'
 
 const cols = ['Position', 'Symbol', 'Type', 'Volume', 'Open time', 'Open price', 'Commission', 'Close time', 'Close price']
 const row = [127, 'TTE.FR', 'Buy', '1,5', new Date('2025-01-02T23:10:00Z'), '55,125', -1, '04.02.2025 09:00', 60]

@@ -975,7 +975,7 @@ def interactions(browser):
         levels = [12345678.89, 13456789.12] if len(calls) == 1 else [0.000012, 0.000016]
         points = [[f"2026-01-0{i}", value, value, value, value, 100]
                   for i, value in enumerate(levels, 1)]
-        route.fulfill(json={"source": "fmp", "points": points})
+        route.fulfill(json={"symbol": "RUI.PA", "source": "fmp", "points": points})
 
     page.route("**/api/history/RUI.PA", history)
     page.route("**/api/stock/RUI.PA", lambda r: r.fulfill(json={
@@ -1936,7 +1936,7 @@ def benchmark(browser, width):
                                                       currency="EUR", verified=True) for d in (first, last)]})
         if path.startswith("/api/history/"):
             calls.append(path)
-            return route.fulfill(json={"symbol": "CW8.PA", "source": "test", "points": [
+            return route.fulfill(json={"symbol": "CW8.PA", "source": "fmp", "points": [
                 [first, 50, 50, 50, 50, 1], [last, 55, 55, 55, 55, 1]]})
         return route.fulfill(json={"items": []})
 

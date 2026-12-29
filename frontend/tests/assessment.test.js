@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assessmentPeriods, performance } from '../src/performance.js'
+import { assessmentPeriods, performance } from '../src/performance.ts'
 import { concentration, historicalRisk, simulateDrop } from '../src/risk.ts'
-import { portfolioView } from '../src/dashboard.js'
+import { portfolioView } from '../src/dashboard.ts'
 
 const near = (a, b) => assert.ok(Number.isFinite(a) && Math.abs(a - b) < 1e-9, a + ' ≠ ' + b)
 const day = i => new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10)

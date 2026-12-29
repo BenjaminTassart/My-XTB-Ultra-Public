@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { money } from '../format.js'
+import { useEffect, useState } from 'react'
+import { money } from '../format.ts'
 
 const messages = {
   waiting: 'En attente d’une transaction récente sur IEX.',

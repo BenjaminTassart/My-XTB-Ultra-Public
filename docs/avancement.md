@@ -12,7 +12,7 @@
 | 8. Discord et ntfy | Canaux facultatifs à configurer | #67 |
 | 9. WebSocket | [Étude](etude-websocket.md) terminée, flux IEX facultatif sur instance strictement personnelle, à valider avec le compte Paper | #68 |
 | 10. Démonstration | Marché et portefeuille locaux | Cette version |
-| 11. TypeScript | Migration progressive en cours | Cette version |
+| 11. TypeScript | Migration de frontend/src terminée | Cette version |
 
 ## Essayer la démo
 
@@ -23,10 +23,8 @@ Le classement simplifié mesure la variation sur 21 séances. Les cinq scénario
 L'analyse, le cône et le backtesting réutilisent les moteurs de l'application. Quitter la démo réinitialise les essais et revient à l'application avec contrôle de session.
 La démo ne contacte ni API, ni compte de courtage, ni service de notification.
 
-## Migration progressive
+## TypeScript et qualité des données
 
-Utiliser Node 24, npm ci, npm test et npm run build dans frontend. La compilation lance npm run typecheck.
-Les modules TypeScript stricts couvrent les quatre pages principales, le change, le suivi IEX, les indicateurs, les séries de clôture, le risque, les alertes graphiques, le backtesting et la démonstration.
-Les entrées de séries restent contrôlées à l'exécution. Les fichiers JavaScript et JSX restants ne sont pas vérifiés par tsc.
-Poursuivre avec les réponses API et les composants secondaires des opérations.
-Aucune nouvelle bibliothèque de cache ou d'état n'est nécessaire pour cette tranche.
+Tout le code applicatif de frontend/src est en TypeScript strict. Les tests Node, les outils de construction et le service worker statique restent en JavaScript. Avec Node 24, exécuter `npm ci`, `npm test` et `npm run build` dans frontend. La compilation inclut `npm run typecheck`.
+
+Voir [l’audit de fiabilité financière](audit-fiabilite-financiere.md) pour les corrections, les tests et les rapprochements à effectuer.

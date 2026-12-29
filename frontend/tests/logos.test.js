@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { companyLogo } from '../src/logos.js'
+import { companyLogo } from '../src/logos.ts'
 
 const base = 'https://images.financialmodelingprep.com/symbol/'
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { coverage, probabilityCone, HORIZONS } from '../src/probabilityCone.js'
+import { coverage, probabilityCone, HORIZONS } from '../src/probabilityCone.ts'
 
 function history(n, close = i => i % 2 ? 101 : 100) {
   return Array.from({ length: n }, (_, i) =>

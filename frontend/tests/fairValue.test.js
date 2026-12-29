@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fairValue, initialAssumptions } from '../src/fairValue.js'
+import { fairValue, initialAssumptions } from '../src/fairValue.ts'
 
 const row = { period: 'FY', currency: 'EUR', eps: 5, netIncome: 5000 }
 const quote = { currency: 'EUR', price: 80, expires: 130 }

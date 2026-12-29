@@ -12,14 +12,14 @@ type Diagnostics = Health & {
   runtime?: { cache: Record<string, number>, providers: Record<string, { calls: number, mean_ms: number, errors: number }> }
 }
 
-import React, { useEffect, useState } from 'react'
-import NotificationSettings from '../components/NotificationSettings.jsx'
-import Channels from '../components/Channels.jsx'
-import DataSettings from '../components/DataSettings.jsx'
-import SearchSettings from '../components/SearchSettings.jsx'
+import { useEffect, useState } from 'react'
+import NotificationSettings from '../components/NotificationSettings.tsx'
+import Channels from '../components/Channels.tsx'
+import DataSettings from '../components/DataSettings.tsx'
+import SearchSettings from '../components/SearchSettings.tsx'
 import { InfoTip, Section, SegmentedControl, Skeleton } from '../components/UI.tsx'
-import { getTheme, setTheme } from '../theme.js'
-import { api } from '../api.js'
+import { getTheme, setTheme } from '../theme.ts'
+import { api } from '../api.ts'
 
 const taskNames = {
   alerts: 'Vérification des alertes',

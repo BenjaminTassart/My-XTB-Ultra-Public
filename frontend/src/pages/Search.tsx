@@ -1,12 +1,9 @@
+import type { ComparisonRow, SearchBudget } from '../contracts.ts'
 import type { OpenStock } from '../navigation.ts'
 
-type Listing = {
-  symbol: string, name: string, place: string, kind: string, isin?: string,
-  catalog_sector?: string, sector?: string, has_archive?: boolean, annual_archive?: boolean,
-  annual_rating?: { total: number | null, coverage: number, year: number }
-}
+import type { Listing } from '../catalog.ts'
 type Sector = { id: string, label: string }
-type Snapshot = {
+type Snapshot = SearchBudget & {
   items: Listing[], sectors: Sector[], error?: string, details?: Record<string, Partial<Listing>>,
   session?: { open: boolean, closes_at: number, opens_at: number }
 }
@@ -14,15 +11,15 @@ type Criteria = typeof defaults
 type Mode = 'all' | 'rated' | 'partial'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api.js'
-import Logo from '../components/Logo.jsx'
-import Results from '../components/Results.jsx'
-import Comparison from '../components/Comparison.jsx'
-import Ranking from '../components/Ranking.jsx'
-import { combineListings, filterListings, groupArchives, resolve, search } from '../catalog.js'
+import { api } from '../api.ts'
+import Logo from '../components/Logo.tsx'
+import Results from '../components/Results.tsx'
+import Comparison from '../components/Comparison.tsx'
+import Ranking from '../components/Ranking.tsx'
+import { combineListings, filterListings, groupArchives, resolve, search } from '../catalog.ts'
 import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.tsx'
-import Icon from '../components/Icon.jsx'
-import MarketPanel, { MarketValue, MarketDetails } from '../components/MarketPanel.jsx'
+import Icon from '../components/Icon.tsx'
+import MarketPanel, { MarketValue, MarketDetails } from '../components/MarketPanel.tsx'
 
 const PAGE_SIZE = 20
 const formatCount = new Intl.NumberFormat('fr-FR').format
@@ -197,7 +194,7 @@ export default function Search({ onOpen, sheetOpen }: { onOpen: OpenStock, sheet
   const [archive, showArchive] = useState<Listing | null>(null)
   const [comparing, setComparing] = useState(false)
   const [selection, select] = useState<string[]>([])
-  const [rows, setRows] = useState<{symbol: string, error?: string}[]>([])
+  const [rows, setRows] = useState<ComparisonRow[]>([])
   const [busy, setBusy] = useState(false)
   const [revision, retry] = useState(0)
   const [page, setPage] = useState(0)

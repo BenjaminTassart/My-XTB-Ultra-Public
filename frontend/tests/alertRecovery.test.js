@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { onAlertRecovery, recoveryKey } from '../src/alertRecovery.js'
+import { onAlertRecovery, recoveryKey } from '../src/alertRecovery.ts'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
