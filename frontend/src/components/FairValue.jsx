@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { fairValue, initialAssumptions } from '../fairValue.js'
 import { money, num, quantity, signedPct } from '../format.js'
-import { InfoTip } from './UI.jsx'
+import { InfoTip } from './UI.tsx'
 
 const names = ['Prudent', 'Central', 'Optimiste']
 const sources = { fmp: 'FMP', alphavantage: 'Alpha Vantage', twelvedata: 'Twelve Data' }

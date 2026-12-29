@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { InfoTip, Section, Skeleton } from './UI.jsx'
+import { InfoTip, Section, Skeleton } from './UI.tsx'
 
 function MarketHours({ session }) {
   const isOpen = session.open

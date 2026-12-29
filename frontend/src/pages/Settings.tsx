@@ -1,9 +1,23 @@
+type Task = {
+  status: string, at: number, overdue?: boolean, day?: string, trigger?: string,
+  counts?: Record<string, number>
+}
+type Health = { tasks?: Record<string, Task>, automated_tasks?: Record<string, Task> }
+type Provider = {
+  provider: string, name: string, exhausted: boolean, used: number, limit: number,
+  reset_at: string, provider_blocked: boolean, retry_at?: number, last_refusal?: string, last_refusal_at: number
+}
+type Diagnostics = Health & {
+  providers: Provider[],
+  runtime?: { cache: Record<string, number>, providers: Record<string, { calls: number, mean_ms: number, errors: number }> }
+}
+
 import React, { useEffect, useState } from 'react'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import Channels from '../components/Channels.jsx'
 import DataSettings from '../components/DataSettings.jsx'
 import SearchSettings from '../components/SearchSettings.jsx'
-import { InfoTip, Section, SegmentedControl, Skeleton } from '../components/UI.jsx'
+import { InfoTip, Section, SegmentedControl, Skeleton } from '../components/UI.tsx'
 import { getTheme, setTheme } from '../theme.js'
 import { api } from '../api.js'
 
@@ -12,14 +26,14 @@ const taskNames = {
   screener: 'Actualisation de la recherche',
   valuation: 'Valorisation quotidienne',
 }
-const states = { closed: 'Marché fermé, aucun appel de recherche', deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
-const localTime = seconds => new Date(seconds * 1000).toLocaleString('fr-FR')
+const states: Record<string, string> = { closed: 'Marché fermé, aucun appel de recherche', deferred: 'Reporté au prochain budget UTC', ok: 'Terminé', warning: 'Terminé avec avertissements', error: 'Échec' }
+const localTime = (seconds: number) => new Date(seconds * 1000).toLocaleString('fr-FR')
 
-function lastRun(task) {
+function lastRun(task?: Task) {
   return task ? (states[task.status] || 'État inconnu') + ' · ' + localTime(task.at) : 'Aucune exécution enregistrée'
 }
 
-function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
+function Tasks({ tasks = {}, automated_tasks: automated = {} }: Health) {
   return <Section plain title="Santé des traitements">
     {Object.entries(taskNames).map(([id, name]) => {
       const auto = automated[id]
@@ -34,7 +48,7 @@ function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
           <p className="muted">Aucun relevé créé. Il n’y avait ni position ni solde à enregistrer lors du dernier passage.</p>}
         {id === 'valuation' && counts?.updated === 0 && auto.status === 'warning' &&
           <p className="warning">Aucun relevé global complet. Vérifie les cours et les taux de change. Les relevés individuels disponibles restent consultables.</p>}
-        {id === 'valuation' && counts?.updated > 0 &&
+        {id === 'valuation' && counts && counts.updated > 0 &&
           <p className="muted">{counts.updated === 1 ? 'Relevé global enregistré dans une devise.' : 'Relevés globaux enregistrés en EUR et en USD.'}</p>}
         {counts?.attempted != null && <p className="muted">
           {counts.updated} titre(s) actualisé(s) sur {counts.attempted} · {counts.denied} refus · {counts.calls} appel(s) FMP
@@ -46,7 +60,7 @@ function Tasks({ tasks = {}, automated_tasks: automated = {} }) {
   </Section>
 }
 
-function Quotas({ providers }) {
+function Quotas({ providers }: { providers: Provider[] }) {
   return <Section plain title="Quotas du jour" actions={<InfoTip title="Comment lire les compteurs ?">
     <p>Ces compteurs sont tenus par l’application. Le solde chez le fournisseur peut différer.</p>
     <p>Un ancien refus a pu être compté comme une limite atteinte. La remise à zéro locale ne garantit pas la reprise des appels.</p>
@@ -71,7 +85,7 @@ function Quotas({ providers }) {
 
 function AdvancedSettings() {
   const [revision, update] = useState(0)
-  const [data, setData] = useState(null)
+  const [data, setData] = useState<Diagnostics | null>(null)
   const [error, setError] = useState('')
   const refresh = () => update(v => v + 1)
   useEffect(() => {
@@ -101,7 +115,7 @@ function AdvancedSettings() {
   </div>
 }
 
-export default function Settings({ onLogout, onDataChanged }) {
+export default function Settings({ onLogout, onDataChanged }: { onLogout: () => void, onDataChanged: () => void }) {
   const [theme, chooseTheme] = useState(getTheme)
   const [notificationVersion, setNotificationVersion] = useState(0)
   const [advancedLoaded, setAdvancedLoaded] = useState(false)
@@ -109,7 +123,7 @@ export default function Settings({ onLogout, onDataChanged }) {
 
   async function logout() {
     try { await api.logout(); onLogout() }
-    catch (e) { setError(e.message) }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }
 
   return <>
@@ -118,7 +132,7 @@ export default function Settings({ onLogout, onDataChanged }) {
       <Section title="Thème de cet appareil">
         <SegmentedControl label="Thème de cet appareil" value={theme} className="tabs"
           options={[['dark', 'Sombre'], ['light', 'Clair'], ['system', 'Système']]}
-          onChange={value => { chooseTheme(value); setTheme(value) }} />
+          onChange={(value: string) => { chooseTheme(value); setTheme(value) }} />
       </Section>
       <NotificationSettings key={notificationVersion} />
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />

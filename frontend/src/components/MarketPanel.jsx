@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { api } from '../api.js'
 import { compact, money, num, pct, signedPct, trend } from '../format.js'
-import QuoteInfo from './QuoteInfo.jsx'
+import QuoteInfo from './QuoteInfo.tsx'
 import Icon from './Icon.jsx'
 
 const indicators = {

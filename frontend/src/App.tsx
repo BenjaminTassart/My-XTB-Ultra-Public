@@ -1,18 +1,19 @@
+import type { Tab, Intent, Kind } from './navigation.ts'
 import React, { useCallback, useEffect, useState } from 'react'
 import { api } from './api.js'
 import Nav from './components/Nav.jsx'
 import { onAlertRecovery } from './alertRecovery.js'
 import LoginGate from './components/LoginGate.jsx'
-import { Skeleton } from './components/UI.jsx'
+import { Skeleton } from './components/UI.tsx'
 import StockSheet from './components/StockSheet.jsx'
-import Home from './pages/Home.jsx'
-import Search from './pages/Search.jsx'
-import Portfolio from './pages/Portfolio.jsx'
-import Settings from './pages/Settings.jsx'
+import Home from './pages/Home.tsx'
+import Search from './pages/Search.tsx'
+import Portfolio from './pages/Portfolio.tsx'
+import Settings from './pages/Settings.tsx'
 
-function currentTab() {
+function currentTab(): Tab {
   const tab = new URLSearchParams(location.search).get('tab')
-  return ['portfolio', 'search', 'settings'].includes(tab) ? tab : 'home'
+  return tab === 'portfolio' || tab === 'search' || tab === 'settings' ? tab : 'home'
 }
 
 function Connecting() {
@@ -36,8 +37,8 @@ function Connecting() {
 export default function App() {
   const [auth, setAuth] = useState('checking') // checking | needcode | ok | down
   const [tab, setTab] = useState(currentTab)
-  const [intent, setIntent] = useState(null)
-  function openSheet(value) {
+  const [intent, setIntent] = useState<Intent>(null)
+  function openSheet(value: string) {
     // Une entrée transitoire permet de fermer la fiche sans quitter la liste.
     if (!history.state?.stockSheet) history.pushState({ stockSheet: true }, '')
     setSymbol(value)
@@ -46,7 +47,7 @@ export default function App() {
     if (history.state?.stockSheet) history.back()
     else setSymbol(null)
   }
-  function go(next, target = null) {
+  function go(next: Tab, target: Intent = null) {
     if (next !== tab) {
       const url = new URL(location.href)
       url.searchParams.delete('view')
@@ -65,12 +66,12 @@ export default function App() {
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
-  const [symbol, setSymbol] = useState(null)
+  const [symbol, setSymbol] = useState<string | null>(null)
   const [favVersion, setFavVersion] = useState(0)
-  const [quotaMsg, setQuotaMsg] = useState(null)
+  const [quotaMsg, setQuotaMsg] = useState<string | null>(null)
   const [loginError, setLoginError] = useState('')
 
-  const check = useCallback((code) => {
+  const check = useCallback((code?: string) => {
     setAuth('checking')
     const attempt = code ? api.login(code) : api.check()
     attempt
@@ -87,7 +88,7 @@ export default function App() {
   useEffect(() => { check() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const onQuota = (e) => setQuotaMsg(e.detail)
+    const onQuota = (e: Event) => { if (e instanceof CustomEvent && typeof e.detail === 'string') setQuotaMsg(e.detail) }
     const onUnauth = () => { setSymbol(null); setIntent(null); setAuth('needcode') }
     window.addEventListener('xtb-quota', onQuota)
     window.addEventListener('xtb-unauthorized', onUnauth)
@@ -132,7 +133,7 @@ export default function App() {
         {tab === 'portfolio' && <Portfolio intent={intent} />}
         {tab === 'settings' && <Settings onDataChanged={refreshFavs} onLogout={() => { setSymbol(null); setIntent(null); setLoginError(''); setAuth('needcode') }} />}
       </main>
-      {symbol && <StockSheet symbol={symbol} onStart={(kind, currency) => go('portfolio', { symbol, kind, currency })} onClose={closeSheet} onFavoritesChanged={refreshFavs} />}
+      {symbol && <StockSheet symbol={symbol} onStart={(kind: Kind, currency: string) => go('portfolio', { symbol, kind, currency })} onClose={closeSheet} onFavoritesChanged={refreshFavs} />}
     </div>
   )
 }

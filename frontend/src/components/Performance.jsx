@@ -3,7 +3,7 @@ import Benchmark from './Benchmark.jsx'
 import { api } from '../api.js'
 import React, { useEffect, useState } from 'react'
 import { money, pct } from '../format.js'
-import { Skeleton } from './UI.jsx'
+import { Skeleton } from './UI.tsx'
 import { attribution, performance } from '../performance.js'
 
 async function historical(from, to, day) {

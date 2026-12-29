@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { money, compactMoney, signedPct, trend, num } from '../format.js'
-import { useRate } from '../currency.js'
-import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
+import { useRate } from '../currency.ts'
+import { InfoTip, SegmentedControl, Skeleton } from './UI.tsx'
 
 import StatementChart from './StatementChart.jsx'
 import Fundamentals from './Fundamentals.jsx'

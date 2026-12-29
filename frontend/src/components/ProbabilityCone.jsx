@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { coverage, HORIZONS, probabilityCone, QUANTILES } from '../probabilityCone.js'
 import { num, pct } from '../format.js'
-import { SegmentedControl } from './UI.jsx'
+import { SegmentedControl } from './UI.tsx'
 
 function price(v) {
   if (v < 0.0001 || v >= 1e8) return v.toExponential(3).replace('.', ',')

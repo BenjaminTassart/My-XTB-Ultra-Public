@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { coverage, previousDay } from '../reconstruction.js'
 import { missingBalances } from '../dashboard.js'
-import { SegmentedControl } from './UI.jsx'
+import { SegmentedControl } from './UI.tsx'
 
 const date = d => d.split('-').reverse().join('/')
 const causes = { cours: 'clôture absente', change: 'taux de change absent', devise: 'devise incohérente', montant: 'valeur invalide' }

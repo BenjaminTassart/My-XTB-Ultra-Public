@@ -1,7 +1,7 @@
 import { orderKey } from '../dashboard.js'
 import React, { useState } from 'react'
 import { api } from '../api.js'
-import { InfoTip, Section, Sheet } from './UI.jsx'
+import { InfoTip, Section, Sheet } from './UI.tsx'
 
 const options = {
   favorites: ['Les favoris', 'Les favoris seront supprimés sur tous tes appareils.'],

@@ -1,5 +1,5 @@
 import { purchasesHeader, previewPurchases } from '../purchases.js'
-import { InfoTip, Skeleton } from './UI.jsx'
+import { InfoTip, Skeleton } from './UI.tsx'
 import { Performance } from './Performance.jsx'
 import Reconstruction from './Reconstruction.jsx'
 import Assessment from './Assessment.jsx'

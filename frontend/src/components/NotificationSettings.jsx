@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import NotificationTest from './NotificationTest.jsx'
-import { InfoTip, Section, Skeleton } from './UI.jsx'
+import { InfoTip, Section, Skeleton } from './UI.tsx'
 
 export default function NotificationSettings() {
   const [config, setConfig] = useState(null)

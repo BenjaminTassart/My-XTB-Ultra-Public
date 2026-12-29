@@ -1,16 +1,26 @@
-import { Empty, Section, ListRow, Skeleton } from '../components/UI.jsx'
+import type { QuoteMetadata } from '../components/QuoteInfo.tsx'
+import type { OpenStock, Navigate } from '../navigation.ts'
+
+type Favorite = QuoteMetadata & {
+  symbol: string, currency: string, name: string, price: number | null,
+  change: number | null, changePercent: number | null, error?: { message: string }
+}
+type News = { link: string, title: string, source: string, ts: number }
+type Alert = { id: number, symbol: string, triggered_at: number | null }
+
+import { Empty, Section, ListRow, Skeleton } from '../components/UI.tsx'
 import { alertCondition } from '../percentageAlert.js'
 import { Balance } from '../components/Overview.jsx'
 import { orderKey } from '../dashboard.js'
-import QuoteInfo from '../components/QuoteInfo.jsx'
+import QuoteInfo from '../components/QuoteInfo.tsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import Logo from '../components/Logo.jsx'
 import { money, signedPct, timeAgo, trend } from '../format.js'
-import { useRate, useDisplayCurrency } from '../currency.js'
-import CurrencyToggle from '../components/CurrencyToggle.jsx'
+import { useRate, useDisplayCurrency } from '../currency.ts'
+import CurrencyToggle from '../components/CurrencyToggle.tsx'
 
-function FavRow({ f, onOpen }) {
+function FavRow({ f, onOpen }: { f: Favorite, onOpen: OpenStock }) {
   const fx = useRate(f.currency)
   const { rate, currency } = fx
   return <ListRow onClick={() => onOpen(f.symbol)} icon={<Logo symbol={f.symbol} />}
@@ -23,8 +33,8 @@ function FavRow({ f, onOpen }) {
   </ListRow>
 }
 
-function Panel({ path, children }) {
-  const [items, setItems] = useState(null)
+function Panel<T>({ path, children }: { path: string, children: (items: T[], refresh: () => void) => React.ReactNode }) {
+  const [items, setItems] = useState<T[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -47,13 +57,13 @@ function Panel({ path, children }) {
 }
 
 
-function Favorites({ items, onOpen, search }) {
+function Favorites({ items, onOpen, search }: { items: Favorite[], onOpen: OpenStock, search: () => void }) {
   const [editing, edit] = useState(false)
   const [failed, fail] = useState(false)
-  const [order, setOrder] = useState(() => {
+  const [order, setOrder] = useState<string[]>(() => {
     try {
-      const value = JSON.parse(localStorage.getItem(orderKey))
-      if (Array.isArray(value)) return value
+      const value = JSON.parse(localStorage.getItem(orderKey) ?? '[]')
+      if (Array.isArray(value) && value.every(v => typeof v === "string")) return value
     } catch { /* ordre initial du serveur */ }
     return []
   })
@@ -63,9 +73,9 @@ function Favorites({ items, onOpen, search }) {
       try { localStorage.setItem(orderKey, JSON.stringify(kept)) } catch { fail(true) }
     }
   }, [items, order])
-  const rank = f => order.includes(f.symbol) ? order.indexOf(f.symbol) : order.length
+  const rank = (f: Favorite) => order.includes(f.symbol) ? order.indexOf(f.symbol) : order.length
   const sorted = [...items].sort((a, b) => rank(a) - rank(b))
-  function move(i, delta) {
+  function move(i: number, delta: number) {
     const next = sorted.map(f => f.symbol)
     next.splice(i + delta, 0, next.splice(i, 1)[0])
     setOrder(next)
@@ -88,7 +98,7 @@ function Favorites({ items, onOpen, search }) {
   </>
 }
 
-export default function Home({ version, onOpen, go }) {
+export default function Home({ version, onOpen, go }: { version: number, onOpen: OpenStock, go: Navigate }) {
   const [currency] = useDisplayCurrency()
   return <>
     <header className="head-row">
@@ -98,11 +108,11 @@ export default function Home({ version, onOpen, go }) {
     </header>
     <div className="dashboard">
       <Section className="hero" title="Valorisation" actions={<button className="link" onClick={() => go('portfolio')}>Portefeuille</button>}>
-        <Panel key={currency} path={'/valuations?currency=' + currency}>{items =>
+        <Panel<{day: string, value: number, net_value: number | null}> key={currency} path={'/valuations?currency=' + currency}>{items =>
           <Balance items={items} currency={currency} onStart={() => go('portfolio', 'activity')} />}</Panel>
       </Section>
       <Section title="Alertes de prix" actions={<button className="link" onClick={() => go('portfolio', 'alerts')}>Gérer</button>}>
-        <Panel path="/alerts">{items => items.length ? <>
+        <Panel<Alert> path="/alerts">{items => items.length ? <>
           <div className="counts">
             <div><strong>{items.filter(a => !a.triggered_at).length}</strong>En attente</div>
             <div><strong>{items.filter(a => a.triggered_at).length}</strong>Déclenchées</div>
@@ -116,10 +126,10 @@ export default function Home({ version, onOpen, go }) {
         </Empty>}</Panel>
       </Section>
       <Section className="watch">
-        <Panel key={version} path="/favorites">{items => <Favorites items={items} onOpen={onOpen} search={() => go('search')} />}</Panel>
+        <Panel<Favorite> key={version} path="/favorites">{items => <Favorites items={items} onOpen={onOpen} search={() => go('search')} />}</Panel>
       </Section>
       <Section className="news" title="Actualités">
-        <Panel path="/news">{(items, refresh) => items.length ? items.map(n =>
+        <Panel<News> path="/news">{(items, refresh) => items.length ? items.map(n =>
           <a key={n.link} href={n.link} target="_blank" rel="noopener noreferrer">
             <div className="news-title">{n.title}</div>
             <div className="news-meta">{[n.source, timeAgo(n.ts)].filter(Boolean).join(' · ')}</div>

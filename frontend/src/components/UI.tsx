@@ -1,15 +1,26 @@
+type Content = React.ReactNode
+type Frame = { title?: Content, actions?: Content, className?: string, children: Content }
+type Row = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
+  title: Content, icon?: Content, subtitle?: Content, end?: Content
+}
+type SwitchProps = {
+  label: string, options: [string, Content][], value: string, onChange: (value: string) => void,
+  className?: string, disabled?: boolean
+}
+type Dialog = Frame & { label?: string, descriptionId?: string, onClose: () => void, busy?: boolean }
+
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon.jsx'
 
-export function Section({ title, actions, className = '', children, plain = false }) {
+export function Section({ title, actions, className = '', children, plain = false }: Frame & { plain?: boolean }) {
   return <section className={plain ? className : 'card pad ' + className}>
     {title && <div className="head-row"><h2>{title}</h2>{actions}</div>}
     {children}
   </section>
 }
 
-export function ListRow({ icon, title, subtitle, children, end, ...button }) {
+export function ListRow({ icon, title, subtitle, children, end, ...button }: Row) {
   return <button type="button" className="row" {...button}>
     {icon}
     <span className="row-main">
@@ -21,23 +32,24 @@ export function ListRow({ icon, title, subtitle, children, end, ...button }) {
   </button>
 }
 
-export function SegmentedControl({ label, options, value, onChange, className = '', disabled }) {
+export function SegmentedControl({ label, options, value, onChange, className = '', disabled = false }: SwitchProps) {
   return <div className={'seg ' + className} role="group" aria-label={label}>
     {options.map(([id, name]) => <button key={id} type="button" disabled={disabled}
       aria-pressed={id === value} onClick={() => onChange(id)}>{name}</button>)}
   </div>
 }
 
-export function Sheet({ title, label, descriptionId, children, onClose, actions, className = '', busy = false }) {
-  const ref = useRef(null)
+export function Sheet({ title, label, descriptionId, children, onClose, actions, className = '', busy = false }: Dialog) {
+  const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useLayoutEffect(() => {
     const node = ref.current
+    if (!node) return
     const previous = document.activeElement
     node.showModal()
     return () => {
       node.close()
-      if (previous?.isConnected) previous.focus({ preventScroll: true })
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
     }
   }, [])
   return createPortal(<dialog className="backdrop" ref={ref} aria-label={label} aria-labelledby={label ? undefined : id}
@@ -55,7 +67,7 @@ export function Sheet({ title, label, descriptionId, children, onClose, actions,
   </dialog>, document.body)
 }
 
-export function Confirmation({ title, detail, label = 'Supprimer', danger = false, onCancel, onConfirm }) {
+export function Confirmation({ title, detail, label = 'Supprimer', danger = false, onCancel, onConfirm }: { title: Content, detail: Content, label?: string, danger?: boolean, onCancel: () => void, onConfirm: () => void }) {
   const descriptionId = useId()
   return <Sheet title={title} descriptionId={descriptionId} className="confirmation" onClose={onCancel}>
     <div id={descriptionId}>{detail}</div>
@@ -66,7 +78,7 @@ export function Confirmation({ title, detail, label = 'Supprimer', danger = fals
   </Sheet>
 }
 
-export function InfoTip({ title, children }) {
+export function InfoTip({ title, children }: { title: string, children: Content }) {
   const [open, setOpen] = useState(false)
   return <>
     <button className="info" type="button" aria-label={title} aria-haspopup="dialog" onClick={() => setOpen(true)}>
@@ -83,7 +95,7 @@ export function Skeleton({ label = 'Chargement…' }) {
   </div>
 }
 
-export function Empty({ children, action, onClick }) {
+export function Empty({ children, action, onClick }: { children: Content, action?: string, onClick?: () => void }) {
   return <div className="empty">
     <p>{children}</p>
     {action && <button type="button" className="btn" onClick={onClick}>{action}</button>}

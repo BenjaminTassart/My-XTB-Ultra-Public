@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { relativePrices } from '../catalog.js'
 import { signedPct, num } from '../format.js'
-import { Skeleton } from './UI.jsx'
+import { Skeleton } from './UI.tsx'
 
 const colors = ['#368bdf', '#a18da0', '#9d71e7', '#708fa0']
 const dashes = ['none', '8 3', '3 3', '12 3 3 3']

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { preview } from '../xtb.js'
 import { money, quantity } from '../format.js'
-import { Skeleton } from './UI.jsx'
+import { Skeleton } from './UI.tsx'
 
 export default function XtbImport({ destination, busy, action, ask, reload, notify }) {
   const [account, setAccount] = useState('EUR')

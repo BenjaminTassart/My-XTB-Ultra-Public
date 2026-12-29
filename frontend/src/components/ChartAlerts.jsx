@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../api.js'
 import { alertState, nativeThreshold, priceAlerts, thresholdRequest } from '../chartAlerts.ts'
 import { alertCondition, alertPrice } from '../percentageAlert.js'
-import { Confirmation } from './UI.jsx'
+import { Confirmation } from './UI.tsx'
 
 const styles = {
   armed: ['Active', 'warn', 2],

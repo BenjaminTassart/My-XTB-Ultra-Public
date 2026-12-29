@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { holdingResults } from '../holdingResults.js'
 import { money, trend } from '../format.js'
-import { InfoTip, Section, SegmentedControl } from './UI.jsx'
+import { InfoTip, Section, SegmentedControl } from './UI.tsx'
 import Logo from './Logo.jsx'
 
 function Breakdown({ values, currency }) {

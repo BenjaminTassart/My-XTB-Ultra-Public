@@ -1,4 +1,4 @@
-import { Empty, InfoTip } from './UI.jsx'
+import { Empty, InfoTip } from './UI.tsx'
 import { Concentration } from './Risk.jsx'
 import Logo from './Logo.jsx'
 import React, { useId, useState } from 'react'

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react'
 import { analyzeQuantitative } from '../quantitative.ts'
 import { num, pct, trend } from '../format.js'
-import { InfoTip } from './UI.jsx'
+import { InfoTip } from './UI.tsx'
 
 const signed = value => value == null ? '—' : (value > 0 ? '+' : '') + pct(value)
 const sources = { demo: 'Simulation', fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }

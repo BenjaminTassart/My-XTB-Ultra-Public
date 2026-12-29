@@ -1,8 +1,13 @@
+export type QuoteMetadata = {
+  market_time?: string | null, freshness?: string, quote_stale?: boolean, stale?: boolean, quote_source?: string
+}
+type Props = { data: QuoteMetadata, fx?: { rate: number, note?: string, stale?: boolean }, compact?: boolean }
+
 import React, { useEffect, useState } from 'react'
 
-const sources = { fmp: 'FMP', alphavantage: 'Alpha Vantage', twelvedata: 'Twelve Data' }
+const sources: Record<string, string> = { fmp: 'FMP', alphavantage: 'Alpha Vantage', twelvedata: 'Twelve Data' }
 
-export default function QuoteInfo({ data, fx, compact = false }) {
+export default function QuoteInfo({ data, fx, compact = false }: Props) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const refresh = () => setNow(Date.now())
@@ -26,7 +31,7 @@ export default function QuoteInfo({ data, fx, compact = false }) {
   </>
   const date = !stamp ? 'Date inconnue' : daily ? 'Séance du ' + stamp : new Date(stamp).toLocaleString('fr-FR')
   return <small className={stale ? 'warning' : 'muted'} style={{ display: 'block' }}>
-    {sources[data.quote_source] || 'Source inconnue'} · {date}
+    {sources[data.quote_source ?? ''] || 'Source inconnue'} · {date}
     {stale && ' · Cours à actualiser'}
     {fx?.note && <span className={fx.stale ? 'warning' : 'muted'} style={{ display: 'block' }}>{fx.note}</span>}
   </small>

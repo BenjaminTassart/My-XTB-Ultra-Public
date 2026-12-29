@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { compact, money, pct } from '../format.js'
-import { InfoTip, SegmentedControl } from './UI.jsx'
+import { InfoTip, SegmentedControl } from './UI.tsx'
 import FundamentalRating from './FundamentalRating.jsx'
 import FairValue from './FairValue.jsx'
 

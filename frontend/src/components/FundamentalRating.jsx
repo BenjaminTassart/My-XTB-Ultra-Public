@@ -1,6 +1,6 @@
 import React from 'react'
 import { pct } from '../format.js'
-import { InfoTip } from './UI.jsx'
+import { InfoTip } from './UI.tsx'
 
 const criteria = [
   ['netMargin', 'Rentabilité', 'Marge nette',
