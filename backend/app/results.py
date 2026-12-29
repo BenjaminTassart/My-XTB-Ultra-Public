@@ -12,7 +12,7 @@ import requests
 
 from . import runtime
 from fastapi import APIRouter, Depends
-from . import annual_reports, annual_updates, catalog, config, db, providers, quota
+from . import annual_reports, annual_updates, catalog, config, db, fair_value, fundamentals, providers, quota
 from .cache import cached, key_lock
 from .errors import ProviderError
 
@@ -145,11 +145,14 @@ def archived_report(symbol, *, fallback=False):
     if not catalog.ITEMS.get(symbol, {}).get('has_archive'):
         raise ProviderError('inconnu', 'archive', 'Aucun compte annuel archivé pour ce titre.')
     state, updated = annual_updates.read()
-    filing = updated.get(symbol, annual_reports.FILINGS[symbol])
+    filings = annual_reports.FILINGS | updated
+    filing = filings[symbol]
     source = annual_reports.SOURCES.get(symbol)
     return dict(symbol=symbol, period='annual', rows=with_growth(filing.rows(), 'annual'),
                 earnings=[], consensus_stale=False, consensus_warning=None,
                 alternative_period=None, stale=False, warnings=[], source=filing.source,
+                fundamentals=fundamentals.compare(symbol, filings),
+                valuation=fair_value.assumptions(symbol, filings),
                 archive={'url': filing.url, 'note': filing.note, 'filed': filing.filed,
                          'income_basis': filing.income_basis,
                          'month_precision': filing.provider == 'sec', 'fallback': fallback,

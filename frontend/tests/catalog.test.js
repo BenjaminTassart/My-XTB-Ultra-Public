@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { search, resolve, relativePrices, combineListings, filterListings } from '../src/catalog.js'
+import { search, resolve, relativePrices, combineListings, filterListings, groupArchives } from '../src/catalog.js'
 
 const items = [
   { symbol: 'OR.PA', name: 'L’Oréal', kind: 'Action', place: 'Paris' },
@@ -136,4 +136,20 @@ test('les archives peuvent être filtrées sans cours, ou cumulées avec les fil
   assert.deepEqual(codes({ fresh: true }), ['ORCL'])
   assert.deepEqual(codes({ preset: 'margin' }), ['OR.PA'])
   assert.deepEqual(codes({ price: 'dated' }), [])
+})
+
+test('les notes complètes sont triées sans confondre un zéro, une note partielle et une absence de données', () => {
+  const reports = [
+    { symbol: 'Y', annual_rating: { total: null, coverage: 3 } },
+    { symbol: 'B', annual_rating: { total: 0, coverage: 4 } },
+    { symbol: 'C', annual_rating: { total: 91, coverage: 4 } },
+    { symbol: 'A', annual_rating: { total: 91, coverage: 4 } },
+    { symbol: 'D', annual_rating: { total: null, coverage: 0 } },
+    { symbol: 'X' },
+  ]
+  const groups = groupArchives(reports)
+  const order = mode => groups[mode].map(r => r.symbol)
+  assert.deepEqual(order('rated'), ['A', 'C', 'B'])
+  assert.deepEqual(order('partial'), ['Y', 'D'])
+  assert.deepEqual(order('all'), ['Y', 'B', 'C', 'A', 'D', 'X'])
 })

@@ -98,3 +98,11 @@ export function filterListings(rows, { sector, region = 'all', preset = 'all', f
     return !fresh || (current && !row.refresh_error)
   })
 }
+
+// Classer uniquement les notes complètes. Le zéro est un rang valide.
+export function groupArchives(reports) {
+  const rated = reports.filter(item => Number.isFinite(item.annual_rating?.total))
+  rated.sort((a, b) => b.annual_rating.total - a.annual_rating.total || byName.compare(a.symbol, b.symbol))
+  const partial = reports.filter(item => item.annual_rating && item.annual_rating.total == null)
+  return { all: reports, rated, partial }
+}

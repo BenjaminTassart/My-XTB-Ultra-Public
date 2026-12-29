@@ -759,16 +759,24 @@ def market_search(browser, width):
     page.close()
 
 
-def accounts_without_quote(browser):
-    page = app_page(browser, viewport={"width": 320, "height": 640}, has_touch=True, service_workers="block")
+def accounts_without_quote(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
-    reads = []
+    reads, errors = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.clock.install(time=1798556400)
+    page.clock.pause_at(1798556405)
 
     def fixture(route):
         path = urlparse(route.request.url).path
         reads.append(path)
         if path == "/api/auth/check":
             return route.fulfill(json={"ok": True})
+        if path == "/api/screener":
+            return route.fulfill(json=dict(items=[], sectors=[], details={
+                "TEST.PA": dict(annual_rating=dict(year="2025", total=60, coverage=4)),
+                "DEMO": dict(annual_rating=dict(year="2025", total=None, coverage=2)),
+            }))
         if path == "/api/catalog":
             return route.fulfill(json={"items": [dict(symbol="TEST.PA", name="Exemple", kind="Action",
                                   place="Paris", annual_archive=True),
@@ -780,7 +788,28 @@ def accounts_without_quote(browser):
         if path in ("/api/results/TEST.PA", "/api/results/DEMO"):
             assert parse_qs(urlparse(route.request.url).query) == {"period": ["annual"], "archive": ["true"]}
             sec = path.endswith("/DEMO")
-            return route.fulfill(json=dict(source="Rapport annuel", earnings=[],
+            parts = dict(netMargin=dict(score=80, count=10, beaten=7, tied=2, lower=False),
+                         revenueGrowth=dict(score=100, count=5, beaten=5, tied=0, lower=False),
+                         liabilitiesRate=dict(score=0, count=5, beaten=0, tied=0, lower=True),
+                         operatingRate=dict(score=60, count=5, beaten=3, tied=0, lower=False))
+            if sec:
+                parts.update(liabilitiesRate=dict(score=None, count=5, reason="missing", lower=True),
+                             operatingRate=dict(score=None, count=4, reason="sample", lower=False))
+            rating = dict(version="F1", minimum=5, coverage=2 if sec else 4,
+                          total=None if sec else 60, parts=parts)
+            valuation = dict(blocked="receipt") if sec else dict(
+                quote=dict(currency="USD", price=12, market_time="2026-12-29", source="fmp", expires=1798556460),
+                asOf=1798556400, minimum=5, peers=[], multiples=None)
+            return route.fulfill(json=dict(source="Rapport annuel", earnings=[], valuation=valuation,
+                fundamentals=dict(sector="Technologie", minPeers=3, links={}, counts={"roe": 4},
+                    medians={"roe": .1825, "netMargin": .12}, rating=rating,
+                    periods=[dict(date="2025-12-31", ratios={"roe": .21, "netMargin": .15,
+                                  "revenueGrowth": 1, "operatingRate": .25, "liabilitiesRate": None if sec else .81},
+                                  amounts={"assets": 80000000, "operating": 5000000, "investing": -2000000,
+                                           "financing": -1000000, "freeCash": 4000000}),
+                             dict(date="2024-12-31", ratios={}, amounts={"assets": 73000000, "operating": 0})],
+                    peers=[dict(symbol="PEER", name="Société comparable au nom long", date="2025-09",
+                                ratios={"roe": -.0525, "netMargin": .1})]),
                 archive=dict(url="https://example.org/report.zip", note="", month_precision=sec,
                              provider="sec" if sec else "amf", automatic=True, checked="2026-07-14",
                              filed="2026-02-13" if sec else "2026-03-26"), rows=[
@@ -791,7 +820,14 @@ def accounts_without_quote(browser):
     page.route("**/api/**", fixture)
     page.goto(f"http://127.0.0.1:{server.server_port}/?tab=search")
     page.locator("summary").filter(has_text="Comptes annuels").click()
-    trigger = page.get_by_role("button", name="Exemple TEST.PA", exact=True)
+    menu = page.locator(".report-menu")
+    order = menu.get_by_label("Notes fondamentales")
+    order.select_option("partial")
+    assert menu.locator(".chip").count() == 1 and "2/4 critères" in menu.inner_text()
+    order.select_option("rated")
+    assert menu.locator(".chip").count() == 1 and "60/100" in menu.inner_text()
+    assert menu.evaluate("el => el.scrollWidth <= el.clientWidth")
+    trigger = menu.get_by_role("button", name="Exemple TEST.PA")
     trigger.click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Mesure affichée").select_option("margin")
@@ -802,6 +838,60 @@ def accounts_without_quote(browser):
     assert "Dernier contrôle le 14/07/2026" in dialog.inner_text()
     assert "31/12/2025" in dialog.inner_text()
     assert not dialog.get_by_text("Trimestres", exact=True).count()
+    panel = dialog.get_by_role("region", name="Analyse fondamentale")
+    assert "18,25 %" in panel.inner_text() and "4 sociétés" in panel.inner_text()
+    rating = panel.get_by_role("region", name="Note fondamentale")
+    assert "60" in rating.locator(".rating-ring").inner_text() and rating.get_by_text("0/100", exact=True).is_visible()
+    rating.locator("summary").filter(has_text="Rentabilité").click()
+    assert "15,00 %" in rating.inner_text() and "12,00 %" in rating.inner_text()
+    assert "7 ont un ratio plus faible" in rating.inner_text() and "2 sociétés sont à égalité" in rating.inner_text()
+    rating.locator("summary").filter(has_text="Endettement").click()
+    assert "plus faible améliore la note" in rating.inner_text()
+    assert rating.evaluate("el => el.scrollWidth <= el.clientWidth")
+    rating.get_by_role("button", name="Calcul de la note fondamentale").click()
+    page.get_by_role("heading", name="Rang dans le secteur").wait_for()
+    page.keyboard.press("Escape")
+    value = panel.get_by_role("region", name="Juste valeur")
+    central = value.locator(".value-list > div").nth(1)
+    assert "PER d’exemple" in value.inner_text() and "Cours · 12,00" in value.inner_text()
+    assert "15,00" in central.inner_text() and "Marge +20,00 %" in central.inner_text()
+    value.get_by_role("button", name="Calcul de la juste valeur").click()
+    page.get_by_role("heading", name="Choix des PER").wait_for()
+    page.keyboard.press("Escape")
+    value.locator("summary").press("Enter")
+    value.get_by_label("PER central").fill("25")
+    value.get_by_text("Saisis trois PER", exact=False).wait_for()
+    assert not central.count()
+    value.get_by_label("PER central").fill("16,5")
+    value.get_by_label("Marge de sécurité (%)").fill("10")
+    value.get_by_label("Prix simulé (USD)").fill("13,2")
+    assert "PER personnalisés" in value.inner_text() and "Prix simulé · 13,20" in value.inner_text()
+    assert "Seuil · 14,85" in central.inner_text() and "Marge +20,00 %" in central.inner_text()
+    assert value.evaluate("el => el.scrollWidth <= el.clientWidth")
+    value.get_by_role("button", name="Réinitialiser les hypothèses").click()
+    assert "Cours · 12,00" in value.inner_text()
+    page.clock.fast_forward(60000)
+    value.get_by_text("Aucun cours récent", exact=False).wait_for()
+    assert "Marge" not in central.inner_text() and not value.locator(".value-scale b").count()
+    assert "Seuil · 12,00" in central.inner_text()
+    value.get_by_label("Prix simulé (USD)").fill("18")
+    assert "Marge -20,00 %" in central.inner_text()
+    panel.get_by_label("Comparer avec").select_option("PEER")
+    assert "12,00 %" in rating.inner_text() and "60" in rating.locator(".rating-ring").inner_text()
+    assert "-5,25 %" in panel.inner_text() and "09/2025" in panel.inner_text()
+    for tab in ("Bilan", "Flux", "Secteur"):
+        panel.get_by_role("button", name=tab, exact=True).click()
+        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth")
+        if tab == "Bilan":
+            assert "Total de l’actif" in panel.inner_text() and "Emprunts nets" in panel.inner_text()
+        if tab == "Flux":
+            assert "Flux disponible simplifié" in panel.inner_text()
+            assert panel.locator(".flow-scale").count() == 4
+    assert "-5,25 %" in panel.inner_text()
+    panel.get_by_role("button", name="Calcul des ratios et des flux").click()
+    page.get_by_role("heading", name="Rentabilité", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    assert reads.count("/api/results/TEST.PA") == 1
     assert dialog.locator(".sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
     assert not any(path.startswith(("/api/stock/", "/api/fx", "/api/history/")) for path in reads)
     page.keyboard.press("Escape")
@@ -814,8 +904,14 @@ def accounts_without_quote(browser):
     dialog.get_by_text("Dépôt SEC du 13/02/2026", exact=False).wait_for()
     assert "clos en 12/2025" in dialog.locator(".statement-value").inner_text()
     assert "31/12/2025" not in dialog.inner_text()
+    assert "Juste valeur indisponible" in value.inner_text() and not value.locator("input").count()
+    assert "Note globale indisponible" in rating.inner_text() and not rating.locator(".rating-ring").count()
+    for title in ("Endettement", "Trésorerie"):
+        rating.locator("summary").filter(has_text=title).click()
+    assert "ne permettent pas de calculer" in rating.inner_text() and "4 sur 5" in rating.inner_text()
     assert reads.count("/api/stock/DEMO") == reads.count("/api/results/DEMO") == 1
     assert not any(path.startswith(("/api/fx", "/api/history/")) for path in reads)
+    assert not errors, errors
     page.close()
 
 
@@ -1847,9 +1943,9 @@ if __name__ == "__main__":
         for width in (320, 1280):
             multi_analysis(browser, width)
             chart_alerts(browser, width)
+            accounts_without_quote(browser, width)
             interactive_chart(browser, width)
         interactions(browser)
-        accounts_without_quote(browser)
         confirmations(browser)
         accounts(browser)
         first_visit(browser)

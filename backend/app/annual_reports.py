@@ -7,7 +7,7 @@ from datetime import date
 from itertools import groupby
 from pathlib import Path
 
-from . import config
+from . import annual_facts, config
 
 
 @dataclass(frozen=True)
@@ -103,6 +103,8 @@ class PublicFiling:
     income_tag: str
     # Fin de mois normalisée pour la SEC, date de clôture pour l’AMF.
     years: tuple[tuple[str, int, int, float | None], ...]
+    facts: tuple[dict[str, int], ...]
+    form: str | None = None
 
     def rows(self):
         return [dict(date=end, period='FY', currency=self.currency,
@@ -132,8 +134,11 @@ def decode(symbol, rows):
     amf = 'lei' in first
     fields = {'symbol', 'isin', 'currency', 'filed', 'revenue_tag', 'income_tag'}
     fields.update(('lei', 'path') if amf else ('cik', 'accession', 'form', 'issuer'))
+    required = fields | {'period', 'revenue', 'net_income', 'eps'}
+    # Les dépôts déjà en cache peuvent ne contenir que le compte de résultat.
+    expected = required | (set(annual_facts.FIELDS) if 'assets' in first else set())
     for row in rows:
-        if set(row) != fields | {'period', 'revenue', 'net_income', 'eps'} or any(
+        if set(row) != expected or any(
                 not isinstance(row[k], str) or not row[k] or row[k] != first[k] for k in fields):
             raise ValueError('Données de publication incohérentes')
     if first['symbol'] != symbol or not re.fullmatch('[A-Z]{3}', first['currency']):
@@ -173,7 +178,8 @@ def decode(symbol, rows):
         years.append((row['period'], *amounts, eps))
     return PublicFiling(source, url, first['currency'], first['isin'], first['filed'],
                         BASIS[first['income_tag']], NOTES.get(symbol, ''), 'amf' if amf else 'sec',
-                        entity, first['revenue_tag'], first['income_tag'], tuple(years))
+                        entity, first['revenue_tag'], first['income_tag'], tuple(years),
+                        tuple(annual_facts.validate(r) for r in rows), first.get('form'))
 
 
 def _load(filename):
