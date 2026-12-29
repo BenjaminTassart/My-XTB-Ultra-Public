@@ -104,7 +104,7 @@ export default function Results({ symbol, annualOnly = false, hasArchive = false
           </a>
         </div>}
         {data.archive && data.fundamentals && <Fundamentals key={symbol + data.rows[0].date}
-          data={data.fundamentals} symbol={symbol} currency={data.rows[0].currency} />}
+          data={data.fundamentals} symbol={symbol} latest={data.rows[0]} valuation={data.valuation} />}
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
         {!data.rows.length && <div className="card pad">
           <p>Aucun compte {period === 'annual' ? 'annuel' : 'trimestriel'} disponible pour ce titre auprès des sources actuelles.</p>

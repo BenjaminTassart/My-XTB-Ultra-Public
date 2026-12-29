@@ -1,5 +1,9 @@
 # Historique de My XTB Ultra
 
+## 29 décembre 2026 — Juste valeur des actions
+
+- Les comptes annuels proposent trois scénarios fondés sur le bénéfice dilué par action. Les PER du secteur et les hypothèses d’exemple sont distingués. Le prix simulé et la marge de sécurité sont modifiables sans appel aux fournisseurs.
+
 ## En développement — Alertes interactives
 
 - Affichage des seuils sur les deux graphiques. Création et déplacement dans la vue interactive avec prévisualisation, validation explicite et contrôle de l’état côté serveur.

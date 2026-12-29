@@ -699,10 +699,13 @@ def market_search(browser, width):
     page.close()
 
 
-def accounts_without_quote(browser):
-    page = app_page(browser, viewport={"width": 320, "height": 640}, has_touch=True, service_workers="block")
+def accounts_without_quote(browser, width):
+    page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
-    reads = []
+    reads, errors = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.clock.install(time=1798556400)
+    page.clock.pause_at(1798556405)
 
     def fixture(route):
         path = urlparse(route.request.url).path
@@ -734,7 +737,10 @@ def accounts_without_quote(browser):
                              operatingRate=dict(score=None, count=4, reason="sample", lower=False))
             rating = dict(version="F1", minimum=5, coverage=2 if sec else 4,
                           total=None if sec else 60, parts=parts)
-            return route.fulfill(json=dict(source="Rapport annuel", earnings=[],
+            valuation = dict(blocked="receipt") if sec else dict(
+                quote=dict(currency="USD", price=12, market_time="2026-12-29", source="fmp", expires=1798556460),
+                asOf=1798556400, minimum=5, peers=[], multiples=None)
+            return route.fulfill(json=dict(source="Rapport annuel", earnings=[], valuation=valuation,
                 fundamentals=dict(sector="Technologie", minPeers=3, links={}, counts={"roe": 4},
                     medians={"roe": .1825, "netMargin": .12}, rating=rating,
                     periods=[dict(date="2025-12-31", ratios={"roe": .21, "netMargin": .15,
@@ -785,6 +791,31 @@ def accounts_without_quote(browser):
     rating.get_by_role("button", name="Calcul de la note fondamentale").click()
     page.get_by_role("heading", name="Rang dans le secteur").wait_for()
     page.keyboard.press("Escape")
+    value = panel.get_by_role("region", name="Juste valeur")
+    central = value.locator(".value-list > div").nth(1)
+    assert "PER d’exemple" in value.inner_text() and "Cours · 12,00" in value.inner_text()
+    assert "15,00" in central.inner_text() and "Marge +20,00 %" in central.inner_text()
+    value.get_by_role("button", name="Calcul de la juste valeur").click()
+    page.get_by_role("heading", name="Choix des PER").wait_for()
+    page.keyboard.press("Escape")
+    value.locator("summary").press("Enter")
+    value.get_by_label("PER central").fill("25")
+    value.get_by_text("Saisis trois PER", exact=False).wait_for()
+    assert not central.count()
+    value.get_by_label("PER central").fill("16,5")
+    value.get_by_label("Marge de sécurité (%)").fill("10")
+    value.get_by_label("Prix simulé (USD)").fill("13,2")
+    assert "PER personnalisés" in value.inner_text() and "Prix simulé · 13,20" in value.inner_text()
+    assert "Seuil · 14,85" in central.inner_text() and "Marge +20,00 %" in central.inner_text()
+    assert value.evaluate("el => el.scrollWidth <= el.clientWidth")
+    value.get_by_role("button", name="Réinitialiser les hypothèses").click()
+    assert "Cours · 12,00" in value.inner_text()
+    page.clock.fast_forward(60000)
+    value.get_by_text("Aucun cours récent", exact=False).wait_for()
+    assert "Marge" not in central.inner_text() and not value.locator(".value-scale b").count()
+    assert "Seuil · 12,00" in central.inner_text()
+    value.get_by_label("Prix simulé (USD)").fill("18")
+    assert "Marge -20,00 %" in central.inner_text()
     panel.get_by_label("Comparer avec").select_option("PEER")
     assert "12,00 %" in rating.inner_text() and "60" in rating.locator(".rating-ring").inner_text()
     assert "-5,25 %" in panel.inner_text() and "09/2025" in panel.inner_text()
@@ -813,12 +844,14 @@ def accounts_without_quote(browser):
     dialog.get_by_text("Dépôt SEC du 13/02/2026", exact=False).wait_for()
     assert "clos en 12/2025" in dialog.locator(".statement-value").inner_text()
     assert "31/12/2025" not in dialog.inner_text()
+    assert "Juste valeur indisponible" in value.inner_text() and not value.locator("input").count()
     assert "Note globale indisponible" in rating.inner_text() and not rating.locator(".rating-ring").count()
     for title in ("Endettement", "Trésorerie"):
         rating.locator("summary").filter(has_text=title).click()
     assert "ne permettent pas de calculer" in rating.inner_text() and "4 sur 5" in rating.inner_text()
     assert reads.count("/api/stock/DEMO") == reads.count("/api/results/DEMO") == 1
     assert not any(path.startswith(("/api/fx", "/api/history/")) for path in reads)
+    assert not errors, errors
     page.close()
 
 
@@ -1849,9 +1882,9 @@ if __name__ == "__main__":
         interactive_chart(browser, 320, offline=True)
         for width in (320, 1280):
             chart_alerts(browser, width)
+            accounts_without_quote(browser, width)
             interactive_chart(browser, width)
         interactions(browser)
-        accounts_without_quote(browser)
         confirmations(browser)
         accounts(browser)
         first_visit(browser)
