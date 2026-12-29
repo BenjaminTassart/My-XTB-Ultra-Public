@@ -1,6 +1,6 @@
 import React from 'react'
-import { useDisplayCurrency } from '../currency.js'
-import { SegmentedControl } from './UI.jsx'
+import { useDisplayCurrency } from '../currency.ts'
+import { SegmentedControl } from './UI.tsx'
 
 export default function CurrencyToggle() {
   const [currency, setCurrency] = useDisplayCurrency()

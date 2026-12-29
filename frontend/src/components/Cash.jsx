@@ -1,4 +1,4 @@
-import { InfoTip } from './UI.jsx'
+import { InfoTip } from './UI.tsx'
 import React, { useState } from 'react'
 import { api } from '../api.js'
 import { money } from '../format.js'

@@ -1,3 +1,18 @@
+import type { OpenStock } from '../navigation.ts'
+
+type Listing = {
+  symbol: string, name: string, place: string, kind: string, isin?: string,
+  catalog_sector?: string, sector?: string, has_archive?: boolean, annual_archive?: boolean,
+  annual_rating?: { total: number | null, coverage: number, year: number }
+}
+type Sector = { id: string, label: string }
+type Snapshot = {
+  items: Listing[], sectors: Sector[], error?: string, details?: Record<string, Partial<Listing>>,
+  session?: { open: boolean, closes_at: number, opens_at: number }
+}
+type Criteria = typeof defaults
+type Mode = 'all' | 'rated' | 'partial'
+
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import Logo from '../components/Logo.jsx'
@@ -5,17 +20,17 @@ import Results from '../components/Results.jsx'
 import Comparison from '../components/Comparison.jsx'
 import Ranking from '../components/Ranking.jsx'
 import { combineListings, filterListings, groupArchives, resolve, search } from '../catalog.js'
-import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.jsx'
+import { Empty, InfoTip, ListRow, Sheet, Skeleton } from '../components/UI.tsx'
 import Icon from '../components/Icon.jsx'
 import MarketPanel, { MarketValue, MarketDetails } from '../components/MarketPanel.jsx'
 
 const PAGE_SIZE = 20
 const formatCount = new Intl.NumberFormat('fr-FR').format
 
-function Pagination({ count, page, onChange, bottom = false }) {
+function Pagination({ count, page, onChange, bottom = false }: { count: number, page: number, onChange: (page: number) => void, bottom?: boolean }) {
   const pages = Math.ceil(count / PAGE_SIZE)
   if (pages <= 1) return null
-  const range = index => formatCount(index * PAGE_SIZE + 1) + ' – ' + formatCount(Math.min((index + 1) * PAGE_SIZE, count))
+  const range = (index: number) => formatCount(index * PAGE_SIZE + 1) + ' – ' + formatCount(Math.min((index + 1) * PAGE_SIZE, count))
   return <div className="catalog-pages" role="group" aria-label={bottom ? 'Fin des résultats' : 'Pages de résultats'}>
     <button className="icon-btn" disabled={!page} aria-label="Page précédente" onClick={() => onChange(page - 1)}>
       <Icon name="arrow" />
@@ -30,10 +45,10 @@ function Pagination({ count, page, onChange, bottom = false }) {
   </div>
 }
 
-function ArchivePage({ reports, onOpen }) {
+function ArchivePage({ reports, onOpen }: { reports: Listing[], onOpen: (item: Listing) => void }) {
   const [page, setPage] = useState(0)
-  const [mode, setMode] = useState('all')
-  const groups = useMemo(() => groupArchives(reports), [reports])
+  const [mode, setMode] = useState<Mode>('all')
+  const groups: Record<Mode, Listing[]> = useMemo(() => groupArchives(reports), [reports])
   const selected = groups[mode].length ? mode : 'all'
   const ordered = groups[selected]
   const rated = groups.rated.length
@@ -42,7 +57,7 @@ function ArchivePage({ reports, onOpen }) {
   const start = current * PAGE_SIZE
   return <>
     {!!(rated + partial) && <label>Notes fondamentales
-      <select value={selected} onChange={e => { setMode(e.target.value); setPage(0) }}>
+      <select value={selected} onChange={e => { setMode(e.target.value as Mode); setPage(0) }}>
         <option value="all">Ordre de la recherche</option>
         <option value="rated" disabled={!rated}>Notes décroissantes ({formatCount(rated)})</option>
         <option value="partial" disabled={!partial}>Notes incomplètes ({formatCount(partial)})</option>
@@ -63,9 +78,9 @@ function ArchivePage({ reports, onOpen }) {
   </>
 }
 
-const PRICES = { all: 'Tous les titres', dated: 'Avec cotation datée', up: 'Dernière variation positive', down: 'Dernière variation négative' }
+const PRICES: Record<string, string> = { all: 'Tous les titres', dated: 'Avec cotation datée', up: 'Dernière variation positive', down: 'Dernière variation négative' }
 const PRESETS = [ ['all', 'Tous'], ['available', 'Avec ratios'], ['value', 'Valorisation modérée'], ['growth', 'Profil croissance'], ['dividend', 'Dividendes'], ['margin', 'Marge nette'] ]
-const DESCRIPTIONS = {
+const DESCRIPTIONS: Record<string, string> = {
   all: 'Les titres avec capitalisation sont classés par taille, puis les autres par nom.',
   available: 'Au moins un des six ratios utilisés par les filtres est disponible.',
   value: 'PER entre 0 et 20, P/B entre 0 et 3. Les valeurs nulles ou négatives sont exclues.',
@@ -75,16 +90,16 @@ const DESCRIPTIONS = {
 }
 
 const defaults = { kind: '', place: '', sector: '', region: 'all', price: 'all', preset: 'all', fresh: false, archives: false }
-const sectorIcons = {
+const sectorIcons: Record<string, string> = {
   Technology: 'chip', 'Communication Services': 'radio', 'Consumer Cyclical': 'bag',
   'Consumer Defensive': 'cart', Healthcare: 'health', 'Financial Services': 'bank',
   Industrials: 'factory', Energy: 'bolt', 'Basic Materials': 'cube', 'Real Estate': 'building', Utilities: 'plug',
 }
 
-function Filters({ filters, sectors, places, onApply, onClose }) {
+function Filters({ filters, sectors, places, onApply, onClose }: { filters: Criteria, sectors: Sector[], places: string[], onApply: (value: Criteria) => void, onClose: () => void }) {
   const [values, set] = useState(filters)
-  function field(key) {
-    return { value: values[key], onChange: e => set({ ...values, [key]: e.target.value }) }
+  function field(key: Exclude<keyof Criteria, 'fresh' | 'archives'>) {
+    return { value: values[key], onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ ...values, [key]: e.target.value }) }
   }
   return <Sheet title="Filtrer" onClose={onClose}>
     <form className="portfolio-form" onSubmit={e => { e.preventDefault(); onApply(values) }}>
@@ -130,11 +145,11 @@ function Filters({ filters, sectors, places, onApply, onClose }) {
   </Sheet>
 }
 
-function useListings(filters, revision, sheetOpen) {
+function useListings(filters: Criteria, revision: number, sheetOpen: boolean) {
   const [updates, setUpdates] = useState(0)
-  const [catalog, setCatalog] = useState(null)
+  const [catalog, setCatalog] = useState<Listing[] | null>(null)
   const [failure, setFailure] = useState('')
-  const [saved, setSaved] = useState(null)
+  const [saved, setSaved] = useState<Snapshot | null>(null)
   useEffect(() => {
     let active = true
     setFailure('')
@@ -145,7 +160,7 @@ function useListings(filters, revision, sheetOpen) {
   useEffect(() => {
     if (sheetOpen) return
     let active = true
-    let timer
+    let timer: ReturnType<typeof setTimeout>
     async function read() {
       try {
         const d = await api.request('/screener?compact=true&full=true')
@@ -156,14 +171,14 @@ function useListings(filters, revision, sheetOpen) {
           timer = setTimeout(read, Math.max(30000, boundary * 1000 - Date.now() + 1000))
         }
       } catch (e) {
-        if (active) setSaved(previous => ({ sectors: [], items: [], ...previous, error: e.message }))
+        if (active) setSaved(previous => ({ sectors: [], items: [], ...previous, error: e instanceof Error ? e.message : String(e) }))
       }
     }
     read()
     return () => { active = false; clearTimeout(timer) }
   }, [revision, updates, sheetOpen])
-  const all = useMemo(() => combineListings(catalog || [], saved?.items || [], false, saved?.details), [catalog, saved])
-  const items = useMemo(() => filterListings(all, filters), [all, filters])
+  const all: Listing[] = useMemo(() => combineListings(catalog || [], saved?.items || [], false, saved?.details), [catalog, saved])
+  const items: Listing[] = useMemo(() => filterListings(all, filters), [all, filters])
   const sectors = useMemo(() => (saved?.sectors || []).map(s => ({
     ...s, count: all.filter(r => (r.catalog_sector || r.sector) === s.id).length,
   })), [all, saved])
@@ -174,28 +189,28 @@ function useListings(filters, revision, sheetOpen) {
   }
 }
 
-export default function Search({ onOpen, sheetOpen }) {
-  const heading = useRef(null)
+export default function Search({ onOpen, sheetOpen }: { onOpen: OpenStock, sheetOpen: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(defaults)
   const [filtering, showFilters] = useState(false)
-  const [archive, showArchive] = useState(null)
+  const [archive, showArchive] = useState<Listing | null>(null)
   const [comparing, setComparing] = useState(false)
-  const [selection, select] = useState([])
-  const [rows, setRows] = useState([])
+  const [selection, select] = useState<string[]>([])
+  const [rows, setRows] = useState<{symbol: string, error?: string}[]>([])
   const [busy, setBusy] = useState(false)
   const [revision, retry] = useState(0)
   const [page, setPage] = useState(0)
   const [hint, setHint] = useState('')
   const { items, sectors, loading, error, places, meta, refreshMarket } = useListings(filters, revision, sheetOpen)
-  const active = Object.keys(defaults).filter(key => filters[key] !== defaults[key])
+  const active = (Object.keys(defaults) as (keyof Criteria)[]).filter(key => filters[key] !== defaults[key])
   const labels = {
     sector: sectors.find(s => s.id === filters.sector)?.label || filters.sector,
     archives: 'Comptes annuels archivés', fresh: 'Moins de 24 h', kind: filters.kind, place: filters.place, region: filters.region === 'US' ? 'Siège aux États-Unis' : 'Siège hors États-Unis',
     price: PRICES[filters.price],
-    preset: PRESETS.find(([id]) => id === filters.preset)[1],
+    preset: PRESETS.find(([id]) => id === filters.preset)?.[1],
   }
-  const results = useMemo(() => {
+  const results: Listing[] = useMemo(() => {
     if (query.trim()) return search(items, query, filters.kind, filters.place)
     return items.filter(i => (!filters.kind || i.kind === filters.kind) && (!filters.place || i.place === filters.place))
   }, [items, query, filters])
@@ -204,23 +219,23 @@ export default function Search({ onOpen, sheetOpen }) {
   const visible = results.slice(start, start + PAGE_SIZE)
   const reports = useMemo(() => results.filter(r => r.has_archive || r.annual_archive), [results])
   function showResults() {
-    heading.current.focus({ preventScroll: true })
-    heading.current.scrollIntoView()
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView()
   }
-  function apply(next) {
+  function apply(next: Criteria) {
     setFilters(next); showFilters(false); setPage(0); setHint('')
   }
-  function change(text) {
+  function change(text: string) {
     setQuery(text); setHint(''); setPage(0)
   }
-  function choose(symbol) {
+  function choose(symbol: string) {
     if (!comparing) return onOpen(symbol)
     if (busy) return
     if (selection.length === 4 && !selection.includes(symbol)) return setHint('Retire un titre pour en sélectionner un autre.')
     setRows([]); setHint('')
     select(selection.includes(symbol) ? selection.filter(s => s !== symbol) : [...selection, symbol])
   }
-  function submit(e) {
+  function submit(e: React.FormEvent) {
     e.preventDefault()
     const symbol = resolve(results, query)
     if (symbol && (results.length || !active.length)) choose(symbol)
@@ -231,7 +246,7 @@ export default function Search({ onOpen, sheetOpen }) {
     try {
       setRows(await Promise.all(selection.map(async symbol => {
         try { return await api.stock(symbol) }
-        catch (e) { return { symbol, error: e.message } }
+        catch (e) { return { symbol, error: e instanceof Error ? e.message : String(e) } }
       })))
       refreshMarket()
     } finally { setBusy(false) }

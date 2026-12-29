@@ -4,7 +4,7 @@ import { money, pct, signedPct, trend } from '../format.js'
 import { assessmentPeriods } from '../performance.js'
 import { HistoryGap, ReferenceRates, usePerformance } from './Performance.jsx'
 import { AnnualRisk, Concentration, useHistoricalRisk } from './Risk.jsx'
-import { InfoTip, Section, SegmentedControl, Skeleton } from './UI.jsx'
+import { InfoTip, Section, SegmentedControl, Skeleton } from './UI.tsx'
 import Benchmark from './Benchmark.jsx'
 import HoldingResults from './HoldingResults.jsx'
 

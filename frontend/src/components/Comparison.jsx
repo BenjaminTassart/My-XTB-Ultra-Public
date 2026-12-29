@@ -1,9 +1,9 @@
 import ComparePrices from './ComparePrices.jsx'
 import Logo from './Logo.jsx'
 import React from 'react'
-import { InfoTip } from './UI.jsx'
+import { InfoTip } from './UI.tsx'
 import { money, signedPct, indicatorValue } from '../format.js'
-import QuoteInfo from './QuoteInfo.jsx'
+import QuoteInfo from './QuoteInfo.tsx'
 
 export default function Comparison({ rows, onOpen }) {
   const keys = new Map()

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { dividendForecast } from '../dividendForecast.js'
 import { money, pct } from '../format.js'
-import { Skeleton } from './UI.jsx'
+import { Skeleton } from './UI.tsx'
 import Logo from './Logo.jsx'
 
 function Announcements({ symbols }) {

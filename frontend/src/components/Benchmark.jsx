@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { compare, compareDrawdowns, readIndex } from '../benchmark.js'
 import { num, pct, signedPct } from '../format.js'
-import { Skeleton } from './UI.jsx'
+import { Skeleton } from './UI.tsx'
 
 const funds = {
   EUR: { 'CW8.PA': 'MSCI World', 'ESE.PA': 'S&P 500', 'CAC.PA': 'CAC 40' },

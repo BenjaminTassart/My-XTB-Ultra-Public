@@ -1,7 +1,7 @@
 import Demo from './components/Demo.tsx'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
+import App from './App.tsx'
 import './styles.css'
 import './theme.js'
 

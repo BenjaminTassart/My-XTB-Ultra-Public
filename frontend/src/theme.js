@@ -1,6 +1,6 @@
 const KEY = 'xtb_theme'
 export function getTheme() {
-  try { const value = localStorage.getItem(KEY); return ['dark', 'light', 'system'].includes(value) ? value : 'dark' } catch { return 'dark' }
+  try { const value = localStorage.getItem(KEY); return value && ['dark', 'light', 'system'].includes(value) ? value : 'dark' } catch { return 'dark' }
 }
 export function applyTheme() {
   const selected = getTheme()

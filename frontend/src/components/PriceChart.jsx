@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { num, signedPct } from '../format.js'
-import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
+import { InfoTip, SegmentedControl, Skeleton } from './UI.tsx'
 import { dailyIndicators, priceWindow, windows } from '../historyWindow.js'
 import Icon from './Icon.jsx'
 import Quantitative from './Quantitative.jsx'

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { concentration, historicalRisk, MIN_DAYS, simulateDrop } from '../risk.ts'
 import { money, num, pct } from '../format.js'
-import { Section } from './UI.jsx'
+import { Section } from './UI.tsx'
 import Logo from './Logo.jsx'
 
 export function Concentration({ data, standalone = false }) {

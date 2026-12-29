@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../api.js'
 import { quantity } from '../format.js'
 import { alertPrice, percentageAlert } from '../percentageAlert.js'
-import { InfoTip } from './UI.jsx'
+import { InfoTip } from './UI.tsx'
 
 export const empty = { purchase_date: '', fees: '0', symbol: '', quantity: '', amount: '', mode: 'quantity', exchange_rate: '', entry_price: '', currency: 'EUR', threshold: '', daily: false, recurring: false, direction: 'above' }
 

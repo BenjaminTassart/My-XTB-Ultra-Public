@@ -1,3 +1,38 @@
+import type { QuoteMetadata } from '../components/QuoteInfo.tsx'
+import type { Kind, Intent } from '../navigation.ts'
+
+type Lot = QuoteMetadata & {
+  id: number, symbol: string, name?: string, currency: string, quantity: number,
+  initial_quantity: number, entry_price: number, purchase_date?: string, value: number | null,
+  unrealized: number | null, gain_pct: number | null, error?: string, movements?: unknown[],
+  fx_date?: string, fx_stale?: boolean
+}
+type Alert = {
+  id: number, symbol: string, currency: string, recurring: boolean, daily: boolean,
+  triggered_at: number | null, daily_change: number | null, price: number | null
+}
+type Trigger = Pick<Alert, 'id' | 'symbol' | 'currency' | 'daily' | 'daily_change'> & {
+  market_time: string, triggered_at: number, price: number
+}
+type Holdings = {
+  items: Lot[], currency: string, complete: boolean, stale: boolean, today?: string,
+  cash: { portfolio_name?: string, kind: string, currency: string }[],
+  total: number | null, subtotal?: number, cash_total: number | null, net_value: number | null, cash_stale: boolean
+}
+type AlertList = { items: Alert[], adaptive: boolean, checks: unknown }
+type Form = { kind: Kind, id?: number, symbol: string, currency: string }
+type Draft = Lot | Alert | { symbol: string, currency: string, basis: number, percent: string, direction: string }
+type Panel = { destination?: string } & (
+  | { type: 'edit', form: Form }
+  | { type: 'lot', lot: Lot }
+  | { type: 'cash' | 'add' | 'csv' | 'xtb' }
+)
+type Work = () => Promise<void>
+type Prompt = { title: string, detail: React.ReactNode, label?: string, danger?: boolean, work: Work }
+type Assign = (id: number, name: string) => void
+type Change = (name: string) => void
+type Callback = () => void
+
 import { alertCondition, alertPrice } from '../percentageAlert.js'
 import DividendForecast from '../components/DividendForecast.jsx'
 import XtbImport from '../components/XtbImport.jsx'
@@ -5,14 +40,14 @@ import { Exchange } from '../components/Performance.jsx'
 import Cash from '../components/Cash.jsx'
 import { Allocation, Calendar } from '../components/Overview.jsx'
 import { Ledger, Valuations, ImportPurchases } from '../components/Ledger.jsx'
-import QuoteInfo from '../components/QuoteInfo.jsx'
+import QuoteInfo from '../components/QuoteInfo.tsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { useDisplayCurrency } from '../currency.js'
-import CurrencyToggle from '../components/CurrencyToggle.jsx'
+import { useDisplayCurrency } from '../currency.ts'
+import CurrencyToggle from '../components/CurrencyToggle.tsx'
 import Icon from '../components/Icon.jsx'
 import Logo from '../components/Logo.jsx'
-import { Confirmation, Section, SegmentedControl, Sheet, InfoTip, Empty, Skeleton, ListRow } from '../components/UI.jsx'
+import { Confirmation, Section, SegmentedControl, Sheet, InfoTip, Empty, Skeleton, ListRow } from '../components/UI.tsx'
 import { money, quantity, signedPct, trend } from '../format.js'
 
 import TradeForm, { empty } from '../components/TradeForm.jsx'
@@ -20,7 +55,7 @@ import TradeForm, { empty } from '../components/TradeForm.jsx'
 import AlertChecks from '../components/AlertChecks.jsx'
 import { accountOf, missingBalances, portfolioNames, portfolioView } from '../dashboard.js'
 
-function Destination({ names, value, onChange, disabled }) {
+function Destination({ names, value, onChange, disabled }: { names: string[], value: string, onChange: Change, disabled: boolean }) {
   const [creating, setCreating] = useState(false)
   return <div className="destination">
     <label>Portefeuille de destination
@@ -37,7 +72,7 @@ function Destination({ names, value, onChange, disabled }) {
   </div>
 }
 
-function AccountFilter({ names, filter, onSelect }) {
+function AccountFilter({ names, filter, onSelect }: { names: string[], filter: string, onSelect: Change }) {
   return <div className="account-filter">
     <select aria-label="Portefeuille affiché"
       value={filter} onChange={e => onSelect(e.target.value)}>
@@ -51,7 +86,7 @@ function AccountFilter({ names, filter, onSelect }) {
   </div>
 }
 
-function LotPortfolio({ lot, busy, onAssign }) {
+function LotPortfolio({ lot, busy, onAssign }: { lot: Lot, busy: boolean, onAssign: Assign }) {
   const [name, setName] = useState(accountOf(lot))
   return <details>
     <summary>Portefeuille · {accountOf(lot)}</summary>
@@ -63,8 +98,8 @@ function LotPortfolio({ lot, busy, onAssign }) {
   </details>
 }
 
-function TriggerHistory({ id }) {
-  const [rows, setRows] = useState(null)
+function TriggerHistory({ id }: { id: number }) {
+  const [rows, setRows] = useState<Trigger[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function load() {
@@ -73,7 +108,7 @@ function TriggerHistory({ id }) {
     try {
       const data = await api.request('/alerts/' + encodeURIComponent(id) + '/history')
       setRows(data.items)
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   return <details onToggle={e => { if (e.currentTarget.open && !rows && !busy) load() }}>
     <summary>Historique des déclenchements</summary>
@@ -92,15 +127,15 @@ function TriggerHistory({ id }) {
   </details>
 }
 
-const tabs = [['positions', 'Positions'], ['bilan', 'Bilan'], ['alerts', 'Alertes'], ['activity', 'Activité']]
-const additions = [
+const tabs: [string, string][] = [['positions', 'Positions'], ['bilan', 'Bilan'], ['alerts', 'Alertes'], ['activity', 'Activité']]
+const additions: [Kind | "csv" | "xtb", string, string][] = [
   ['positions', 'Ajouter une position', 'briefcase'],
   ['alerts', 'Créer une alerte', 'bell'],
   ['csv', 'Importer des achats CSV', 'file'],
   ['xtb', 'Importer un relevé XTB (.xlsx)', 'file'],
 ]
 
-function Summary({ data, reload, busy }) {
+function Summary({ data, reload, busy }: { data: Holdings, reload: Callback, busy: boolean }) {
   const withCash = data.cash.length > 0
   const missing = withCash ? missingBalances(data) : []
   const incomplete = !data.complete || (withCash && data.cash_total == null)
@@ -125,12 +160,12 @@ function Summary({ data, reload, busy }) {
   </section>
 }
 
-function Positions({ data, onOpen, onAdd, onImport, onCash }) {
-  const [catalog, setCatalog] = useState({})
+function Positions({ data, onOpen, onAdd, onImport, onCash }: { data: Holdings, onOpen: (lot: Lot) => void, onAdd: Callback, onImport: Callback, onCash: Callback }) {
+  const [catalog, setCatalog] = useState<Record<string, {name: string}>>({})
   useEffect(() => {
     let active = true
     api.request('/catalog').then(d => {
-      if (active) setCatalog(Object.fromEntries(d.items.map(i => [i.symbol, i])))
+      if (active) setCatalog(Object.fromEntries(d.items.map((i: { symbol: string }) => [i.symbol, i])))
     }).catch(() => { /* Le symbole suffit en l’absence du catalogue local. */ })
     return () => { active = false }
   }, [])
@@ -150,17 +185,17 @@ function Positions({ data, onOpen, onAdd, onImport, onCash }) {
         icon={<Logo symbol={p.symbol} />} title={p.name || catalog[p.symbol]?.name || p.symbol}
         subtitle={p.symbol + ' · ' + (p.quantity ? quantity(p.quantity) + ' titre' + (p.quantity > 1 ? 's' : '') : 'Clôturée')}
         end={<><span className="big">{money(p.value, data.currency)}</span>
-          {p.quantity > 0 ? <small className={trend(p.unrealized)}>{p.unrealized > 0 && '+'}{money(p.unrealized, p.currency)}
+          {p.quantity > 0 ? <small className={trend(p.unrealized)}>{p.unrealized != null && p.unrealized > 0 && '+'}{money(p.unrealized, p.currency)}
             {p.gain_pct != null && ' · ' + signedPct(p.gain_pct)}</small> : <small className="muted">Clôturée</small>}</>}>
         {p.error ? <small className="warning">Valeur indisponible</small> : p.quantity > 0 && <QuoteInfo compact data={p} />}
         {p.fx_stale && <small className="warning">Taux périmé</small>}
       </ListRow>)}
     </div>
-    {data.complete && data.total > 0 && <Section><Allocation data={data} /></Section>}
+    {data.complete && data.total != null && data.total > 0 && <Section><Allocation data={data} /></Section>}
   </>
 }
 
-function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemove }) {
+function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemove }: { alerts: Alert[], adaptive: boolean, checks: unknown, busy: boolean, onCheck: Callback, onAdd: Callback, onEdit: (a: Alert) => void, onRemove: (a: Alert) => void }) {
   return <>
     <AlertChecks checks={checks} active={alerts.some(a => a.triggered_at == null || a.recurring)} />
     <div className="head-row">
@@ -186,7 +221,7 @@ function Alerts({ alerts, adaptive, checks, busy, onCheck, onAdd, onEdit, onRemo
   </>
 }
 
-function LotDetails({ p, data, names, busy, action, ask, reload, assign, edit, remove }) {
+function LotDetails({ p, data, names, busy, action, ask, reload, assign, edit, remove }: { p: Lot, data: Holdings, names: string[], busy: boolean, action: (work: Work) => void, ask: (prompt: Prompt) => void, reload: Callback, assign: Assign, edit: (kind: Kind, item: Draft) => void, remove: (kind: "positions", item: Lot) => void }) {
   return <>
     <div className="price">{money(p.value, data.currency)}</div>
     <p>{quantity(p.quantity)} titres · entrée {money(p.entry_price, p.currency)}</p>
@@ -209,31 +244,31 @@ function LotDetails({ p, data, names, busy, action, ask, reload, assign, edit, r
   </>
 }
 
-export default function Portfolio({ intent }) {
+export default function Portfolio({ intent }: { intent: Intent }) {
   const [currency] = useDisplayCurrency()
   const [tab, setTab] = useState(() => {
     const view = new URLSearchParams(location.search).get('view')
-    return intent?.kind || (typeof intent === 'string' ? intent :
-      tabs.some(([id]) => id === view) ? view : 'positions')
+    return (typeof intent === "object" && intent?.kind) || (typeof intent === 'string' ? intent :
+      view && tabs.some(([id]) => id === view) ? view : 'positions')
   })
-  const [panel, setPanel] = useState(() => intent?.kind ? { type: 'edit', form: { ...empty, ...intent } } : null)
-  const [confirmation, ask] = useState(null)
-  const [data, setData] = useState(null)
-  const [alerts, setAlerts] = useState(null)
+  const [panel, setPanel] = useState<Panel | null>(() => typeof intent === "object" && intent?.kind ? { type: 'edit', form: { ...empty, ...intent } } : null)
+  const [confirmation, ask] = useState<Prompt | null>(null)
+  const [data, setData] = useState<Holdings | null>(null)
+  const [alerts, setAlerts] = useState<AlertList | null>(null)
   const [filter, setFilter] = useState('')
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const feedbackRef = useRef(null)
+  const feedbackRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (error || message) feedbackRef.current?.scrollIntoView({ block: 'center' })
   }, [error, message])
   useEffect(() => {
     let active = true
     setData(null); setAlerts(null); setLoadError('')
-    const failed = e => { if (active) setLoadError(e.message) }
+    const failed = (e: Error) => { if (active) setLoadError(e.message) }
     api.request('/portfolio?currency=' + currency).then(p => { if (active) setData(p) }).catch(failed)
     let request = 0
     const loadAlerts = () => {
@@ -254,23 +289,24 @@ export default function Portfolio({ intent }) {
   const importing = panel?.type === 'csv' || panel?.type === 'xtb'
   const destination = panel?.destination ?? (selected || 'Principal')
   const target = destination.trim().replace(/\s+/gu, ' ')
-  const view = useMemo(() => portfolioView(data, selected), [data, selected])
+  const view: Holdings | null = useMemo(() => portfolioView(data, selected), [data, selected])
   const legacyUnits = data?.cash.filter(e => !e.portfolio_name && e.kind === 'OPEN').map(e => e.currency) || []
-  const open = next => { setError(''); setMessage(''); setPanel(next) }
+  const open = (next: Panel) => { setError(''); setMessage(''); setPanel(next) }
   const close = () => { setPanel(null); setError('') }
   const reload = () => { close(); setRevision(v => v + 1) }
-  const edit = (kind, item) => open({ type: 'edit', form: { ...empty, ...item, kind } })
-  async function action(work) {
+  const edit = (kind: Kind, item?: Draft) => open({ type: 'edit', form: { ...empty, ...item, kind } })
+  async function action(work: Work) {
     setBusy(true); setError(''); setMessage('')
-    try { await work() } catch (e) { setError(e.message) } finally { setBusy(false) }
+    try { await work() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  function assign(id, name) {
+  function assign(id: number, name: string) {
     const work = async () => {
       const result = await api.request('/positions/' + id + '/portfolio', { method: 'PUT', body: { name } })
       setFilter(result.portfolio_name)
       reload()
     }
-    const lot = data.items.find(p => p.id === id)
+    const lot = data?.items.find(p => p.id === id)
+    if (!data || !lot) return
     const unit = lot.currency === 'GBX' ? 'GBP' : lot.currency
     if (data.cash.some(e => e.currency === unit && e.portfolio_name &&
         [accountOf(lot), name.trim().replace(/\s+/gu, ' ')].includes(e.portfolio_name))) {
@@ -278,7 +314,7 @@ export default function Portfolio({ intent }) {
         detail: <p>Le journal de ce lot passera de {accountOf(lot)} à {name}. Les soldes en {unit} seront recalculés. Les dépôts et retraits resteront à leur place. Certains anciens relevés pourront être signalés comme modifiés.</p> })
     } else action(work)
   }
-  function remove(kind, item) {
+  function remove(...[kind, item]: ['positions', Lot] | ['alerts', Alert]) {
     const lot = kind === 'positions'
     ask({
       title: lot ? 'Supprimer le lot ' + item.symbol + ' ?' : 'Supprimer l’alerte ' + item.symbol + ' ?',
@@ -308,10 +344,10 @@ export default function Portfolio({ intent }) {
   const panelTitle = panel?.type === 'edit'
     ? (panel.form.id != null ? 'Modifier' : 'Ajouter') + (panel.form.kind === 'alerts' ? ' une alerte' : ' une position')
     : panel?.type === 'lot' ? <span className="ticker"><Logo symbol={panel.lot.symbol} />{panel.lot.symbol}</span>
-      : ({ add: 'Ajouter', cash: 'Liquidités' })[panel?.type] || additions.find(([kind]) => kind === panel?.type)?.[1]
+      : (panel?.type === 'add' ? 'Ajouter' : panel?.type === 'cash' ? 'Liquidités' : undefined) || additions.find(([kind]) => kind === panel?.type)?.[1]
   const feedback = error && <div className="banner" role="alert" ref={feedbackRef}>{error}</div>
   const props = { busy, action, ask, reload }
-  const afterImport = count => {
+  const afterImport = (count: number) => {
     if (count) { setFilter(target); setTab('positions') }
     reload()
   }
@@ -358,12 +394,12 @@ export default function Portfolio({ intent }) {
     {panel && <Sheet title={panelTitle} onClose={close} busy={busy} key={panel.type}>
       {feedback}
       {(forNewLot || importing || panel.type === 'cash') && <Destination names={names} value={destination} disabled={busy}
-        onChange={value => setPanel(prev => ({ ...prev, destination: value }))} />}
+        onChange={value => setPanel(prev => prev && ({ ...prev, destination: value }))} />}
       {panel.type === 'add' && additions.map(([kind, label, icon]) =>
         <ListRow title={label} key={kind} icon={<Icon name={icon} />} end={<Icon name="arrow" />}
-          onClick={() => ['csv', 'xtb'].includes(kind) ? open({ type: kind }) : edit(kind)} />)}
-      {panel.type === 'lot' && <LotDetails {...props} p={panel.lot} data={data} names={names} assign={assign} edit={edit} remove={remove} />}
-      {panel.type === 'edit' && <TradeForm initial={panel.form} destination={forNewLot ? target : null} busy={busy} action={action} onCancel={close} onSaved={conversion => {
+          onClick={() => kind === 'csv' || kind === 'xtb' ? open({ type: kind }) : edit(kind)} />)}
+      {panel.type === 'lot' && data && <LotDetails {...props} p={panel.lot} data={data} names={names} assign={assign} edit={edit} remove={remove} />}
+      {panel.type === 'edit' && <TradeForm initial={panel.form} destination={forNewLot ? target : null} busy={busy} action={action} onCancel={close} onSaved={(conversion?: string) => {
         setTab(panel.form.kind)
         if (forNewLot) setFilter(target)
         setMessage(conversion || 'Enregistrement effectué.')

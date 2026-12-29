@@ -1,5 +1,5 @@
 import Logo from './Logo.jsx'
-import QuoteInfo from './QuoteInfo.jsx'
+import QuoteInfo from './QuoteInfo.tsx'
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { compact, indicatorValue, money, num, signedPct, trend, quantity } from '../format.js'
@@ -7,10 +7,10 @@ import Icon from './Icon.jsx'
 import Results from './Results.jsx'
 import PriceChart from './PriceChart.jsx'
 import Analysis from './Analysis.jsx'
-import CurrencyToggle from './CurrencyToggle.jsx'
-import { InfoTip, SegmentedControl, Sheet, Skeleton } from './UI.jsx'
+import CurrencyToggle from './CurrencyToggle.tsx'
+import { InfoTip, SegmentedControl, Sheet, Skeleton } from './UI.tsx'
 import { alertCondition } from '../percentageAlert.js'
-import { useRate } from '../currency.js'
+import { useRate } from '../currency.ts'
 
 export default function StockSheet({ symbol, onClose, onStart, onFavoritesChanged }) {
   const [attempt, retry] = useState(0)
