@@ -1,14 +1,9 @@
-type Holdings = {
-  stale: boolean, complete: boolean, total: number,
-  items: Array<{ symbol: string, value: number, currency: string, purchase_date?: string,
-    stale?: boolean, fx_stale?: boolean, quote_stale?: boolean, error?: string }>
-}
-
-import { allocation, missingBalances } from './dashboard.js'
+import type { Holdings } from "./marketTypes.ts"
+import { allocation, missingBalances } from './dashboard.ts'
 
 export function concentration(data: Holdings) {
-  if (data.stale || !data.complete || !Number.isFinite(data.total) || data.total <= 0 ||
-      data.items.some(p => !Number.isFinite(p.value) || p.value < 0 || p.stale || p.quote_stale || p.fx_stale || p.error)) return null
+  if (data.stale || !data.complete || data.total == null || !Number.isFinite(data.total) || data.total <= 0 ||
+      data.items.some(p => p.value == null || !Number.isFinite(p.value) || p.value < 0 || p.stale || p.quote_stale || p.fx_stale || p.error)) return null
   const rows = allocation(data)
   if (!rows.length || Math.abs(rows.reduce((sum, r) => sum + r.weight, 0) - 1) > 1e-8) return null
   const units = new Map()
@@ -27,14 +22,14 @@ export function concentration(data: Holdings) {
 
 // Une simulation reste possible sur les seuls titres si le suivi des
 // liquidités est incomplet. Ne jamais en déduire alors un total net.
-export function simulateDrop(data: Holdings & { cash: unknown[], cash_stale: boolean, cash_total: number, net_value: number }, info: ReturnType<typeof concentration>, symbol: string | null, drop: number) {
-  if (!info || !Number.isFinite(drop) || drop < 0 || drop > 1) return null
+export function simulateDrop(data: Holdings, info: ReturnType<typeof concentration>, symbol: string | null, drop: number) {
+  if (data.total == null || !info || !Number.isFinite(drop) || drop < 0 || drop > 1) return null
   const holding = symbol ? info.rows.find(row => row.symbol === symbol) : { value: data.total }
   if (!holding) return null
   const loss = holding.value * drop
   const withCash = data.cash.length > 0 && !data.cash_stale && Number.isFinite(data.cash_total)
     && Number.isFinite(data.net_value) && !missingBalances(data).length && data.items.every(p => p.purchase_date)
-  const total = withCash ? data.net_value : data.total
+  const total = withCash ? data.net_value! : data.total
   return { loss, withCash, impact: total > 0 ? loss / total : null, remaining: total - loss }
 }
 
@@ -46,9 +41,9 @@ const reached = (value: number, peak: number) => value >= peak * (1 - 1e-12)
 
 // Courbe TWR chronologique. Les baisses utilisent tous les relevés observés.
 // Pour les statistiques journalières, seule la dernière série sans trou est valide.
-export function historicalRisk(curve: { day: string, value: number }[], annualRate = 0) {
+export function historicalRisk(curve: { day: string, value: number }[], annualRate: number | null = 0) {
   if (curve.length < 2 || !(curve[0].value > 0) ||
-      curve.some(p => !Number.isFinite(p.value) || p.value < 0 || !Number.isFinite(Date.parse(p.day)))) return null
+      curve.some(p => p.value == null || !Number.isFinite(p.value) || p.value < 0 || !Number.isFinite(Date.parse(p.day)))) return null
   let peak = curve[0], worst = 0, start = null, trough = null, recovery = null
   const daily = []
   const depths = [0]
@@ -86,7 +81,7 @@ export function historicalRisk(curve: { day: string, value: number }[], annualRa
   const volatility = deviation * Math.sqrt(365)
   if (!Number.isFinite(volatility)) return result
   result.volatility = deviation < 1e-12 ? 0 : volatility
-  if (result.volatility && Number.isFinite(annualRate) && annualRate > -1) {
+  if (result.volatility && annualRate != null && Number.isFinite(annualRate) && annualRate > -1) {
     const dailyRate = Math.expm1(Math.log1p(annualRate) / 365)
     result.sharpe = Math.sqrt(365) * (mean - dailyRate) / deviation
   }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compare, compareDrawdowns, readIndex } from '../src/benchmark.js'
-import { performance } from '../src/performance.js'
+import { compare, compareDrawdowns, readIndex } from '../src/benchmark.ts'
+import { performance } from '../src/performance.ts'
 
 const first = '2026-01-02', second = '2026-01-03', last = '2026-02-03'
 const prices = [[first, 50], [last, 55]]

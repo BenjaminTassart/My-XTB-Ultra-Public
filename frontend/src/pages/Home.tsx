@@ -6,17 +6,17 @@ type Favorite = QuoteMetadata & {
   change: number | null, changePercent: number | null, error?: { message: string }
 }
 type News = { link: string, title: string, source: string, ts: number }
-type Alert = { id: number, symbol: string, triggered_at: number | null }
+type Alert = { currency: string, threshold: number, direction: string, id: string, symbol: string, triggered_at: number | null }
 
 import { Empty, Section, ListRow, Skeleton } from '../components/UI.tsx'
-import { alertCondition } from '../percentageAlert.js'
-import { Balance } from '../components/Overview.jsx'
-import { orderKey } from '../dashboard.js'
+import { alertCondition } from '../percentageAlert.ts'
+import { Balance } from '../components/Overview.tsx'
+import { orderKey } from '../dashboard.ts'
 import QuoteInfo from '../components/QuoteInfo.tsx'
 import React, { useEffect, useState } from 'react'
-import { api } from '../api.js'
-import Logo from '../components/Logo.jsx'
-import { money, signedPct, timeAgo, trend } from '../format.js'
+import { api } from '../api.ts'
+import Logo from '../components/Logo.tsx'
+import { money, signedPct, timeAgo, trend } from '../format.ts'
 import { useRate, useDisplayCurrency } from '../currency.ts'
 import CurrencyToggle from '../components/CurrencyToggle.tsx'
 

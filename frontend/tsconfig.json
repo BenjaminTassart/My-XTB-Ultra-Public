@@ -5,9 +5,11 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "strict": true,
+    "noUnusedLocals": true,
     "noEmit": true,
     "erasableSyntaxOnly": true,
-    "allowJs": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
     "jsx": "react-jsx"
   },
   "include": [

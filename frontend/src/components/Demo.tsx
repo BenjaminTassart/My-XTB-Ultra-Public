@@ -1,10 +1,10 @@
 import type { PriceHistory } from '../marketTypes.ts'
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { market, crossings } from '../demo.ts'
-import { money, pct } from '../format.js'
-import Backtest from './Backtest.jsx'
-import ProbabilityCone from './ProbabilityCone.jsx'
-import Quantitative from './Quantitative.jsx'
+import { money, pct } from '../format.ts'
+import Backtest from './Backtest.tsx'
+import ProbabilityCone from './ProbabilityCone.tsx'
+import Quantitative from './Quantitative.tsx'
 
 function Detail({ row }: { row: ReturnType<typeof market>[number] }) {
   const [level, setLevel] = useState(String(Math.round(row.last)))

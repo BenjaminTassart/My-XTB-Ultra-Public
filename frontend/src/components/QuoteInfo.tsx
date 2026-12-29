@@ -3,7 +3,7 @@ export type QuoteMetadata = {
 }
 type Props = { data: QuoteMetadata, fx?: { rate: number, note?: string, stale?: boolean }, compact?: boolean }
 
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const sources: Record<string, string> = { fmp: 'FMP', alphavantage: 'Alpha Vantage', twelvedata: 'Twelve Data' }
 

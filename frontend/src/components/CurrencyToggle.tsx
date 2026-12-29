@@ -1,4 +1,3 @@
-import React from 'react'
 import { useDisplayCurrency } from '../currency.ts'
 import { SegmentedControl } from './UI.tsx'
 

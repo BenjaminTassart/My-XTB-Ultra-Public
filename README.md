@@ -5,6 +5,8 @@ des graphiques, des résultats financiers, des alertes de prix et une recherche 
 Le serveur FastAPI sert aussi l’interface React en production. Un seul code donne accès à
 l’ensemble du portefeuille. Chaque personne qui le connaît peut exporter ou supprimer les données.
 
+[Audit de fiabilité des données financières](docs/audit-fiabilite-financiere.md)
+
 ## Se repérer dans l’application
 
 - **Portefeuille** affiche la valeur consolidée puis les positions. **Bilan** réunit le rendement, les résultats par titre, les risques et les simulations de baisse. Ouvrir un lot pour retrouver son journal. Le bouton **Ajouter** regroupe les positions, alertes et imports. **Activité** rassemble les relevés, les liquidités et les dividendes.

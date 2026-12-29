@@ -3,7 +3,7 @@ import { readRate, type Rate } from './exchange.ts'
 type Cached = Rate & { expires: number }
 type Result = Cached | { failed: true, expires: number }
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { api } from './api.js'
+import { api } from './api.ts'
 
 // Devise d'affichage (euro par defaut), choisie sur l'accueil et la fiche, retenue sur l'appareil.
 const KEY = 'xtb_currency'
@@ -72,7 +72,7 @@ export function useRate(native: string | null | undefined) {
     }
   }, [needed, key, native, shown])
 
-  const original = { rate: 1, currency: native || null }
+  const original: {rate: number, currency: string | null, stale?: boolean, note?: string} = { rate: 1, currency: native || null }
   if (!needed || result?.key !== key) return original
   const data = result.data
   if ('failed' in data) return { ...original, stale: true, note: 'Change indisponible · devise d’origine' }

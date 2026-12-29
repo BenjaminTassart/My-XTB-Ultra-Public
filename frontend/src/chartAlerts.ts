@@ -1,9 +1,9 @@
-type PriceAlert = {
-  id: number, currency: string, threshold: number, direction: string, recurring: boolean,
+export type PriceAlert = {
+  id: string, currency: string, threshold: number, direction: string, recurring: boolean,
   enabled?: boolean, disabled?: boolean, triggered_at?: number | null,
   daily?: boolean, basis?: string | number | null, percent?: number | null
 }
-type Draft = { original?: PriceAlert, value: string | number, direction: string, recurring: boolean }
+export type Draft = { original?: PriceAlert, value: string | number, direction: string, recurring: boolean }
 
 export function alertState(alert: PriceAlert) {
   if (alert.enabled === false || alert.disabled === true) return 'disabled'
@@ -11,7 +11,7 @@ export function alertState(alert: PriceAlert) {
   return alert.recurring ? 'triggered' : 'spent'
 }
 
-export function priceAlerts(alerts: PriceAlert[], currency: string) {
+export function priceAlerts(alerts: PriceAlert[] | undefined, currency: string) {
   return (alerts || []).filter(a => !a.daily && a.basis == null && a.percent == null &&
     a.currency === currency && Number.isFinite(a.threshold) && a.threshold > 0)
 }

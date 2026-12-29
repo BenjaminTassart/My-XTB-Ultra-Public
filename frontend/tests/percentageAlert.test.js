@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { alertPrice, percentageAlert } from '../src/percentageAlert.js'
+import { alertPrice, percentageAlert } from '../src/percentageAlert.ts'
 
 test('Seuil fixe dans la devise du lot', () => {
   assert.equal(percentageAlert(600, '10', 'below'), 540)

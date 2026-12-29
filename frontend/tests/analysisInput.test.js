@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { technicalInput } from '../src/analysisInput.js'
+import { technicalInput } from '../src/analysisInput.ts'
 import { analyzeQuantitative } from '../src/quantitative.ts'
 
 const points = Array.from({ length: 250 }, (_, i) =>

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { money } from '../src/format.js'
-import { netMargin, marginChange, series } from '../src/statements.js'
+import { money } from '../src/format.ts'
+import { netMargin, marginChange, series } from '../src/statements.ts'
 
 const row = { currency: 'EUR', date: '2026-09-30', revenue: 200, netIncome: 25, period: 'Q3' }
 const former = { ...row, date: '2026-06-30', netIncome: -10, period: 'Q2' }

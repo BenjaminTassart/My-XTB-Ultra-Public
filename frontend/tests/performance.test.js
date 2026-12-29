@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attribution, performance } from '../src/performance.js'
+import { attribution, performance } from '../src/performance.ts'
 
 const first = '2025-01-01', end = '2026-01-01'
 const entry = (kind, day, amount, currency = 'EUR') => ({ kind, day, amount, currency })

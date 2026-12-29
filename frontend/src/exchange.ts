@@ -12,3 +12,14 @@ export function readRate(raw: unknown, from: string, to: string): Rate {
       ('from' in data && data.from !== from) || ('to' in data && data.to !== to)) throw invalid
   return { rate, date, stale }
 }
+
+export function historicalRate(raw: unknown, from: string, to: string, day: string) {
+  const fx = readRate(raw, from, to)
+  const age = Date.parse(day) - Date.parse(fx.date)
+  if (fx.stale || !Number.isFinite(age) || age < 0 || age > 7 * 86400000 ||
+      new Date(day).toISOString().slice(0, 10) !== day ||
+      !raw || typeof raw !== 'object' || !('from' in raw) || !('to' in raw)) {
+    throw new Error('Taux historique incompatible avec la date ou les devises demandées.')
+  }
+  return fx
+}

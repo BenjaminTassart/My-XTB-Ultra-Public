@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { purchasesHeader, previewPurchases } from '../src/purchases.js'
-import { portfolioHoldings, allocation } from '../src/dashboard.js'
+import { purchasesHeader, previewPurchases } from '../src/purchases.ts'
+import { portfolioHoldings, allocation } from '../src/dashboard.ts'
 
 const buy = '2025-01-03;MC.PA;2;500,50;EUR;1'
 const read = rows => previewPurchases(purchasesHeader + '\r\n' + rows.join('\r\n'), '2026-01-01')

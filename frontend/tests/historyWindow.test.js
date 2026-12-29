@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dailyIndicators, monthsBefore, priceWindow, windows } from '../src/historyWindow.js'
+import { dailyIndicators, monthsBefore, priceWindow, windows } from '../src/historyWindow.ts'
 
 const point = (day, close) => [day, close - 1, close + 2, close - 3, close, 1000]
 
