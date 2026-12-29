@@ -5,6 +5,7 @@ import { useRate } from '../currency.js'
 import { InfoTip, SegmentedControl, Skeleton } from './UI.jsx'
 
 import StatementChart from './StatementChart.jsx'
+import Fundamentals from './Fundamentals.jsx'
 import { netMargin, marginChange } from '../statements.js'
 
 function displayDate(value, archive) {
@@ -48,8 +49,8 @@ function SummaryText({ text }) {
 }
 
 const labels = { beat: 'Au-dessus du consensus', miss: 'Sous le consensus', inline: 'Conforme au consensus' }
-export default function Results({ symbol, annualOnly = false, hasArchive = false }) {
-  const [view, setView] = useState(annualOnly ? 'archive' : 'quarter')
+export default function Results({ symbol, annualOnly = false, hasArchive = false, openArchive = false }) {
+  const [view, setView] = useState(annualOnly || openArchive ? 'archive' : 'quarter')
   const period = view === 'archive' ? 'annual' : view
   const options = [['quarter', 'Trimestres'], ['annual', 'Années']]
   if (hasArchive) options.push(['archive', 'Archives'])
@@ -102,6 +103,8 @@ export default function Results({ symbol, annualOnly = false, hasArchive = false
             {data.archive.provider === 'amf' ? 'Télécharger le rapport AMF (' + data.archive.url.split('.').at(-1).toUpperCase() + ')' : data.source + ' ↗'}
           </a>
         </div>}
+        {data.archive && data.fundamentals && <Fundamentals key={symbol + data.rows[0].date}
+          data={data.fundamentals} symbol={symbol} currency={data.rows[0].currency} />}
         {data.stale && <p className="banner">Résultats en cache périmés : le fournisseur est indisponible.</p>}
         {!data.rows.length && <div className="card pad">
           <p>Aucun compte {period === 'annual' ? 'annuel' : 'trimestriel'} disponible pour ce titre auprès des sources actuelles.</p>

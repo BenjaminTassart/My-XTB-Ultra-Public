@@ -13,8 +13,12 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-CATALOG = Path(__file__).resolve().parents[1] / 'backend/app/catalog.csv'
-COLUMNS = 'symbol isin cik accession form filed issuer currency revenue_tag income_tag period revenue net_income eps'.split()
+BACKEND = Path(__file__).resolve().parents[1] / 'backend'
+sys.path.insert(0, str(BACKEND))
+from app import annual_facts as af
+
+CATALOG = BACKEND / 'app/catalog.csv'
+COLUMNS = 'symbol isin cik accession form filed issuer currency revenue_tag income_tag period revenue net_income eps'.split() + list(af.FIELDS)
 
 # Cotations européennes vérifiées séparément. Ne jamais retirer un suffixe pour déduire le CIK.
 EUROPE = {
@@ -67,12 +71,25 @@ def submissions(path, ids):
         selected = {r['adsh'].encode(): r for r in records(archive, 'sub')
                     if r['cik'] in ids and r['fp'] == 'FY'
                     and r['form'] in ('10-K', '10-K/A', '20-F', '20-F/A')}
+        extra = {}
+        tags = {prefix: af.columns(prefix == 'ifrs') for prefix in ('us-gaap', 'ifrs')}
         for row in records(archive, 'pre', selected):
+            if row['stmt'] in ('BS', 'CF') and row['inpth'] == '0':
+                taxonomy = row['version'].partition('/')[0]
+                key = tags.get(taxonomy, {}).get(row['tag'])
+                if key and (key in af.BALANCE) == (row['stmt'] == 'BS'):
+                    extra[row['adsh'], row['tag'], row['version']] = key
             if row['stmt'] == 'IS' and row['inpth'] == '0':
                 selected[row['adsh'].encode()].setdefault('pre', []).append(
                     [row[k] for k in ('report', 'line', 'tag', 'version', 'plabel')])
         for row in records(archive, 'num', selected):
-            if row['qtrs'] == '4' and not row['segments'] and not row['coreg'] and row['value']:
+            if row['segments'] or row['coreg'] or not row['value']:
+                continue
+            key = extra.get((row['adsh'], row['tag'], row['version']))
+            if key and row['qtrs'] == ('0' if key in af.BALANCE else '4'):
+                fields = selected[row['adsh'].encode()].setdefault('financials', defaultdict(set))
+                fields[key, row['ddate'], row['uom']].add(Decimal(row['value']))
+            if row['qtrs'] == '4':
                 selected[row['adsh'].encode()].setdefault('num', []).append(
                     [row[k] for k in ('tag', 'version', 'ddate', 'uom', 'value')])
     return selected.values()
@@ -141,6 +158,9 @@ def statements(sub, stock):
                          issuer=sub['name'], currency=unit, revenue_tag=rev[0], income_tag=net[0],
                          period=date.fromisoformat(period).isoformat(), revenue=int(sales),
                          net_income=int(profit), eps=float(eps) if eps is not None else ''))
+        for key in af.FIELDS:
+            candidates = sub.get('financials', {}).get((key, period, unit), set())
+            rows[-1][key] = af.amount(key, next(iter(candidates)) if len(candidates) == 1 else None)
         if len(rows) == 3:
             break
     return rows if len(rows) >= 2 else []

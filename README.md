@@ -324,7 +324,7 @@ Le catalogue contient 900 actions et 100 ETF. Les 600 actions cotées aux États
 
 **Recherche → Filtrer** combine les critères de secteur, place, type, variation et ratios. Les cinq places utilisent les dernières cotations datées enregistrées. Une hausse ou une baisse correspond à la variation communiquée pour la séance affichée, qui peut différer d’un titre à l’autre. Les cours anciens sont signalés. À Londres, seule la variation est affichée dans la liste.
 
-Les ratios FMP des fiches consultées rejoignent les filtres même si la capitalisation manque. Un seul jeu de ratios est retenu par titre. En l’absence de ratios du fournisseur, les archives fournissent une marge nette identifiée par exercice et par type de résultat. Le filtre de moins de 24 h porte sur les ratios, ou sur le classement en leur absence, et exclut les exercices archivés. Les ETF restent hors des critères d’entreprise.
+Les ratios FMP des fiches consultées rejoignent les filtres même si la capitalisation manque. Un seul jeu de ratios est retenu par titre. En l’absence de ratios du fournisseur, les archives fournissent la marge nette et, quand les deux bilans le permettent, le ROE du même exercice. La base du résultat est précisée. Le filtre de moins de 24 h porte sur les ratios, ou sur le classement en leur absence, et exclut les exercices archivés. Les ETF restent hors des critères d’entreprise.
 
 La consultation de `GET /api/screener?compact=true&full=true` réunit le classement et les chiffres enregistrés du catalogue. Les autres requêtes de classement restent paginées par lots de 50. La consultation, les filtres et la pagination de la liste ne consomment aucun appel de marché.
 
@@ -644,6 +644,17 @@ Les montants conservent la devise publiée. Pour comparer des marges, vérifier 
 
 L’onglet **Résultats** conserve les sources habituelles pour les marchés couverts. Une demande annuelle peut basculer sur l’archive si les fournisseurs sont indisponibles. L’option **Archives** utilise directement les données locales. L’API protégée accepte `?period=annual&archive=true` pour la consultation et le résumé. La génération du résumé est facultative et conserve la source affichée. Les archives ne servent ni aux cours, ni aux alertes, ni à la valorisation du portefeuille.
 
+### Lire le bilan, les flux et la comparaison sectorielle
+
+Dans **Recherche → Comptes annuels**, ouvrir un titre puis choisir **Secteur**, **Bilan** ou **Flux**. Le raccourci de l’onglet **Indicateurs** ouvre aussi cette analyse quand le titre possède une archive. Aucun cours ni taux de change n’est nécessaire.
+
+- **Secteur** compare les ratios du dernier exercice avec la médiane ou avec l’entreprise choisie. Seules les clôtures de la même année civile sont retenues. Les mois peuvent différer. Chaque émetteur compte une seule fois. La médiane exclut le titre étudié et toutes ses autres classes d’actions. Elle requiert au moins trois autres sociétés par ratio. Le nombre retenu est indiqué sous chaque mesure.
+- **Bilan** présente les montants dans leur devise publiée. Les emprunts nets déduisent la trésorerie et ses équivalents de la somme des emprunts courants et non courants. Si un poste manque, le calcul reste vide. La seule échéance courante d’une dette longue ne suffit pas. Le total des passifs inclut des dettes non financières. En IFRS, il peut être calculé par différence entre actif et capitaux propres totaux, minoritaires inclus.
+- **Flux** compare l’exploitation, l’investissement et le financement. Les barres partagent une échelle centrée sur zéro. Le flux disponible simplifié retranche du flux d’exploitation les décaissements pour achats d’immobilisations corporelles. Les achats regroupant plusieurs types d’actifs sont exclus. Cette définition peut différer de celle de l’émetteur.
+- **ROE** rapporte le résultat net aux capitaux propres moyens de début et fin d’exercice, tous deux strictement positifs. Le calcul associe la part du groupe aux capitaux propres du groupe et le résultat consolidé aux capitaux totaux. Les bénéfices réservés aux actionnaires ordinaires ne sont pas divisés par les capitaux du groupe. Les comparaisons de marge et de ROE exigent le même périmètre de résultat.
+
+Un tiret indique une valeur absente, ambiguë ou non comparable. Sur les 677 titres de l’archive initiale, 566 disposent d’un ROE, 656 d’un flux d’exploitation, 402 d’un flux disponible simplifié et 100 de tous les postes nécessaires au calcul des emprunts nets. Les chiffres de bilan et de flux sont propres à chaque dépôt. Une publication ultérieure incomplète ne reprend aucun montant de la précédente.
+
 ### Actualiser les archives
 
 Le workflow **Comptes annuels** vérifie les nouveaux exercices les 10 et 24 de chaque mois à 6 h 43 UTC. On peut aussi le lancer depuis Actions sur `main`. Il s’exécute après une modification de ses scripts de collecte, de sa configuration ou des archives CSV sur `main`. La variable `XTB_TASKS_ENABLED` à `false` le suspend avec les autres tâches GitHub.
@@ -667,6 +678,16 @@ python scripts/build_sec_archive.py company_tickers_exchange.json 2025q4.zip 202
 ```
 
 Le script travaille hors ligne. Il rapproche le symbole complet de l’identifiant SEC (CIK), conserve l’ISIN du catalogue et vérifie séparément les correspondances européennes. Il sélectionne les données annuelles non segmentées d’un même compte de résultat et d’une même devise. Avant de remplacer `backend/app/sec_annual.csv` ou `backend/app/amf_annual.csv`, contrôler les changements d’émetteur, les rubriques de revenus et de bénéfice, les unités et les dates dans les publications. Les données structurées sont déclarées par les émetteurs et peuvent comporter des erreurs. Relancer les tests après chaque mise à jour.
+
+### Relire les rapports français
+
+Pour reproduire les chiffres du fichier AMF, rassembler les documents publics indiqués par la colonne `path` sous `https://fr.ftp.opendatasoft.com/datadila/INFOFI/`. Dans le dossier local `rapports`, nommer chaque archive d’après le symbole complet, par exemple `CAP.PA.zip`, y compris pour un paquet XBRI. Depuis la racine du dépôt, exécuter la commande suivante.
+
+```sh
+python scripts/build_amf_archive.py backend/app/amf_annual.csv rapports > amf.csv
+```
+
+Le collecteur contrôle le LEI du rapport, la devise et la période. Il sépare les soldes de clôture des flux cumulés sur l’exercice et écarte les données segmentées. Comparer le résultat à l’archive livrée avant toute mise à jour. Pour les sept communiqués complétés par l’AMF, la date de clôture et le périmètre de résultat doivent correspondre. L’écart admis pour les chiffres arrondis au million est de 500 000 unités au maximum. Les quatre compléments manuels figurent dans `backend/app/fundamentals.py`.
 
 ## Secours Supabase des contrôles d’alertes
 
