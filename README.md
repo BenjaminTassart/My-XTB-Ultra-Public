@@ -816,3 +816,13 @@ concernée ; les interruptions plus courtes ne sont pas nécessairement détect�
 Les mesures sont en devise de cotation, sans retraitement supplémentaire des
 dividendes ou divisions, ni effet de change ou frais. Elles ne constituent
 ni un signal de transaction ni une prévision. Le cache et la date sont signalés.
+
+## Transactions Alpaca IEX sur une instance personnelle
+
+Alpaca [interdit la redistribution des données](https://alpaca.markets/support/redistribute-alpaca-api). Laisser la fonctionnalité désactivée sur toute instance partagée. Le code d’accès du site est commun à ses utilisateurs. Toute personne connectée pourrait consulter le même flux. Utiliser uniquement sur une instance réservée au titulaire du compte et dans le respect de ses droits.
+
+Dans les variables serveur de Render, saisir les clés **Paper Trading** dans `APCA_API_KEY_ID` et `APCA_API_SECRET_KEY`, puis `ALPACA_PERSONAL_ONLY=true`. Conserver `ACCESS_CODE` privé. Enregistrer et redéployer. Ne jamais utiliser de préfixe VITE, déposer les clés dans Git ou les transmettre par message. Pour désactiver, passer le drapeau à false et supprimer les deux clés du service.
+
+Se connecter normalement et ouvrir Recherche → AAPL → Aperçu → Suivre sur IEX pendant 5 min. Une connexion WebSocket côté serveur est réservée au titre choisi. Le navigateur reçoit les transactions via un flux SSE authentifié, au maximum une fois par seconde. La configuration cible utilise un seul processus Uvicorn. Éviter de lancer le lecteur local en parallèle avec les mêmes identifiants.
+
+Le bouton concerne les symboles américains simples du catalogue en USD. Le prix séparé provient d’IEX uniquement. Il disparaît après 30 secondes sans transaction récente. Hors séance ou sur un titre peu échangé, le flux peut rester en attente. Le serveur ne passe aucun ordre et ne modifie ni les calculs, ni les alertes, ni les valorisations. Le suivi s'arrête après cinq minutes ou à la fermeture de la fiche. En cas de coupure, le navigateur tente jusqu'à trois reconnexions successives. Après un refus explicite, vérifier les identifiants et les droits avant de relancer.

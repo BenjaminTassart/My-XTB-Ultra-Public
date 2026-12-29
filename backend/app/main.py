@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import analysis, catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
-from . import channels
+from . import channels, iex
 from .errors import ProviderError
 from .tasks import router as tasks_router
 from .alert_fallback import router as fallback_router
@@ -38,6 +38,7 @@ app = FastAPI(title="My XTB Ultra", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(tasks_router)
 app.include_router(fallback_router)
+app.include_router(iex.router)
 
 
 @app.middleware("http")
@@ -160,7 +161,11 @@ def delete_favorite(symbol: str):
 
 @app.get("/api/stock/{symbol}", dependencies=[Depends(require_code)])
 def get_stock(symbol: str):
-    return service.stock(clean_symbol(symbol), use_sec=True)
+    symbol = clean_symbol(symbol)
+    result = service.stock(symbol, use_sec=True)
+    if iex.available(symbol) and result.get("currency") == "USD":
+        return {**result, "iex_available": True}
+    return result
 
 
 @app.get("/api/history/{symbol}", dependencies=[Depends(require_code)])

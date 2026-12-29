@@ -1,3 +1,4 @@
+import IexQuote from './IexQuote.tsx'
 import Logo from './Logo.jsx'
 import QuoteInfo from './QuoteInfo.tsx'
 import React, { useEffect, useState } from 'react'
@@ -96,6 +97,7 @@ export default function StockSheet({ symbol, onClose, onStart, onFavoritesChange
           {shown !== data.currency && <p>La courbe est convertie à taux constant. Sa variation exclut l’effet du change historique.</p>}
         </InfoTip>
       </div>
+      {data.iex_available && data.symbol === symbol && tab === "overview" && <IexQuote key={symbol} symbol={symbol} />}
       <SegmentedControl label="Rubriques de la fiche" className="tabs" value={tab} onChange={changeTab}
         options={[['overview', 'Aperçu'], ['results', 'Résultats'], ['indicators', 'Indicateurs']]} />
       <div hidden={tab !== 'overview'}>

@@ -192,6 +192,52 @@ def multi_analysis(browser, width):
     page.close()
 
 
+def personal_iex(browser):
+    page = app_page(browser, viewport={"width": 360, "height": 740}, service_workers="block")
+    page.set_default_timeout(5000)
+    page.add_init_script("""
+        window.EventSource = class {
+            constructor(url) { window.feed = this; this.url = url }
+            close() { this.closed = true }
+        }
+    """)
+
+    def fixture(route):
+        path = urlparse(route.request.url).path
+        if path == "/api/stock/AAPL":
+            return route.fulfill(json=dict(symbol="AAPL", currency="USD", price=102, name="Exemple",
+                                           indicators=[], iex_available=True))
+        if path == "/api/history/AAPL":
+            return route.fulfill(json=dict(symbol="AAPL", source="fmp", points=[
+                ["2026-01-02", 98, 99, 97, 98, 10], ["2026-01-03", 101, 103, 100, 102, 10]]))
+        if path == "/api/fx":
+            return route.fulfill(json=dict(rate=.9, date="2026-01-03", stale=False))
+        if path == "/api/portfolio/holding/AAPL":
+            return route.fulfill(json=dict(symbol="AAPL", lots=[], alerts=[], markers=[]))
+        return api(route)
+
+    page.route("**/api/**", fixture)
+    page.goto(f"http://127.0.0.1:{server.server_port}")
+    page.get_by_label("Saisis ton code").fill("test")
+    page.get_by_role("button", name="Entrer").click()
+    page.locator("nav").get_by_text("Recherche").click()
+    page.get_by_label("Symbole boursier").fill("AAPL")
+    page.get_by_role("button", name="Voir", exact=True).click()
+    start = page.get_by_role("button", name="Suivre sur IEX pendant 5 min")
+    start.wait_for()
+    assert page.evaluate("!window.feed")
+    start.click()
+    page.wait_for_function("window.feed?.url === '/api/iex/AAPL'")
+    page.evaluate("""feed.onmessage({data: JSON.stringify({state:'trade', price:123.45, time:Date.now()/1000})})""")
+    panel = page.locator('section[aria-label="Alpaca IEX"]')
+    panel.locator("strong").wait_for()
+    assert "123" in panel.inner_text()
+    page.get_by_role("button", name="Arrêter le suivi IEX").click()
+    page.wait_for_function("window.feed.closed")
+    assert not panel.locator("strong").count()
+    page.close()
+
+
 def chart_alerts(browser, width):
     page = app_page(browser, viewport={"width": width, "height": 740}, has_touch=True, service_workers="block")
     page.set_default_timeout(5000)
@@ -1976,6 +2022,7 @@ if __name__ == "__main__":
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactive_chart(browser, 320, offline=True)
+        personal_iex(browser)
         for width in (320, 1280):
             demo(browser, width)
             multi_analysis(browser, width)
