@@ -1952,6 +1952,23 @@ def reconstruction(browser, width):
     page.close()
 
 
+def demo(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 720}, service_workers="block")
+    requests = []
+    page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url or urlparse(r.url).hostname != "127.0.0.1" else None)
+    page.goto(f"http://127.0.0.1:{server.server_port}/#demo")
+    page.get_by_text("Données simulées").wait_for()
+    page.context.set_offline(True)
+    page.get_by_label("Scénario").select_option("outage")
+    page.get_by_text("Panne simulée.", exact=False).wait_for()
+    page.get_by_label("Scénario").select_option("volatile")
+    page.get_by_text("Backtesting de stratégies", exact=True).click()
+    page.get_by_role("table", name="Comparaison des résultats").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    assert not requests, requests
+    page.close()
+
+
 if __name__ == "__main__":
     dist = Path(__file__).resolve().parents[1] / "dist"
     handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
@@ -1960,6 +1977,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         interactive_chart(browser, 320, offline=True)
         for width in (320, 1280):
+            demo(browser, width)
             multi_analysis(browser, width)
             chart_alerts(browser, width)
             accounts_without_quote(browser, width)

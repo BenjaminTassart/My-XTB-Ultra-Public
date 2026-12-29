@@ -1,4 +1,4 @@
-import { analyzeQuantitative } from './quantitative.js'
+import { analyzeQuantitative } from './quantitative.ts'
 
 // Liste fermée de mesures publiques. Ne pas sérialiser la fiche ou le portefeuille.
 export function technicalInput(history) {

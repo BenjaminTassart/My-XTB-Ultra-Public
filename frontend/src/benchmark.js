@@ -1,4 +1,4 @@
-import { historicalRisk } from './risk.js'
+import { historicalRisk } from './risk.ts'
 
 export function readIndex(text, currency) {
   const [header, ...lines] = text.trim().split(/\r?\n/)

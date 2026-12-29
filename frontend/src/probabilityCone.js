@@ -1,4 +1,4 @@
-import { hasGap, validSeries } from './quantitative.js'
+import { hasGap, validSeries } from './quantitative.ts'
 
 export const HORIZONS = [5, 21, 63]
 export const WINDOW = 63

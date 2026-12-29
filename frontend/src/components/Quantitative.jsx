@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react'
-import { analyzeQuantitative } from '../quantitative.js'
+import { analyzeQuantitative } from '../quantitative.ts'
 import { num, pct, trend } from '../format.js'
 import { InfoTip } from './UI.jsx'
 
 const signed = value => value == null ? '—' : (value > 0 ? '+' : '') + pct(value)
-const sources = { fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
+const sources = { demo: 'Simulation', fmp: 'FMP', twelvedata: 'Twelve Data', alphavantage: 'Alpha Vantage' }
 
 function Metric({ label, value, color }) {
   return <div className="stat"><div className="stat-label">{label}</div>

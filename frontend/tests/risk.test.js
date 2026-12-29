@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { concentration, historicalRisk } from '../src/risk.js'
+import { concentration, historicalRisk } from '../src/risk.ts'
 import { performance } from '../src/performance.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, String(a) + ' ≠ ' + b)

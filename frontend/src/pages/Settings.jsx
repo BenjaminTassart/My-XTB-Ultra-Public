@@ -124,6 +124,7 @@ export default function Settings({ onLogout, onDataChanged }) {
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />
       <details className="card pad advanced" onToggle={e => { if (e.currentTarget.open) setAdvancedLoaded(true) }}>
         <summary><span>Avancé<small className="muted">Discord, ntfy, recherche et quotas</small></span></summary>
+        <a className="btn" href="#demo">Essayer la démo</a>
         <Channels key={'channels-' + notificationVersion} />
         {advancedLoaded && <AdvancedSettings />}
       </details>

@@ -19,6 +19,7 @@ export default function LoginGate({ onDone, error }) {
                onChange={(e) => setValue(e.target.value)} />
         {error && <p id="login-error" className="down" role="alert">{error}</p>}
         <p><button className="btn primary" disabled={!value.trim()}>Entrer</button></p>
+        <a className="btn" href="#demo">Essayer la démo</a>
       </form>
     </div>
   )

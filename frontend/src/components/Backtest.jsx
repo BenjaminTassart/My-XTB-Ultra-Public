@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { backtest, strategies } from '../backtest.js'
+import { backtest, strategies } from '../backtest.ts'
 import { compact, num, pct, quantity } from '../format.js'
 import { path } from '../chartPath.js'
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { backtest, strategies } from '../src/backtest.js'
+import { backtest, strategies } from '../src/backtest.ts'
 
 const series = prices => prices.map((price, i) => [
   new Date(Date.UTC(2023, 0, i + 1)).toISOString().slice(0, 10), null, null, null, price,

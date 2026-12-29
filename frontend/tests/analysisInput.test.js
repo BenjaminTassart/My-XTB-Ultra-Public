@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { technicalInput } from '../src/analysisInput.js'
-import { analyzeQuantitative } from '../src/quantitative.js'
+import { analyzeQuantitative } from '../src/quantitative.ts'
 
 const points = Array.from({ length: 250 }, (_, i) =>
   [new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10), 1, 1, 1, 100 + i, 50])

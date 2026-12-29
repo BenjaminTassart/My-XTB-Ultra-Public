@@ -1,6 +1,12 @@
+type Holdings = {
+  stale: boolean, complete: boolean, total: number,
+  items: Array<{ symbol: string, value: number, currency: string, purchase_date?: string,
+    stale?: boolean, fx_stale?: boolean, quote_stale?: boolean, error?: string }>
+}
+
 import { allocation, missingBalances } from './dashboard.js'
 
-export function concentration(data) {
+export function concentration(data: Holdings) {
   if (data.stale || !data.complete || !Number.isFinite(data.total) || data.total <= 0 ||
       data.items.some(p => !Number.isFinite(p.value) || p.value < 0 || p.stale || p.quote_stale || p.fx_stale || p.error)) return null
   const rows = allocation(data)
@@ -21,7 +27,7 @@ export function concentration(data) {
 
 // Une simulation reste possible sur les seuls titres si le suivi des
 // liquidités est incomplet. Ne jamais en déduire alors un total net.
-export function simulateDrop(data, info, symbol, drop) {
+export function simulateDrop(data: Holdings & { cash: unknown[], cash_stale: boolean, cash_total: number, net_value: number }, info: ReturnType<typeof concentration>, symbol: string | null, drop: number) {
   if (!info || !Number.isFinite(drop) || drop < 0 || drop > 1) return null
   const holding = symbol ? info.rows.find(row => row.symbol === symbol) : { value: data.total }
   if (!holding) return null
@@ -34,13 +40,13 @@ export function simulateDrop(data, info, symbol, drop) {
 
 const DAY = 86400000
 export const MIN_DAYS = 30
-const daysBetween = (start, end) => (Date.parse(end) - Date.parse(start)) / DAY
+const daysBetween = (start: string, end: string) => (Date.parse(end) - Date.parse(start)) / DAY
 // Des rapports successifs peuvent rendre 119,99999999999999 au lieu de 120.
-const reached = (value, peak) => value >= peak * (1 - 1e-12)
+const reached = (value: number, peak: number) => value >= peak * (1 - 1e-12)
 
 // Courbe TWR chronologique. Les baisses utilisent tous les relevés observés.
 // Pour les statistiques journalières, seule la dernière série sans trou est valide.
-export function historicalRisk(curve, annualRate = 0) {
+export function historicalRisk(curve: { day: string, value: number }[], annualRate = 0) {
   if (curve.length < 2 || !(curve[0].value > 0) ||
       curve.some(p => !Number.isFinite(p.value) || p.value < 0 || !Number.isFinite(Date.parse(p.day)))) return null
   let peak = curve[0], worst = 0, start = null, trough = null, recovery = null
@@ -63,16 +69,16 @@ export function historicalRisk(curve, annualRate = 0) {
       recovery = null
     }
   }
-  const last = curve.at(-1)
+  const last = curve.at(-1)!
   const rebound = peak.value / last.value - 1
   const result = {
     worst, start: start?.day, trough, recovery, depths, current: depths.at(-1),
-    recoveryDays: recovery ? daysBetween(trough, recovery) : null,
+    recoveryDays: recovery ? daysBetween(trough!, recovery) : null,
     belowDays: daysBetween(peak.day, last.day),
     rebound: Number.isFinite(rebound) ? rebound : null,
     missingDays: daysBetween(curve[0].day, last.day) + 1 - curve.length,
     days: daily.length, since: curve[curve.length - daily.length - 1].day,
-    volatility: null, sharpe: null
+    volatility: null as number | null, sharpe: null as number | null
   }
   if (daily.length < MIN_DAYS) return result
   const mean = daily.reduce((s, r) => s + r, 0) / daily.length
