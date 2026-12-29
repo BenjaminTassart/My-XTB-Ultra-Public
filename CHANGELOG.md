@@ -1,6 +1,12 @@
 # Historique de My XTB Ultra
 
-## En développement — Notifications Discord et ntfy
+## Étude locale — Suivi par WebSocket
+
+- [Comparaison des sources et mesures sur un flux simulé](docs/etude-websocket.md). Maintien du suivi REST en attendant la confirmation des droits et de la couverture.
+
+## Notifications Discord et ntfy — déployées le 29 décembre 2026
+
+[PR nº 67](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/pull/67) · [CI](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52509507381) · [Vérification Render de e951344](https://github.com/BenjaminTassart/My-XTB-Ultra-Public/actions/runs/52509781965) · 519 tests backend et 135 tests frontend réussis sur GitHub.
 
 - Activation, test, confidentialité et suivi par canal dans les paramètres. Les secrets restent sur le serveur. Les deux canaux sont désactivés par défaut.
 

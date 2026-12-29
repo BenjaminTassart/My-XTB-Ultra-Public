@@ -302,6 +302,10 @@ des tables. Aucune politique de lecture ou d’écriture directe n’est créée
 clients Supabase. Les tables déjà présentes conservent leurs règles. Vérifier séparément
 leur protection dans Supabase avant la mise en service. SQLite reste inchangé.
 
+## Fraîcheur des cours
+
+Le suivi utilise les cotations REST mises en cache. Les cours peuvent être différés. La fiche du titre indique la source et la date disponibles. L’[étude WebSocket](docs/etude-websocket.md) présente les offres, les mesures locales et les conditions nécessaires pour activer un flux continu. Aucune connexion au marché n’est ouverte par le banc de test.
+
 ## Ajouter Discord ou ntfy aux alertes
 
 Les deux canaux sont facultatifs et désactivés par défaut. Dans les variables secrètes du serveur Render, ajouter uniquement les destinations souhaitées.
