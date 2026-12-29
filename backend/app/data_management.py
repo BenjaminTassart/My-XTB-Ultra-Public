@@ -58,6 +58,7 @@ def router(require_code):
                     c.execute(delete(db.deliveries))
                 if body.scope == 'personal':
                     c.execute(delete(db.subscriptions))
+                    c.execute(delete(db.cache).where(db.cache.c.key.like('channel:%')))
                     c.execute(delete(db.cache).where(db.cache.c.key.like('summary:%')))
             if body.scope == 'personal':
                 results.summary_generation += 1

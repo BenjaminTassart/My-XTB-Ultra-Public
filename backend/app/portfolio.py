@@ -1,7 +1,7 @@
 """Portefeuille et alertes : prix en cache, jamais de déclenchement sur cache périmé."""
 import hashlib
 from datetime import date, datetime, timezone
-from . import cash, ledger, xtb
+from . import cash, channels, ledger, xtb
 import json
 import threading
 import time
@@ -395,7 +395,7 @@ def check_alerts(automatic=False, *, recovery=False):
                         record_trigger(c, a, q, when)
                     result['triggered'] += r.rowcount
         if not push_ready():
-            return result
+            return channels.dispatch(result)
         subscriptions = db.records(db.subscriptions)
         sent = {r['id'] for r in db.records(db.deliveries)}
         for a in db.records(db.alerts):
@@ -425,7 +425,7 @@ def check_alerts(automatic=False, *, recovery=False):
                             c.execute(delete(db.subscriptions).where(db.subscriptions.c.id == sub['id']))
                     else:
                         result['warnings'].append('Notification non envoyée ; nouvel essai à la prochaine vérification.')
-        return result
+        return channels.dispatch(result)
     finally:
         check_lock.release()
 

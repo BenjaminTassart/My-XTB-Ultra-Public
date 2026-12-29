@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import analysis, catalog, config, data_management, db, news, operations, portfolio, quota, results, screener, service, runtime
 from .access import require_code, router as auth_router
+from . import channels
 from .errors import ProviderError
 from .tasks import router as tasks_router
 from .alert_fallback import router as fallback_router
@@ -189,6 +190,7 @@ app.include_router(portfolio.router(require_code, clean_symbol))
 
 app.include_router(results.router(require_code, clean_symbol))
 app.include_router(analysis.router(require_code, clean_symbol))
+app.include_router(channels.router(require_code))
 
 app.include_router(screener.router(require_code))
 

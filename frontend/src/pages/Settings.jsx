@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import NotificationSettings from '../components/NotificationSettings.jsx'
+import Channels from '../components/Channels.jsx'
 import DataSettings from '../components/DataSettings.jsx'
 import SearchSettings from '../components/SearchSettings.jsx'
 import { InfoTip, Section, SegmentedControl, Skeleton } from '../components/UI.jsx'
@@ -122,7 +123,8 @@ export default function Settings({ onLogout, onDataChanged }) {
       <NotificationSettings key={notificationVersion} />
       <DataSettings onDeleted={() => { setNotificationVersion(v => v + 1); onDataChanged?.() }} />
       <details className="card pad advanced" onToggle={e => { if (e.currentTarget.open) setAdvancedLoaded(true) }}>
-        <summary><span>Avancé<small className="muted">Recherche, traitements et quotas</small></span></summary>
+        <summary><span>Avancé<small className="muted">Discord, ntfy, recherche et quotas</small></span></summary>
+        <Channels key={'channels-' + notificationVersion} />
         {advancedLoaded && <AdvancedSettings />}
       </details>
       <div className="card pad">
